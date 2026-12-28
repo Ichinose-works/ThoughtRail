@@ -150,7 +150,7 @@ export function FileReferenceDialog() {
           })}>打开快照</button>}</div></>}
       {snapshot?.sourcePath && <p role="status">{!hasSnapshotContent(snapshot) ? (snapshot.contentState === "released" ? "仅链接原文件：快照内容已主动释放，历史保留引用与原路径。" : "仅链接原文件：超过快照大小上限，未复制文件内容。") : !comparison ? "正在比对原件与快照…" : comparison.status === "equal" ? "原件与快照内容一致" : comparison.status === "changed" ? "原件内容已变化，库内快照保持不变" : `无法检查：${comparison.reason}`}</p>}
       {request.editSource && <button className="secondary-dialog-action" disabled={busy} onClick={() => { request.editSource?.(); close(); }}>编辑引用源码</button>}
-      <p>{snapshot && !hasSnapshotContent(snapshot) ? "原件移动或删除后需要找回原文件；备份不会复制该外部文件，也不会自动补建快照。" : "文件超过设置中的阈值时只链接原文件。已有快照不会随源文件变化自动更新；编辑临时副本不会回写快照。"}</p>
+      <p>{snapshot && !hasSnapshotContent(snapshot) ? "原件移动或删除后需要找回原文件；备份不会复制该外部文件，也不会自动补建快照。" : "文件超过设置中的快照大小上限时只链接原文件。已有快照不会随源文件变化自动更新；编辑临时副本不会回写快照。"}</p>
       {(!snapshot || (snapshot.sourcePath && hasSnapshotContent(snapshot))) && <div className="transfer-actions"><button className="primary-dialog-action" disabled={busy || Boolean(request.snapshotId && !snapshot)} onClick={save}>
         {snapshot ? "从原文件更新快照" : "选择本地文件…"}</button></div>}
       {busy && <p role="status">正在处理文件，请稍候…</p>}

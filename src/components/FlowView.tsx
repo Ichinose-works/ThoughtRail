@@ -8,7 +8,7 @@ import type { FlowOverviewMode } from "../utils/editorDisplayPreferences";
 import { imageHeightLimit, knownImageDimensions, sameImageHeightLimit } from "../utils/imageDimensions";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { resolveEditorReveal } from "../utils/library";
-import { clearSearchHit, markSearchHit, searchHitGeneration } from "../searchHit";
+import { abandonSearchJump, isSearchTarget, landSearchHit, unmarkSearchHit } from "../searchHit";
 import { estimateDocumentHeight } from "../data/mock";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { usePointerDocumentReorder } from "../hooks/usePointerDocumentReorder";
@@ -322,6 +322,7 @@ export function FlowView({
   );
   const collectionKey = `${viewKey}:${documents.length}:${documents[0]?.id ?? "empty"}:${documents.at(-1)?.id ?? "empty"}`;
   useLayoutEffect(() => () => {
+    abandonSearchJump();
     cancelAnimationFrame(navigationFrame.current);
     explicitTargetRef.current = null;
   }, [collectionKey]);
@@ -372,6 +373,7 @@ export function FlowView({
       if (index >= 0) setLayoutPinnedIndices(indices => indices.includes(index) ? indices : [...indices, index]);
     };
     const interrupt = () => {
+      abandonSearchJump();
       cancelAnimationFrame(navigationFrame.current); explicitTargetRef.current = null; setNavigationIndex(-1);
       cancelAnimationFrame(imageRestoreFrame.current); restoringAnchorRef.current = false; setLayoutPinnedIndices([]);
     };
@@ -590,8 +592,7 @@ export function FlowView({
     const document = documents[index];
     if (!document) return;
     const focusBeforeJump = scrollRef.current?.ownerDocument.activeElement;
-    if (reveal) clearSearchHit();
-    const hitGeneration = searchHitGeneration();
+    if (!reveal || !isSearchTarget(reveal)) abandonSearchJump();
     cancelAnimationFrame(imageRestoreFrame.current);
     cancelAnimationFrame(navigationFrame.current);
     restoringAnchorRef.current = false;
@@ -601,9 +602,9 @@ export function FlowView({
     let attempts = 0, stable = 0, previous = "";
     const settle = () => {
       const element = scrollRef.current;
-      if (!element || explicitTargetRef.current !== document.id) return;
+      if (!element || explicitTargetRef.current !== document.id) { abandonSearchJump(); return; }
       const currentIndex = documents.findIndex(doc => doc.id === document.id);
-      if (currentIndex < 0) return;
+      if (currentIndex < 0) { abandonSearchJump(); return; }
       virtualizer.scrollToIndex(currentIndex, { align: "start" });
       const item = virtualizer.getVirtualItems().find(item => item.index === currentIndex);
       const view = editorWithin(element, document.id);
@@ -625,19 +626,22 @@ export function FlowView({
           const owner = element.ownerDocument;
           const focused = owner.activeElement;
           if (focused?.closest(".sidebar-search-box")) {
+            abandonSearchJump();
             explicitTargetRef.current = null;
             return;
           }
           const range = resolveEditorReveal(reveal, view.state.doc.toString());
-          if (!range) { explicitTargetRef.current = null; reveal.onStale?.(); return; }
+          if (!range) { abandonSearchJump(); explicitTargetRef.current = null; reveal.onStale?.(); return; }
           const { anchor, head } = range;
+          unmarkSearchHit();
           view.dispatch({ selection: { anchor, head }, effects: EditorView.scrollIntoView(head, { y: "nearest" }) });
           // Stepping from the search panel stays there: the next Enter must find the next
           // match, not replace the one just selected in the body.
           if (focused?.closest(".floating-search-panel")) {
-            if (hitGeneration === searchHitGeneration()) markSearchHit(view, Math.min(anchor, head), Math.max(anchor, head));
+            landSearchHit(view, reveal);
           } else if (focused === focusBeforeJump || focused === owner.body) view.focus();
         }
+        abandonSearchJump();
       }
     };
     navigationFrame.current = requestAnimationFrame(settle);

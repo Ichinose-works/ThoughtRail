@@ -54,7 +54,7 @@ export function AggregateMergeDialog({folders, initialId, onClose, onMerge}: {
         {nested && <p role="alert">参与项（包括目标）不能包含嵌套子文件夹，请取消勾选这些项。</p>}
         <p>合并目标：<strong>{chosen.length >= 2 ? target?.name : "至少选择两个文件夹"}</strong></p>
         <p>目标文档排序：{sortMode ? SIDEBAR_FOLDER_SORT_OPTIONS.find(option=>option.value===sortMode)?.label : "正在读取…"}{(sortMode === "created" || sortMode === "updated") && "：新到旧"}</p>
-        <small>应用本库当前的新建总集子文件夹默认排序。合并可通过资料树撤销；后续归属或结构变化时会检查冲突。</small>
+        <small>应用本库当前的新建总集子文件夹默认排序。合并可在侧栏撤销；后续归属或结构变化时会检查冲突。</small>
         {error && <p role="alert">{error}</p>}
       </div>
       <footer className="vault-dialog__footer aggregate-merge-actions"><button type="button" className="secondary-dialog-action" disabled={busy} onClick={onClose}>取消</button>

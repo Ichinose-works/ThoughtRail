@@ -4,6 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildMockDocuments } from "../data/mock";
 import { FlowSearchPanel } from "./FlowSearchPanel";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { abandonSearchJump, landSearchHit, searchHitExtension } from "../searchHit";
+import type { FlowSearchMatch } from "../utils/flowSearchReplace";
 
 let root: Root;
 beforeEach(() => {
@@ -27,7 +31,10 @@ let choose: (indexes: number[]) => Promise<void>;
 let rewrite: (index: number, body: string) => Promise<void>;
 async function mount(open = true, replace = true, bodies?: string[]) {
   const container = document.createElement("div"); document.body.append(container); root = createRoot(container);
-  const reveal = vi.fn(), replaceAll = vi.fn();
+  // Stands in for the flow: `lands` is false while a jump is cut short before it reaches the match.
+  const flow = { lands: true, editor: new EditorView({ parent: document.body,
+    state: EditorState.create({ doc: "字".repeat(99), extensions: searchHitExtension }) }) };
+  const reveal = vi.fn((match: FlowSearchMatch) => flow.lands ? landSearchHit(flow.editor, match) : abandonSearchJump()), replaceAll = vi.fn();
   const documents = buildMockDocuments(3).map((doc, i) => ({ ...doc, body: bodies?.[i] ?? `中文 needle ${i} needle` }));
   function Probe() {
     const [docs, setDocs] = useState(documents);
@@ -44,7 +51,7 @@ async function mount(open = true, replace = true, bodies?: string[]) {
         focusRequest={request} onReveal={reveal} onReplaceAll={replaceAll} /></div></div>;
   }
   await act(async () => root.render(<StrictMode><Probe /></StrictMode>)); await frames();
-  return { container, reveal, replaceAll, documents };
+  return { container, reveal, replaceAll, documents, flow };
 }
 
 describe("FlowSearchPanel in the shared floating shell", () => {
@@ -157,6 +164,27 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     expect(await step("下一个")).toEqual([0, 5]);
     await choose([]);
     expect(count()).toBe("没有选中文档");
+  });
+  it("numbers only the match marked in the text, and does not count a jump that never arrived", async () => {
+    const view = await mount(true, true, ["needle needle needle", "", ""]); await type("搜索当前一图流", "needle");
+    const state = () => [document.querySelector(".flow-search-panel__count")!.textContent,
+      view.flow.editor.dom.querySelectorAll(".cm-searchMatch-selected").length];
+    const next = () => click([...document.querySelectorAll("button")].find(el => el.textContent === "下一个")!);
+    await next();
+    expect(state()).toEqual(["1 / 3 处 · 1 篇", 1]);
+    // The author scrolls while the card is still being laid out.
+    view.flow.lands = false; await next();
+    expect(state()).toEqual(["1 / 3 处 · 1 篇", 1]);
+    view.flow.lands = true; await next();
+    expect(view.reveal.mock.lastCall![0].anchor).toBe(7);
+    expect(state()).toEqual(["2 / 3 处 · 1 篇", 1]);
+    // Something else moves the selection, such as a hit opened from the sidebar.
+    await act(async () => view.flow.editor.dispatch({ selection: { anchor: 0 } }));
+    expect(state()).toEqual(["共 3 处 · 1 篇", 0]);
+    await next();
+    expect(state()).toEqual(["3 / 3 处 · 1 篇", 1]);
+    await act(async () => view.flow.editor.destroy());
+    expect(state()[0]).toBe("共 3 处 · 1 篇");
   });
   it("counts matches across documents but reports only the submitted replacement plan", async () => {
     const view = await mount(true, true, ["needle needle", "NEEDLE NEEDLE", "needle needle"]);

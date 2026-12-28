@@ -14,7 +14,7 @@ import { DocumentNavigationHistory, type DocumentVisit } from "./utils/documentN
 import { useWarningDismissals, type AppWarning } from "./hooks/useWarningDismissals";
 import { WarningNotices } from "./components/WarningNotices";
 import { captureEditorScrollAnchor, editorWithin } from "./utils/editorScrollAnchor";
-import { clearSearchHit } from "./searchHit";
+import { resetSearchHit } from "./searchHit";
 import { useOrganization } from "./hooks/useOrganization";
 import type { OrganizationRequest } from "./services/organization";
 import { startupPresentation, type StartupWindowOptions } from "./utils/startupPresentation";
@@ -2833,7 +2833,7 @@ export function DesktopApp({
     // As in the single-document panel, typing continues at the match that was found.
     const fromPanel = document.activeElement?.closest(".floating-search-panel");
     setFlowSearchOpen(false);
-    const hitView = clearSearchHit();
+    const hitView = resetSearchHit();
     if (!fromPanel) return;
     const scroll = document.querySelector<HTMLElement>(".flow-scroll");
     (hitView ?? (scroll && activeDocumentId ? editorWithin(scroll, activeDocumentId) : null))?.focus();
@@ -4206,7 +4206,7 @@ export function DesktopApp({
     const ids = [...new Set(documentIds)].filter((id) => documentMap.has(id));
     if (ids.length === 0) return;
     const titles = ids.slice(0, 5).map(id => displayTitle(documentMap.get(id), id)).join("、");
-    if (!window.confirm(`将 ${ids.length} 篇文档移入回收站？\n${titles}${ids.length > 5 ? "等" : ""}\n\n可通过资料树撤销或回收站恢复。`)) return;
+    if (!window.confirm(`将 ${ids.length} 篇文档移入回收站？\n${titles}${ids.length > 5 ? "等" : ""}\n\n可在侧栏撤销，或从回收站恢复。`)) return;
     const failures: string[] = [];
     const movedIds: string[] = [];
     const reversibleDocuments: Array<{
@@ -5075,7 +5075,7 @@ export function DesktopApp({
       } else if (shortcutMatchesEvent(shortcutPreferences.trashDocument, event)) {
         event.preventDefault(); event.stopPropagation();
         const title = displayTitle(documentMap.get(id), id);
-        if (window.confirm(`将《${title}》移入回收站？\n可通过资料树撤销或回收站恢复。`)) {
+        if (window.confirm(`将《${title}》移入回收站？\n可在侧栏撤销，或从回收站恢复。`)) {
           void (async () => {
             try { if (await flushTitleDrafts()) await moveLibraryDocumentToTrash(id); }
             catch (error) { setWindowActionError(`删除失败：${String(error)}`); }

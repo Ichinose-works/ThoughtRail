@@ -127,6 +127,17 @@ try {
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).press("Enter"); await settle(); await page.waitForTimeout(250);
   assert((await total.textContent()).startsWith("1 / ")); assert.equal(await hits.count(), 1);
   assert.equal(await bodies(), untouched);
+  // A jump cut short by scrolling never arrives: number, mark and the next step stay where they were.
+  await page.evaluate(async () => {
+    const field = document.querySelector("input[aria-label='搜索当前一图流']");
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    document.querySelector(".flow-scroll").dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true }));
+  });
+  await settle(); await page.waitForTimeout(250);
+  assert((await total.textContent()).startsWith("1 / ")); assert.equal(await hits.count(), 1);
+  await page.getByRole("searchbox", { name: "搜索当前一图流" }).press("Enter"); await settle(); await page.waitForTimeout(250);
+  assert((await total.textContent()).startsWith("2 / ")); assert.equal(await hits.count(), 1);
   // The mark belongs to the current search only.
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("need"); await settle();
   assert.equal(await hits.count(), 0);

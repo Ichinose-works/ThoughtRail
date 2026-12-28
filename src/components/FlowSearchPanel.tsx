@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FloatingSearchPanel } from "./FloatingSearchPanel";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import type { ThoughtDocument } from "../types";
-import { clearSearchHit, listenSearchHitDropped } from "../searchHit";
+import { resetSearchHit, sameMatch, searchStepBase, seekSearchHit, shownSearchHit, subscribeSearchHit, unmarkSearchHit } from "../searchHit";
 import { captureDocumentSearchSelection, clearExpectedSearchReplacement, expectSelectionSearchReplacement,
   listenSelectionSearch, type SearchSelectionRange } from "../selectionSearch";
 import {
@@ -54,9 +54,7 @@ export function FlowSearchPanel({
   const [selectionScope, setSelectionScope] = useState<{ documentId: string; range: SearchSelectionRange | null } | null>(null);
   const activeIdRef = useRef(activeDocumentId);
   activeIdRef.current = activeDocumentId;
-  // The match last gone to, from which stepping goes on. It is numbered only while the text
-  // still marks it; the number is looked up in the results, which change with the range.
-  const [position, setPosition] = useState<{ match: FlowSearchMatch; marked: boolean } | null>(null);
+  const hit = useSyncExternalStore(subscribeSearchHit, shownSearchHit);
   const visibleDocumentIds = useMemo(
     () => new Set(documents.map((document) => document.id)),
     [documents]
@@ -82,21 +80,12 @@ export function FlowSearchPanel({
     [caseSensitive, documents, includedDocumentIds, query, replacement, scope, selectionScope]
   );
 
-  const positionIndex = useMemo(() => position === null ? -1 : preview.matches.findIndex(match =>
-    match.documentId === position.match.documentId && match.anchor === position.match.anchor && match.head === position.match.head
-  ), [position, preview.matches]);
-  const currentMatchIndex = position?.marked ? positionIndex : -1;
-  const unmark = () => setPosition(current => current?.marked ? { ...current, marked: false } : current);
-  useEffect(() => listenSearchHitDropped(unmark), []);
-  useEffect(() => {
-    if (positionIndex >= 0) return;
-    clearSearchHit();
-    unmark();
-  }, [positionIndex]);
+  const currentMatchIndex = useMemo(() => hit ? preview.matches.findIndex(match => sameMatch(match, hit)) : -1, [hit, preview.matches]);
+  useEffect(() => { if (hit && currentMatchIndex < 0) unmarkSearchHit(); }, [hit, currentMatchIndex]);
 
   useEffect(() => {
     if (!open) return;
-    setPosition(null);
+    resetSearchHit();
     setScope(selectedIdsInFlow.length > 0 ? "selected" : "all");
     setSelectionScope(activeDocumentId ? { documentId: activeDocumentId,
       range: captureDocumentSearchSelection(activeDocumentId).range } : null);
@@ -125,23 +114,25 @@ export function FlowSearchPanel({
 
   function chooseScope(next: typeof scope) {
     setScope(next);
-    setPosition(null);
+    resetSearchHit();
   }
 
   function revealRelativeMatch(direction: -1 | 1) {
     const { matches } = preview;
     if (matches.length === 0) return;
-    let nextIndex = positionIndex + direction;
-    if (positionIndex < 0) {
+    const base = searchStepBase();
+    let nextIndex = base ? matches.findIndex(match => sameMatch(match, base)) : -1;
+    if (nextIndex >= 0) nextIndex += direction;
+    else {
       // The match is gone from the results, or none was visited yet: go on from where it was.
       const rank = new Map(documents.map((document, index) => [document.id, index]));
-      const found = position === null ? 0 : matches.findIndex(match =>
-        (rank.get(match.documentId)! - (rank.get(position.match.documentId) ?? -1) || match.anchor - position.match.anchor) >= 0);
+      const found = base ? matches.findIndex(match =>
+        (rank.get(match.documentId)! - (rank.get(base.documentId) ?? -1) || match.anchor - base.anchor) >= 0) : 0;
       const after = found < 0 ? matches.length : found;
       nextIndex = direction > 0 ? after : after - 1;
     }
     const next = matches[(nextIndex + matches.length) % matches.length];
-    setPosition({ match: next, marked: true });
+    seekSearchHit(next);
     onReveal(next);
   }
 
@@ -187,7 +178,7 @@ export function FlowSearchPanel({
           placeholder="搜索当前一图流"
           onChange={(event) => {
             setQuery(event.target.value);
-            setPosition(null);
+            resetSearchHit();
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -253,7 +244,7 @@ export function FlowSearchPanel({
           <input
             type="checkbox"
             checked={caseSensitive}
-            onChange={(event) => { setCaseSensitive(event.target.checked); setPosition(null); }}
+            onChange={(event) => { setCaseSensitive(event.target.checked); resetSearchHit(); }}
           />
           区分大小写
         </label>

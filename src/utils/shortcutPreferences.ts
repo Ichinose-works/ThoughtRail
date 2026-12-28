@@ -83,7 +83,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "newDocument", label: "新建空白想法", description: "多标签关闭时在新的完整窗口中创建", group: "导航与窗口" },
   { id: "retainDocument", label: "保留当前文档", description: "保存后永久退出首次草稿自动删除资格", group: "导航与窗口" },
   { id: "completeDocument", label: "完成当前文档", description: "移入当前文件夹下的已解决，继续显示当前文档", group: "导航与窗口" },
-  { id: "trashDocument", label: "删除当前文档", description: "确认后移入回收站，可通过资料树撤销恢复", group: "导航与窗口" },
+  { id: "trashDocument", label: "删除当前文档", description: "确认后移入回收站，可在侧栏撤销，或从回收站恢复", group: "导航与窗口" },
   { id: "closeDocumentTab", label: "关闭当前标签", description: "仅多标签单篇窗口，保存后关闭当前标签", group: "导航与窗口" },
   { id: "nextDocumentTab", label: "下一个标签", description: "按标签栏顺序循环切换，不关闭文档", group: "导航与窗口" },
   { id: "previousDocumentTab", label: "上一个标签", description: "按标签栏顺序反向循环切换", group: "导航与窗口" },

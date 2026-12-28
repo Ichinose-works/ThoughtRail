@@ -48,6 +48,12 @@ interface EditorTabsProps {
   onTabMenu?: (id: string, position: { x: number; y: number }, tab: HTMLButtonElement) => void;
 }
 
+/** Names the ends that hide tabs; the styles fade those. */
+function markOverflow(strip: HTMLElement) {
+  const ends = [strip.scrollLeft > 1 && "start", strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1 && "end"].filter(Boolean);
+  if (ends.length) strip.dataset.overflow = ends.join(" "); else delete strip.dataset.overflow;
+}
+
 export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivate, onPinPreview, onClose, onTabMenu }: EditorTabsProps) {
   const tabsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -55,11 +61,11 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
     if (!strip || hidden) return;
     const active = strip.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     const reveal = () => {
-      strip.toggleAttribute("data-overflow", strip.scrollWidth > strip.clientWidth);
+      markOverflow(strip);
       if (!active) return;
       const viewport = strip.getBoundingClientRect(), tab = active.parentElement!.getBoundingClientRect();
       // Clear of the fades at both ends.
-      const left = viewport.left + 12, right = viewport.right - 12;
+      const left = viewport.left + 24, right = viewport.right - 24;
       if (tab.right > right) strip.scrollLeft += tab.right - right;
       else if (tab.left < left) strip.scrollLeft += tab.left - left;
     };
@@ -71,6 +77,7 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
 
   return (
     <div ref={tabsRef} className="tabs" role="tablist" aria-label={label} hidden={hidden}
+      onScroll={event => markOverflow(event.currentTarget)}
       onWheel={event => { if (!event.deltaX && !event.shiftKey && !event.ctrlKey) event.currentTarget.scrollLeft += event.deltaY; }}>
       {tabs.map(({ id: documentId, title, temporary }) => {
         const preview = documentId === previewId;
