@@ -35,7 +35,11 @@ try {
       strongSynthesis: strong && getComputedStyle(strong).fontSynthesis };
   }));
   await mkdir("docs/visual-baselines", { recursive: true });
-  for (const font of ["", "Consolas"]) {
+  // Use --simhei on Windows with SimHei installed to exercise a Chinese face without a bold variant.
+  const cases = ["", "Consolas"];
+  if (process.argv.includes("--simhei")) cases.push("SimHei");
+  for (const font of cases) {
+    const label = font === "SimHei" ? "黑体" : font ? "自定义样例" : "系统";
     await page.evaluate(name => window.fontProbe.choose(name), font);
     await page.waitForFunction(name => getComputedStyle(document.querySelector(".cm-content")).fontFamily.includes(name || "Segoe UI"), font);
     await page.evaluate(() => document.fonts.ready);
@@ -60,15 +64,34 @@ try {
       fonts.push({ selector, ...await cdp.send("CSS.getPlatformFontsForNode", { nodeId }) });
     }
     const bold = page.locator(".cm-line").nth(1);
-    const before = await bold.screenshot();
-    // Controlled diagnostic on the independent page; never modifies the app or document.
-    await bold.evaluate(line => line.querySelectorAll("*").forEach(el => el.style.fontSynthesis = "weight"));
-    const after = await bold.screenshot();
+    const boldHash = createHash("sha256").update(await bold.screenshot()).digest("hex");
+    // Compare the rendered Chinese run with synthesis off. Exclude Latin fallback and Markdown.
+    const clip = await bold.locator(".tr-strong").first().evaluate(el => {
+      const range = document.createRange();
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let text;
+      while ((text = walker.nextNode()) && !text.data.includes("中文书写")) {}
+      if (!text) throw new Error("Missing Chinese sample");
+      const start = text.data.indexOf("中文书写");
+      range.setStart(text, start);
+      range.setEnd(text, start + 4);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+    const before = await page.screenshot({ clip });
+    await bold.evaluate(line => line.querySelectorAll("*").forEach(el => el.style.fontSynthesis = "none"));
+    const after = await page.screenshot({ clip });
     const synthesisChangesPixels = !before.equals(after);
     await bold.evaluate(line => line.querySelectorAll("*").forEach(el => el.style.removeProperty("font-synthesis")));
-    reports.push({ font: font || "系统", metrics, fonts, synthesisChangesPixels,
-      boldHash: createHash("sha256").update(before).digest("hex") });
-    await page.screenshot({ path: `docs/visual-baselines/M12_字体对照_${font ? "自定义样例" : "系统"}.png` });
+    if (font === "SimHei") {
+      for (const run of fonts) {
+        assert.ok(run.fonts.some(f => f.postScriptName === "SimHei" && f.glyphCount >= 4),
+          "Both samples must render with SimHei. Check the installed Chinese fonts.");
+      }
+      assert.ok(synthesisChangesPixels, "Synthesized bold should change the Chinese glyphs");
+    }
+    reports.push({ font: font || "系统", metrics, fonts, synthesisChangesPixels, boldHash });
+    await page.screenshot({ path: `docs/visual-baselines/M12_字体对照_${label}.png` });
     await page.evaluate(() => window.fontProbe.mode("flow"));
     await page.locator(".flow-card .cm-content").waitFor();
     assert.equal(await page.evaluate(() => window.fontProbe.body()), original);
@@ -90,7 +113,7 @@ try {
     assert.equal(previewStyle.boldSynthesis, "weight");
     assert.equal(previewStyle.headingSize, singleTypography[3].size);
     assert.equal(previewStyle.headingWeight, singleTypography[3].weight);
-    await preview.screenshot({ path: `docs/visual-baselines/M12_字体预览_${font ? "自定义样例" : "系统"}.png` });
+    await preview.screenshot({ path: `docs/visual-baselines/M12_字体预览_${label}.png` });
     await page.evaluate(() => window.fontProbe.mode("single")); await page.locator(".single-document .cm-content").waitFor();
   }
   assert.deepEqual(errors, []);
