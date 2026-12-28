@@ -40,7 +40,7 @@ export function ResourceMaintenanceSettings({ libraryId }: { libraryId?: string 
         <label><input type="number" min={1} max={4096} step={1} aria-label="快照大小上限（MiB）"
           value={limit ?? ""} disabled={busy || limit === null} onChange={event => { dirty.current = true; setLimit(Number(event.target.value)); }} />MiB</label>
         <button type="button" disabled={busy || limit === null || !Number.isInteger(limit) || limit < 1 || limit > 4096}
-          onClick={() => { if (limit !== null) void save(limit); }}>保存阈值</button>
+          onClick={() => { if (limit !== null) void save(limit); }}>保存上限</button>
         <button type="button" disabled={busy || limit === null} onClick={() => void save(64)} title="恢复为 64 MiB">恢复默认</button>
       </div>
       {error && <p role="alert" className="dialog-error">{error}</p>}

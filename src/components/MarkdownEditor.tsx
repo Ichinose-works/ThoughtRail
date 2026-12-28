@@ -44,7 +44,7 @@ import {
 } from "../imageExtensions";
 import type { EditorRevealRequest, ImageAsset } from "../types";
 import { resolveEditorReveal } from "../utils/library";
-import { searchHitField } from "../searchHit";
+import { searchHitExtension } from "../searchHit";
 import { buildImageMarkdownInsertion, isSupportedImageFile, type ImageInsertionItem } from "../utils/images";
 import {
   EDITOR_SEARCH_EVENT,
@@ -389,7 +389,7 @@ export function MarkdownEditor({
         fileReferenceExtensions,
         paragraphReferenceExtension,
         previousCursorFlashField,
-        searchHitField,
+        searchHitExtension,
         EditorView.lineWrapping,
         EditorView.scrollMargins.of(view => {
           const footer = view.dom.closest(".single-view")?.querySelector(".statusbar");

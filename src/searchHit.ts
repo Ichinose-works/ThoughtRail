@@ -1,10 +1,10 @@
 import { StateEffect, StateField } from "@codemirror/state";
-import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
+import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 
 const showSearchHit = StateEffect.define<{ from: number; to: number } | null>();
 const hit = Decoration.mark({ class: "cm-searchMatch cm-searchMatch-selected" });
 
-export const searchHitField = StateField.define<DecorationSet>({
+const searchHitField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(value, transaction) {
     for (const effect of transaction.effects) {
@@ -20,6 +20,27 @@ export const searchHitField = StateField.define<DecorationSet>({
 // A window shows one match of the flow search at a time, whichever card it is in.
 let marked: EditorView | null = null;
 let generation = 0;
+const dropListeners = new Set<() => void>();
+
+const dropWatcher = ViewPlugin.fromClass(class {
+  constructor(readonly view: EditorView) {}
+  update(update: ViewUpdate) { if (update.state.field(searchHitField).size === 0) this.drop(); }
+  destroy() { this.drop(); }
+  drop() {
+    if (marked !== this.view) return;
+    marked = null;
+    generation++;
+    for (const listener of dropListeners) listener();
+  }
+});
+
+export const searchHitExtension = [searchHitField, dropWatcher];
+
+/** Told when the mark goes by itself: the author moved the caret, wrote, or scrolled its card away. */
+export function listenSearchHitDropped(listener: () => void) {
+  dropListeners.add(listener);
+  return () => { dropListeners.delete(listener); };
+}
 
 /** Changes whenever the mark is cleared, so a jump still under way can tell that its match is no longer wanted. */
 export const searchHitGeneration = () => generation;

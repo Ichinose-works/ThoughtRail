@@ -6541,6 +6541,7 @@ kbd {
   background-color: color-mix(in srgb, var(--text-secondary) 72%, transparent);
 }
 .app-shell .tabs::-webkit-scrollbar { height: 12px; }
+.app-shell .tabs::-webkit-scrollbar-track { margin-inline: 9px; }
 .app-shell .sidebar ::-webkit-scrollbar-thumb,
 .app-shell .sidebar-context-menu::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--sidebar-muted) 38%, transparent); }
 .single-view::-webkit-scrollbar-thumb, .flow-scroll::-webkit-scrollbar-thumb {

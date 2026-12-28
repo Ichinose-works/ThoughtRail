@@ -119,6 +119,14 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "搜索当前一图流");
     assert.deepEqual(await hits.allTextContents(), ["needle"]);
   }
+  // Number and mark come and go together: moving the caret drops both, the next step brings both back.
+  const total = page.locator(".flow-search-panel__count");
+  const line = page.locator(".flow-card .cm-line").first();
+  await line.click({ position: { x: (await line.boundingBox()).width - 6, y: 6 } }); await settle();
+  assert((await total.textContent()).startsWith("共 ")); assert.equal(await hits.count(), 0);
+  await page.getByRole("searchbox", { name: "搜索当前一图流" }).press("Enter"); await settle(); await page.waitForTimeout(250);
+  assert((await total.textContent()).startsWith("1 / ")); assert.equal(await hits.count(), 1);
+  assert.equal(await bodies(), untouched);
   // The mark belongs to the current search only.
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("need"); await settle();
   assert.equal(await hits.count(), 0);

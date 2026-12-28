@@ -58,8 +58,10 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
       strip.toggleAttribute("data-overflow", strip.scrollWidth > strip.clientWidth);
       if (!active) return;
       const viewport = strip.getBoundingClientRect(), tab = active.parentElement!.getBoundingClientRect();
-      if (tab.right > viewport.right) strip.scrollLeft += tab.right - viewport.right;
-      else if (tab.left < viewport.left) strip.scrollLeft += tab.left - viewport.left;
+      // Clear of the fades at both ends.
+      const left = viewport.left + 12, right = viewport.right - 12;
+      if (tab.right > right) strip.scrollLeft += tab.right - right;
+      else if (tab.left < left) strip.scrollLeft += tab.left - left;
     };
     reveal();
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(reveal) : null;

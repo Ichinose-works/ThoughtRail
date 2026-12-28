@@ -126,7 +126,7 @@
   flex-shrink: 0;
   align-items: flex-end;
   gap: 2px;
-  min-height: 40px;
+  min-height: 41px;
   padding: 6px 12px 0;
   background: color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background));
 }
@@ -142,6 +142,24 @@
     linear-gradient(color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background)) 0 0) 0 0 / 100% 40px no-repeat,
     var(--editor-background);
 }
+
+/* Tabs cut off at either end fade into the strip, so two strips side by side never read as one.
+   The fades stand in for the strip's side padding; inside it they could not reach the edge. */
+.tabs[data-overflow] { padding-inline: 0; }
+
+.tabs[data-overflow]::before,
+.tabs[data-overflow]::after {
+  position: sticky;
+  z-index: 1;
+  flex: 0 0 18px;
+  align-self: stretch;
+  background: linear-gradient(to right, color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background)) 25%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.tabs[data-overflow]::before { left: 0; margin-inline-end: -8px; }
+.tabs[data-overflow]::after { right: 0; margin-inline-start: -8px; transform: scaleX(-1); }
 
 .tabs[data-overflow] + .single-view > .single-document:not(.single-document--quick) { margin-top: -12px; }
 

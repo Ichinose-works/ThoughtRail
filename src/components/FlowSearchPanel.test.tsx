@@ -148,6 +148,15 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     expect(await step("上一个")).toEqual([2, 2]);
     await choose([0, 1]);
     expect(await step("上一个")).toEqual([1, 2]);
+    // Out of the range and back in: it is a result again, but no longer the one marked in the text.
+    expect(count()).toBe("2 / 2 处 · 2 篇");
+    await choose([0]);
+    expect(count()).toBe("共 1 处 · 1 篇");
+    await choose([0, 1]);
+    expect(count()).toBe("共 2 处 · 2 篇");
+    expect(await step("下一个")).toEqual([0, 5]);
+    await choose([]);
+    expect(count()).toBe("没有选中文档");
   });
   it("counts matches across documents but reports only the submitted replacement plan", async () => {
     const view = await mount(true, true, ["needle needle", "NEEDLE NEEDLE", "needle needle"]);

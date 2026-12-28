@@ -8,7 +8,7 @@ import type { FlowOverviewMode } from "../utils/editorDisplayPreferences";
 import { imageHeightLimit, knownImageDimensions, sameImageHeightLimit } from "../utils/imageDimensions";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { resolveEditorReveal } from "../utils/library";
-import { markSearchHit, searchHitGeneration } from "../searchHit";
+import { clearSearchHit, markSearchHit, searchHitGeneration } from "../searchHit";
 import { estimateDocumentHeight } from "../data/mock";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { usePointerDocumentReorder } from "../hooks/usePointerDocumentReorder";
@@ -590,6 +590,7 @@ export function FlowView({
     const document = documents[index];
     if (!document) return;
     const focusBeforeJump = scrollRef.current?.ownerDocument.activeElement;
+    if (reveal) clearSearchHit();
     const hitGeneration = searchHitGeneration();
     cancelAnimationFrame(imageRestoreFrame.current);
     cancelAnimationFrame(navigationFrame.current);

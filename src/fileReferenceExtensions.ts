@@ -22,7 +22,7 @@ function refreshResourceBadge(view: EditorView, card: HTMLElement, id: string) {
     card.querySelector(".tr-file-path-only")?.remove();
     if (hasSnapshotContent(snapshot)) return;
     const badge = document.createElement("small"); badge.className = "tr-file-path-only"; badge.textContent = "仅链接原文件";
-    badge.title = snapshot.contentState === "released" ? "已主动释放快照内容，历史仍保留引用和原路径" : "文件超过快照阈值，未复制原文件";
+    badge.title = snapshot.contentState === "released" ? "已主动释放快照内容，历史仍保留引用和原路径" : "文件超过快照大小上限，未复制原文件";
     card.insertBefore(badge, card.querySelector("button"));
     view.requestMeasure();
   }).catch(() => { currentCache.delete(id); });

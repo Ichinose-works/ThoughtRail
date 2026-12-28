@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FloatingSearchPanel } from "./FloatingSearchPanel";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import type { ThoughtDocument } from "../types";
-import { clearSearchHit } from "../searchHit";
+import { clearSearchHit, listenSearchHitDropped } from "../searchHit";
 import { captureDocumentSearchSelection, clearExpectedSearchReplacement, expectSelectionSearchReplacement,
   listenSelectionSearch, type SearchSelectionRange } from "../selectionSearch";
 import {
@@ -54,9 +54,9 @@ export function FlowSearchPanel({
   const [selectionScope, setSelectionScope] = useState<{ documentId: string; range: SearchSelectionRange | null } | null>(null);
   const activeIdRef = useRef(activeDocumentId);
   activeIdRef.current = activeDocumentId;
-  // The match last gone to. Its number is looked up in the current results, which change
-  // while the panel is open: documents join or leave the range, and the text can be edited.
-  const [position, setPosition] = useState<FlowSearchMatch | null>(null);
+  // The match last gone to, from which stepping goes on. It is numbered only while the text
+  // still marks it; the number is looked up in the results, which change with the range.
+  const [position, setPosition] = useState<{ match: FlowSearchMatch; marked: boolean } | null>(null);
   const visibleDocumentIds = useMemo(
     () => new Set(documents.map((document) => document.id)),
     [documents]
@@ -82,10 +82,17 @@ export function FlowSearchPanel({
     [caseSensitive, documents, includedDocumentIds, query, replacement, scope, selectionScope]
   );
 
-  const currentMatchIndex = useMemo(() => position === null ? -1 : preview.matches.findIndex(match =>
-    match.documentId === position.documentId && match.anchor === position.anchor && match.head === position.head
+  const positionIndex = useMemo(() => position === null ? -1 : preview.matches.findIndex(match =>
+    match.documentId === position.match.documentId && match.anchor === position.match.anchor && match.head === position.match.head
   ), [position, preview.matches]);
-  useEffect(() => { if (currentMatchIndex < 0) clearSearchHit(); }, [currentMatchIndex]);
+  const currentMatchIndex = position?.marked ? positionIndex : -1;
+  const unmark = () => setPosition(current => current?.marked ? { ...current, marked: false } : current);
+  useEffect(() => listenSearchHitDropped(unmark), []);
+  useEffect(() => {
+    if (positionIndex >= 0) return;
+    clearSearchHit();
+    unmark();
+  }, [positionIndex]);
 
   useEffect(() => {
     if (!open) return;
@@ -124,17 +131,17 @@ export function FlowSearchPanel({
   function revealRelativeMatch(direction: -1 | 1) {
     const { matches } = preview;
     if (matches.length === 0) return;
-    let nextIndex = currentMatchIndex + direction;
-    if (currentMatchIndex < 0) {
+    let nextIndex = positionIndex + direction;
+    if (positionIndex < 0) {
       // The match is gone from the results, or none was visited yet: go on from where it was.
       const rank = new Map(documents.map((document, index) => [document.id, index]));
       const found = position === null ? 0 : matches.findIndex(match =>
-        (rank.get(match.documentId)! - (rank.get(position.documentId) ?? -1) || match.anchor - position.anchor) >= 0);
+        (rank.get(match.documentId)! - (rank.get(position.match.documentId) ?? -1) || match.anchor - position.match.anchor) >= 0);
       const after = found < 0 ? matches.length : found;
       nextIndex = direction > 0 ? after : after - 1;
     }
     const next = matches[(nextIndex + matches.length) % matches.length];
-    setPosition(next);
+    setPosition({ match: next, marked: true });
     onReveal(next);
   }
 
@@ -251,7 +258,8 @@ export function FlowSearchPanel({
           区分大小写
         </label>
         <span className="flow-search-panel__count" role="status">
-          {scope === "text" && !selectionScope?.range ? "选区已失效，请重新选择后打开查找" : !query ? "请输入查找内容"
+          {scope === "text" && !selectionScope?.range ? "选区已失效，请重新选择后打开查找"
+            : scope === "selected" && selectedIdsInFlow.length === 0 ? "没有选中文档" : !query ? "请输入查找内容"
             : preview.matches.length === 0 ? "没有匹配"
             : `${currentMatchIndex < 0 ? "共" : `${currentMatchIndex + 1} /`} ${preview.matchCount} 处 · ${new Set(preview.matches.map(match => match.documentId)).size} 篇`}
         </span>
