@@ -131,19 +131,19 @@
   background: color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background));
 }
 
-/* Tabs that do not fit scroll. The bar lies over the top margin of the page below, so the
-   strip keeps its height and still lines up with the one beside it. */
-.tabs[data-overflow] {
-  position: relative;
-  z-index: 2;
+/* Tabs that do not fit scroll. The bar gets its own 12px below the line, so the tabs still sit
+   level with the side draft's, and the page gives those 12px back from its empty top margin. */
+.tabs[data-overflow]:not(.side-draft-tabbar > .tabs) {
   height: 53px;
-  margin-bottom: -12px;
   padding-bottom: 1px;
   border-bottom: 0;
   background:
-    linear-gradient(var(--border), var(--border)) 0 40px / 100% 1px no-repeat local,
-    linear-gradient(color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background)) 0 0) 0 0 / 100% 40px no-repeat;
+    linear-gradient(var(--border), var(--border)) 0 40px / 100% 1px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background)) 0 0) 0 0 / 100% 40px no-repeat,
+    var(--editor-background);
 }
+
+.tabs[data-overflow] + .single-view > .single-document:not(.single-document--quick) { margin-top: -12px; }
 
 .tab {
   flex: 0 0 auto;

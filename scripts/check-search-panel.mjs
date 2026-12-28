@@ -112,12 +112,17 @@ try {
   // Enter keeps stepping: focus stays in the panel, so no keystroke lands on the match in the body.
   const bodies = () => page.evaluate(() => JSON.stringify(window.searchFixture.documents.map(doc => doc.body)));
   const untouched = await bodies();
-  for (const position of [1, 2, 1]) {
-    await page.keyboard.press("Enter"); await settle(); await page.waitForTimeout(250);
+  const hits = page.locator(".flow-card .cm-searchMatch-selected");
+  for (const [key, position] of [["Enter", 1], ["Enter", 2], ["Enter", 1], ["Shift+Enter", 2]]) {
+    await page.keyboard.press(key); await settle(); await page.waitForTimeout(250);
     assert((await page.locator(".flow-search-panel__count").textContent()).startsWith(`${position} / `));
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "搜索当前一图流");
-    assert.deepEqual(await page.locator(".flow-card .cm-searchMatch-selected").allTextContents(), ["needle"]);
+    assert.deepEqual(await hits.allTextContents(), ["needle"]);
   }
+  // The mark belongs to the current search only.
+  await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("need"); await settle();
+  assert.equal(await hits.count(), 0);
+  await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("needle");
   assert.equal(await bodies(), untouched, "stepping through matches must not edit the text");
   await open("Control+h");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "替换为");

@@ -8,7 +8,7 @@ import type { FlowOverviewMode } from "../utils/editorDisplayPreferences";
 import { imageHeightLimit, knownImageDimensions, sameImageHeightLimit } from "../utils/imageDimensions";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { resolveEditorReveal } from "../utils/library";
-import { showSearchHit } from "../searchHit";
+import { markSearchHit, searchHitGeneration } from "../searchHit";
 import { estimateDocumentHeight } from "../data/mock";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { usePointerDocumentReorder } from "../hooks/usePointerDocumentReorder";
@@ -586,11 +586,11 @@ export function FlowView({
     return () => observer.disconnect();
   }, [collectionKey, virtualizer.getTotalSize()]);
 
-  const searchHitView = useRef<EditorView | null>(null);
   function jumpToDocument(index: number, reveal?: EditorRevealRequest, readingAnchor?: import("../types").EditorScrollAnchor, focusEditor = false) {
     const document = documents[index];
     if (!document) return;
     const focusBeforeJump = scrollRef.current?.ownerDocument.activeElement;
+    const hitGeneration = searchHitGeneration();
     cancelAnimationFrame(imageRestoreFrame.current);
     cancelAnimationFrame(navigationFrame.current);
     restoringAnchorRef.current = false;
@@ -630,17 +630,12 @@ export function FlowView({
           const range = resolveEditorReveal(reveal, view.state.doc.toString());
           if (!range) { explicitTargetRef.current = null; reveal.onStale?.(); return; }
           const { anchor, head } = range;
-          const scroll = EditorView.scrollIntoView(head, { y: "nearest" });
-          if (searchHitView.current?.dom.isConnected) searchHitView.current.dispatch({ effects: showSearchHit.of(null) });
+          view.dispatch({ selection: { anchor, head }, effects: EditorView.scrollIntoView(head, { y: "nearest" }) });
           // Stepping from the search panel stays there: the next Enter must find the next
           // match, not replace the one just selected in the body.
           if (focused?.closest(".floating-search-panel")) {
-            view.dispatch({ selection: { anchor, head }, effects: [scroll, showSearchHit.of({ from: Math.min(anchor, head), to: Math.max(anchor, head) })] });
-            searchHitView.current = view;
-            return;
-          }
-          view.dispatch({ selection: { anchor, head }, effects: scroll });
-          if (focused === focusBeforeJump || focused === owner.body) view.focus();
+            if (hitGeneration === searchHitGeneration()) markSearchHit(view, Math.min(anchor, head), Math.max(anchor, head));
+          } else if (focused === focusBeforeJump || focused === owner.body) view.focus();
         }
       }
     };

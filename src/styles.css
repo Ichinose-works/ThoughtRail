@@ -6660,7 +6660,7 @@ kbd {
 
 .inline-title-editor input:focus {
   border-bottom-color: var(--accent-border);
-  box-shadow: 0 1px 0 rgb(189 105 29 / 18%);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .inline-title-editor input[aria-invalid="true"] {
@@ -6887,7 +6887,7 @@ kbd {
   align-items: center;
   gap: 5px;
   padding-inline-end: 8px;
-  color: var(--text-secondary);
+  color: var(--text-primary);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -7436,6 +7436,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  color: var(--text-primary);
 }
 
 .flow-search-panel__count {

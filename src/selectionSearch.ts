@@ -77,11 +77,14 @@ export function setDocumentSelectionSearch(id: string, enabled: boolean) {
   const view = editors.get(id);
   view?.dispatch({ effects: enableSelectionSearch.of(enabled) });
 }
+const editorText = (stored: string) => stored.replace(/\r\n?/g, "\n");
+/** `before` and `after` are stored bodies; `changes` are editor positions, where a line break is one character. */
 export function expectSelectionSearchReplacement(id: string, before: string, after: string,
   changes: readonly { from: number; to: number; insert: string }[]) {
   const view = editors.get(id);
-  if (view?.state.doc.toString() === before) pendingReplacements.set(view,
-    { before, after, changes: ChangeSet.of(changes, before.length) });
+  const shown = editorText(before);
+  if (view?.state.doc.toString() === shown) pendingReplacements.set(view,
+    { before: shown, after: editorText(after), changes: ChangeSet.of(changes, shown.length) });
 }
 export function clearExpectedSearchReplacement(id: string) {
   const view = editors.get(id); if (view) pendingReplacements.delete(view);

@@ -14,7 +14,7 @@ import { DocumentNavigationHistory, type DocumentVisit } from "./utils/documentN
 import { useWarningDismissals, type AppWarning } from "./hooks/useWarningDismissals";
 import { WarningNotices } from "./components/WarningNotices";
 import { captureEditorScrollAnchor, editorWithin } from "./utils/editorScrollAnchor";
-import { showSearchHit } from "./searchHit";
+import { clearSearchHit } from "./searchHit";
 import { useOrganization } from "./hooks/useOrganization";
 import type { OrganizationRequest } from "./services/organization";
 import { startupPresentation, type StartupWindowOptions } from "./utils/startupPresentation";
@@ -2833,10 +2833,10 @@ export function DesktopApp({
     // As in the single-document panel, typing continues at the match that was found.
     const fromPanel = document.activeElement?.closest(".floating-search-panel");
     setFlowSearchOpen(false);
+    const hitView = clearSearchHit();
+    if (!fromPanel) return;
     const scroll = document.querySelector<HTMLElement>(".flow-scroll");
-    const view = scroll && activeDocumentId ? editorWithin(scroll, activeDocumentId) : null;
-    view?.dispatch({ effects: showSearchHit.of(null) });
-    if (fromPanel) view?.focus();
+    (hitView ?? (scroll && activeDocumentId ? editorWithin(scroll, activeDocumentId) : null))?.focus();
   }, [activeDocumentId]);
 
   const revealFlowSearchMatch = useCallback((match: FlowSearchMatch) => {

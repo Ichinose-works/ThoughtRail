@@ -35,6 +35,8 @@ try {
     })));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
+  // Let the last theme change paint first: a late first frame would eat into the 150ms fade.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.evaluate(() => window.feedbackProbe.publish("操作成功"));
   await page.getByText("操作成功", { exact: true }).waitFor();
   await page.waitForFunction(() => { const el = document.querySelector(".operation-notice--expires"); return el && Number(getComputedStyle(el).opacity) < .98 && Number(getComputedStyle(el).opacity) > 0; });

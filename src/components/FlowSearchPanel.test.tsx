@@ -23,17 +23,23 @@ async function type(label: string, value: string) {
     element.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+let choose: (indexes: number[]) => Promise<void>;
+let rewrite: (index: number, body: string) => Promise<void>;
 async function mount(open = true, replace = true, bodies?: string[]) {
   const container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   const reveal = vi.fn(), replaceAll = vi.fn();
   const documents = buildMockDocuments(3).map((doc, i) => ({ ...doc, body: bodies?.[i] ?? `中文 needle ${i} needle` }));
   function Probe() {
+    const [docs, setDocs] = useState(documents);
+    const [selected, setSelected] = useState([documents[0].id, "outside-current-flow"]);
+    choose = indexes => act(async () => setSelected(indexes.map(index => documents[index].id)));
+    rewrite = (index, body) => act(async () => setDocs(current => current.map((doc, i) => i === index ? { ...doc, body } : doc)));
     const [shown, setShown] = useState(open);
     const [expanded, setExpanded] = useState(replace);
     const [request, setRequest] = useState({ action: replace ? "replace" as const : "find" as const, requestId: 1 });
     return <div className="app-shell"><button onClick={() => { setShown(true); setRequest(r => ({ ...r, requestId: r.requestId + 1 })); }}>打开</button>
       <textarea aria-label="正文" /><div className="flow-scroll"><FlowSearchPanel open={shown} replaceExpanded={expanded}
-        documents={documents} selectedDocumentIds={[documents[0].id, "outside-current-flow"]}
+        documents={docs} selectedDocumentIds={selected}
         onClose={() => setShown(false)} onReplaceExpandedChange={setExpanded}
         focusRequest={request} onReveal={reveal} onReplaceAll={replaceAll} /></div></div>;
   }
@@ -116,6 +122,32 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     await click(button("上一个"));
     expect(view.reveal.mock.lastCall![0]).toMatchObject({ documentId: view.documents[2].id, anchor: 12 });
     expect(count()).toBe("6 / 6 处 · 3 篇");
+  });
+  it("keeps the number, the match and the next step together while the range or the text changes", async () => {
+    const view = await mount(true, true, ["甲 needle needle", "乙 needle", "丙 needle"]);
+    await choose([2]); await type("搜索当前一图流", "needle");
+    const count = () => document.querySelector(".flow-search-panel__count")!.textContent;
+    const step = async (name: string) => {
+      await click([...document.querySelectorAll("button")].find(el => el.textContent === name)!);
+      const { documentId, anchor } = view.reveal.mock.lastCall![0];
+      return [view.documents.findIndex(doc => doc.id === documentId), anchor];
+    };
+    expect(await step("下一个")).toEqual([2, 2]);
+    expect(count()).toBe("1 / 1 处 · 1 篇");
+    await choose([0, 2]);
+    expect(count()).toBe("3 / 3 处 · 2 篇");
+    expect(await step("下一个")).toEqual([0, 2]);
+    expect(count()).toBe("1 / 3 处 · 2 篇");
+    // Correct that match by hand: the next step is the one after it, not the one after that.
+    await rewrite(0, "甲 修正 needle");
+    expect(count()).toBe("共 2 处 · 2 篇");
+    expect(await step("下一个")).toEqual([0, 5]);
+    // The document being read leaves the range: go on from there in either direction.
+    await choose([1, 2]);
+    expect(count()).toBe("共 2 处 · 2 篇");
+    expect(await step("上一个")).toEqual([2, 2]);
+    await choose([0, 1]);
+    expect(await step("上一个")).toEqual([1, 2]);
   });
   it("counts matches across documents but reports only the submitted replacement plan", async () => {
     const view = await mount(true, true, ["needle needle", "NEEDLE NEEDLE", "needle needle"]);

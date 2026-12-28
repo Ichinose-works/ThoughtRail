@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { FloatingSearchPanel } from "./FloatingSearchPanel";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import type { ThoughtDocument } from "../types";
+import { clearSearchHit } from "../searchHit";
 import { captureDocumentSearchSelection, clearExpectedSearchReplacement, expectSelectionSearchReplacement,
   listenSelectionSearch, type SearchSelectionRange } from "../selectionSearch";
 import {
@@ -53,7 +54,9 @@ export function FlowSearchPanel({
   const [selectionScope, setSelectionScope] = useState<{ documentId: string; range: SearchSelectionRange | null } | null>(null);
   const activeIdRef = useRef(activeDocumentId);
   activeIdRef.current = activeDocumentId;
-  const [currentMatchIndex, setCurrentMatchIndex] = useState(-1);
+  // The match last gone to. Its number is looked up in the current results, which change
+  // while the panel is open: documents join or leave the range, and the text can be edited.
+  const [position, setPosition] = useState<FlowSearchMatch | null>(null);
   const visibleDocumentIds = useMemo(
     () => new Set(documents.map((document) => document.id)),
     [documents]
@@ -79,9 +82,14 @@ export function FlowSearchPanel({
     [caseSensitive, documents, includedDocumentIds, query, replacement, scope, selectionScope]
   );
 
+  const currentMatchIndex = useMemo(() => position === null ? -1 : preview.matches.findIndex(match =>
+    match.documentId === position.documentId && match.anchor === position.anchor && match.head === position.head
+  ), [position, preview.matches]);
+  useEffect(() => { if (currentMatchIndex < 0) clearSearchHit(); }, [currentMatchIndex]);
+
   useEffect(() => {
     if (!open) return;
-    setCurrentMatchIndex(-1);
+    setPosition(null);
     setScope(selectedIdsInFlow.length > 0 ? "selected" : "all");
     setSelectionScope(activeDocumentId ? { documentId: activeDocumentId,
       range: captureDocumentSearchSelection(activeDocumentId).range } : null);
@@ -108,26 +116,26 @@ export function FlowSearchPanel({
     return () => cancelAnimationFrame(frame);
   }, [focusRequest?.requestId, open]);
 
-  useEffect(() => {
-    setCurrentMatchIndex((current) => {
-      if (preview.matches.length === 0) return -1;
-      // -1 means nothing has been visited yet, so the first "下一个" goes to the first match.
-      return Math.min(current, preview.matches.length - 1);
-    });
-  }, [preview.matches]);
-
   function chooseScope(next: typeof scope) {
     setScope(next);
-    setCurrentMatchIndex(-1);
+    setPosition(null);
   }
 
   function revealRelativeMatch(direction: -1 | 1) {
-    if (preview.matches.length === 0) return;
-    const nextIndex = currentMatchIndex < 0
-      ? direction > 0 ? 0 : preview.matches.length - 1
-      : (currentMatchIndex + direction + preview.matches.length) % preview.matches.length;
-    setCurrentMatchIndex(nextIndex);
-    onReveal(preview.matches[nextIndex]);
+    const { matches } = preview;
+    if (matches.length === 0) return;
+    let nextIndex = currentMatchIndex + direction;
+    if (currentMatchIndex < 0) {
+      // The match is gone from the results, or none was visited yet: go on from where it was.
+      const rank = new Map(documents.map((document, index) => [document.id, index]));
+      const found = position === null ? 0 : matches.findIndex(match =>
+        (rank.get(match.documentId)! - (rank.get(position.documentId) ?? -1) || match.anchor - position.anchor) >= 0);
+      const after = found < 0 ? matches.length : found;
+      nextIndex = direction > 0 ? after : after - 1;
+    }
+    const next = matches[(nextIndex + matches.length) % matches.length];
+    setPosition(next);
+    onReveal(next);
   }
 
   async function requestReplaceAll() {
@@ -172,7 +180,7 @@ export function FlowSearchPanel({
           placeholder="搜索当前一图流"
           onChange={(event) => {
             setQuery(event.target.value);
-            setCurrentMatchIndex(-1);
+            setPosition(null);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -238,7 +246,7 @@ export function FlowSearchPanel({
           <input
             type="checkbox"
             checked={caseSensitive}
-            onChange={(event) => { setCaseSensitive(event.target.checked); setCurrentMatchIndex(-1); }}
+            onChange={(event) => { setCaseSensitive(event.target.checked); setPosition(null); }}
           />
           区分大小写
         </label>

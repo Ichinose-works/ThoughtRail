@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { getSearchQuery, replaceAll, search, SearchQuery, setSearchQuery, findNext, openSearchPanel } from "@codemirror/search";
-import { captureSearchSelection, enableSelectionSearch, invalidateSearchSelection, selectionSearchExtension,
-  selectionSearchState } from "./selectionSearch";
+import { captureSearchSelection, enableSelectionSearch, expectSelectionSearchReplacement, externalSearchDocumentUpdate,
+  invalidateSearchSelection, registerSelectionSearchEditor, selectionSearchExtension, selectionSearchState } from "./selectionSearch";
 
 const views: EditorView[] = [];
 afterEach(() => { views.splice(0).forEach(view => view.destroy()); document.body.replaceChildren(); });
@@ -37,6 +37,18 @@ describe("selection-only uses the existing CodeMirror search engine", () => {
     expect(view.state.field(selectionSearchState).range).toEqual({ from: 7, to: 16 });
     view.dispatch({ changes: { from: 0, insert: "前" } });
     expect(view.state.field(selectionSearchState).range).toEqual({ from: 8, to: 17 });
+  });
+  it("keeps the scope after a planned replacement in a body stored with Windows line breaks", () => {
+    const view = new EditorView({ parent: document.body, state: EditorState.create({ doc: "甲\n船乙\n丙船丁",
+      selection: { anchor: 2, head: 4 }, extensions: [search(), selectionSearchExtension] }) });
+    views.push(view);
+    const release = registerSelectionSearchEditor("win", view);
+    view.dispatch({ effects: captureSearchSelection.of(null) });
+    expectSelectionSearchReplacement("win", "甲\r\n船乙\r\n丙船丁", "甲\r\n小舟乙\r\n丙船丁", [{ from: 2, to: 3, insert: "小舟" }]);
+    view.dispatch(externalSearchDocumentUpdate(view, "甲\n小舟乙\n丙船丁"));
+    release();
+    expect(view.state.doc.toString()).toBe("甲\n小舟乙\n丙船丁");
+    expect(view.state.field(selectionSearchState).range).toEqual({ from: 2, to: 5 });
   });
   it("never falls back to full text for empty or invalidated scopes", () => {
     expect(matches(sample(false).state)).toEqual([]);
