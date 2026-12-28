@@ -25,6 +25,8 @@ try {
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   browser = await chromium.launch({channel: "msedge", headless: true});
   const page = await browser.newPage({viewport: {width: 1100, height: 720}});
+  const cdp = await page.context().newCDPSession(page);
+  const compose = text => cdp.send("Input.imeSetComposition", {text, selectionStart: text.length, selectionEnd: text.length});
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(() => window.searchProbe);
@@ -140,6 +142,24 @@ try {
     let current = await state();
     assert.equal(current.doc, source.replace("段文字丙", "Z"), `${mode}: typing changes only the main passage`);
     assert.equal(current.ranges.length, 1, `${mode}: typing leaves one caret`);
+    await page.keyboard.press("Control+z");
+    await frames();
+    assert.equal((await state()).doc, source);
+
+    // Backspacing through the preedit cancels the replacement. Keep the backward selection for a retry.
+    await drag("第二段文字乙乙乙", 5, 2);
+    const selected = await state();
+    assert.equal(selected.ranges[0].text, "段文字");
+    await compose("ni");
+    await compose("n");
+    assert.equal((await state()).doc, source.replace("第二段文字", "第二n"));
+    await compose("");
+    await frames();
+    assert.deepEqual(await state(), selected, `${mode}: cancelling composition restores the passage and selection`);
+    await compose("ni");
+    await cdp.send("Input.insertText", {text: "你"});
+    await frames();
+    assert.equal((await state()).doc, source.replace("第二段文字", "第二你"));
     await page.keyboard.press("Control+z");
     await frames();
     assert.equal((await state()).doc, source);
