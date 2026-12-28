@@ -25,7 +25,7 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-accep
 | 行内格式、斜体、换行 | `node scripts/check-m23-syntax.mjs` | 格式记号、字形倾斜、滚动和撤销。 |
 | 中文粗体 | `node scripts/check-m12-fonts.mjs --simhei` | 需已安装黑体。核对实际字体和合成前后的中文字形像素。去掉参数只检查基础样例。 |
 | 侧稿 | `node scripts/check-m29-side-drafts.mjs` | 创建、切换、关闭重开、删除和窄窗布局。 |
-| 资源快照 | `cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-acceptance resource_maintenance::tests` | 批量释放后核对原件、未选快照、工作库和备份中的正文与修订。 |
+| 资源快照 | `cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-acceptance resource_maintenance::tests` | 批量释放后核对原件、工作库和备份的文件与记录、正文和修订，并做恢复演练。 |
 | 窗口还原 | [沙盒会话恢复](WINDOWS_SANDBOX.md#会话恢复) | 三窗叠放、进程重开、显示区域变化和备份。仅核对宿主窗口顺序可用下方脚本。 |
 
 浏览器模拟组字只覆盖编辑器事件。核对输入法问题时，先看系统候选窗有没有出现，再核对取消后选区和保存结果。准备环境失败要记录缺了哪一步。

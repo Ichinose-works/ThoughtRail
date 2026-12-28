@@ -1087,6 +1087,14 @@ mod tests {
         let backup =
             crate::backup::create_backup_at(&vault, crate::backup::BackupKind::Manual, 1).unwrap();
         let backup = serde_json::to_value(backup).unwrap();
+        let assets = vault
+            .join("backups")
+            .join(backup["assetDirectory"].as_str().unwrap());
+        let archived_file =
+            |path: &str| assets.join(Path::new(path).strip_prefix("assets").unwrap());
+        for file in &selected {
+            assert!(archived_file(&file.relative_path).is_file());
+        }
         let ids: Vec<_> = selected.iter().map(|s| s.id.clone()).collect();
         let report = cleanup_at(
             &vault,
@@ -1101,15 +1109,21 @@ mod tests {
         assert!(report.failures.is_empty(), "{:?}", report.failures);
         assert_eq!(report.processed, ids);
         for (i, s) in selected.iter().enumerate() {
-            assert!(!vault.join(&s.relative_path).exists());
+            assert!(!vault.join(&s.relative_path).try_exists().unwrap());
+            assert!(!archived_file(&s.relative_path).try_exists().unwrap());
             assert_eq!(
                 fs::read_to_string(&s.source_path).unwrap(),
                 format!("unchanged original {i}")
             );
         }
+        let original = fs::read(&control.source_path).unwrap();
         assert_eq!(
             fs::read(vault.join(&control.relative_path)).unwrap(),
-            fs::read(&control.source_path).unwrap()
+            original
+        );
+        assert_eq!(
+            fs::read(archived_file(&control.relative_path)).unwrap(),
+            original
         );
         let archived = Connection::open_with_flags(
             vault
@@ -1132,6 +1146,14 @@ mod tests {
                 "snapshot"
             );
         }
+        drop(archived);
+        drop(working);
+        let drill = serde_json::to_value(
+            crate::backup::run_restore_drill_at(&vault, backup["id"].as_str().unwrap()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(drill["valid"], true);
+        assert_eq!(drill["complete"], true);
     }
 
     #[test]
