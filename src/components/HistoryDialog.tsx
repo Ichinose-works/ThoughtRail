@@ -110,7 +110,7 @@ export function HistoryRestorePreview({
     [currentBody, revision.body]
   );
   const metadataChanges = [
-    currentTitle !== revision.title ? `标题将恢复为「${revision.title}」` : null,
+    currentTitle !== revision.title ? `标题将恢复为《${revision.title}》` : null,
     currentKind !== revision.kind ? `类型将恢复为「${revision.kind}」` : null,
     currentFolderId !== revision.folderId
       ? "普通文件夹归属将恢复到当时位置；原文件夹不存在时进入「未整理」"

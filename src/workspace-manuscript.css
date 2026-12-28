@@ -131,6 +131,20 @@
   background: color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background));
 }
 
+/* Tabs that do not fit scroll. The bar lies over the top margin of the page below, so the
+   strip keeps its height and still lines up with the one beside it. */
+.tabs[data-overflow] {
+  position: relative;
+  z-index: 2;
+  height: 53px;
+  margin-bottom: -12px;
+  padding-bottom: 1px;
+  border-bottom: 0;
+  background:
+    linear-gradient(var(--border), var(--border)) 0 40px / 100% 1px no-repeat local,
+    linear-gradient(color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background)) 0 0) 0 0 / 100% 40px no-repeat;
+}
+
 .tab {
   flex: 0 0 auto;
   gap: 4px;

@@ -3,6 +3,7 @@ export interface FlowSearchDocument {
   body: string;
 }
 
+/** Editor positions: a Windows line break stored as two characters counts as one, as it does on screen. */
 export interface FlowSearchMatch {
   documentId: string;
   anchor: number;
@@ -53,18 +54,17 @@ export function buildFlowSearchPreview(
     if (selection && selection.documentId !== document.id) continue;
     if (includedDocumentIds && !includedDocumentIds.has(document.id)) continue;
     const expression = new RegExp(pattern, flags);
-    const documentMatches = [...document.body.matchAll(expression)].filter(match => !selection ||
-      (match.index >= selection.from && match.index + match[0].length <= selection.to));
+    let counted = 0, shortened = 0;
+    const documentMatches = [...document.body.matchAll(expression)].filter(match => {
+      shortened += document.body.slice(counted, match.index).split("\r\n").length - 1;
+      counted = match.index;
+      const anchor = match.index - shortened, head = anchor + match[0].length;
+      if (selection && (anchor < selection.from || head > selection.to)) return false;
+      matches.push({ documentId: document.id, anchor, head });
+      return true;
+    });
     if (documentMatches.length === 0) continue;
 
-    for (const match of documentMatches) {
-      const anchor = match.index ?? 0;
-      matches.push({
-        documentId: document.id,
-        anchor,
-        head: anchor + match[0].length
-      });
-    }
     let newBody = document.body;
     for (const match of [...documentMatches].reverse()) {
       newBody = newBody.slice(0, match.index) + replacement + newBody.slice(match.index + match[0].length);

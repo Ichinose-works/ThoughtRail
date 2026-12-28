@@ -52,9 +52,11 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
   const tabsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const strip = tabsRef.current;
-    const active = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!strip || !active || hidden) return;
+    if (!strip || hidden) return;
+    const active = strip.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     const reveal = () => {
+      strip.toggleAttribute("data-overflow", strip.scrollWidth > strip.clientWidth);
+      if (!active) return;
       const viewport = strip.getBoundingClientRect(), tab = active.parentElement!.getBoundingClientRect();
       if (tab.right > viewport.right) strip.scrollLeft += tab.right - viewport.right;
       else if (tab.left < viewport.left) strip.scrollLeft += tab.left - viewport.left;
@@ -63,7 +65,7 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(reveal) : null;
     observer?.observe(strip);
     return () => observer?.disconnect();
-  }, [activeId, hidden, tabs.length, previewId]);
+  }, [activeId, hidden, tabs.map(tab => tab.title).join("\n"), previewId]);
 
   return (
     <div ref={tabsRef} className="tabs" role="tablist" aria-label={label} hidden={hidden}

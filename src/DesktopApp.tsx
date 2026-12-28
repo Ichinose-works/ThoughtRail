@@ -14,6 +14,7 @@ import { DocumentNavigationHistory, type DocumentVisit } from "./utils/documentN
 import { useWarningDismissals, type AppWarning } from "./hooks/useWarningDismissals";
 import { WarningNotices } from "./components/WarningNotices";
 import { captureEditorScrollAnchor, editorWithin } from "./utils/editorScrollAnchor";
+import { showSearchHit } from "./searchHit";
 import { useOrganization } from "./hooks/useOrganization";
 import type { OrganizationRequest } from "./services/organization";
 import { startupPresentation, type StartupWindowOptions } from "./utils/startupPresentation";
@@ -2827,6 +2828,16 @@ export function DesktopApp({
     },
     [navigateDocumentSafely, setPreviewId, quickPair]
   );
+
+  const closeFlowSearch = useCallback(() => {
+    // As in the single-document panel, typing continues at the match that was found.
+    const fromPanel = document.activeElement?.closest(".floating-search-panel");
+    setFlowSearchOpen(false);
+    const scroll = document.querySelector<HTMLElement>(".flow-scroll");
+    const view = scroll && activeDocumentId ? editorWithin(scroll, activeDocumentId) : null;
+    view?.dispatch({ effects: showSearchHit.of(null) });
+    if (fromPanel) view?.focus();
+  }, [activeDocumentId]);
 
   const revealFlowSearchMatch = useCallback((match: FlowSearchMatch) => {
     recordVisit(captureVisit(activeDocumentId), match.documentId);
@@ -5945,7 +5956,7 @@ export function DesktopApp({
                 notice={flowReplaceNotice}
                 error={flowReplaceError}
                 focusRequest={flowSearchFocusRequest}
-                onClose={() => setFlowSearchOpen(false)}
+                onClose={closeFlowSearch}
                 onReplaceExpandedChange={setFlowReplaceExpanded}
                 onReveal={revealFlowSearchMatch}
                 onReplaceAll={replaceFlowSearchMatches}

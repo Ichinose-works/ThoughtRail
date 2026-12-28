@@ -102,7 +102,7 @@ describe("HistoryDialog", () => {
     expect(markup).toContain("恢复前确认差异");
     expect(markup).toContain("<del>当前</del>");
     expect(markup).toContain("<ins>历史</ins>");
-    expect(markup).toContain("标题将恢复为「历史标题」");
+    expect(markup).toContain("标题将恢复为《历史标题》");
     expect(markup).toContain("类型将恢复为「二创」");
     expect(markup).toContain("普通文件夹归属将恢复到当时位置");
     expect(markup).toContain("标签、总集归属和整理历史不随正文历史恢复");

@@ -109,6 +109,16 @@ try {
   // With nothing to find yet, the find field comes first; the replacement field once there is a query.
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "搜索当前一图流");
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("needle");
+  // Enter keeps stepping: focus stays in the panel, so no keystroke lands on the match in the body.
+  const bodies = () => page.evaluate(() => JSON.stringify(window.searchFixture.documents.map(doc => doc.body)));
+  const untouched = await bodies();
+  for (const position of [1, 2, 1]) {
+    await page.keyboard.press("Enter"); await settle(); await page.waitForTimeout(250);
+    assert((await page.locator(".flow-search-panel__count").textContent()).startsWith(`${position} / `));
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "搜索当前一图流");
+    assert.deepEqual(await page.locator(".flow-card .cm-searchMatch-selected").allTextContents(), ["needle"]);
+  }
+  assert.equal(await bodies(), untouched, "stepping through matches must not edit the text");
   await open("Control+h");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "替换为");
   await page.getByRole("textbox", { name: "替换为", exact: true }).fill("$&");

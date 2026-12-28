@@ -4136,6 +4136,8 @@ kbd {
   gap: 8px;
 }
 
+.editor-display-footer > span { flex: 1; }
+
 .editor-display-footer button {
   min-height: 32px;
 }
@@ -6539,7 +6541,6 @@ kbd {
   background-color: color-mix(in srgb, var(--text-secondary) 72%, transparent);
 }
 .app-shell .tabs::-webkit-scrollbar { height: 12px; }
-.app-shell .tabs::-webkit-scrollbar-thumb { border-width: 2px; border-radius: 6px; }
 .app-shell .sidebar ::-webkit-scrollbar-thumb,
 .app-shell .sidebar-context-menu::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--sidebar-muted) 38%, transparent); }
 .single-view::-webkit-scrollbar-thumb, .flow-scroll::-webkit-scrollbar-thumb {
@@ -6895,6 +6896,8 @@ kbd {
   margin: 0;
 }
 
+.floating-search-panel label:has(> input:disabled) { color: var(--text-faint); cursor: default; }
+
 .single-search-content .cm-panel.cm-search br { display: none; }
 
 .single-search-content .cm-panel.cm-search button[name="close"],
@@ -6906,13 +6909,13 @@ kbd {
 }
 
 .markdown-editor .cm-searchMatch {
-  background: rgb(223 124 32 / 17%);
-  outline: 1px solid rgb(223 124 32 / 28%);
+  background: color-mix(in srgb, var(--accent) 17%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .markdown-editor .cm-searchMatch.cm-searchMatch-selected {
-  background: rgb(223 124 32 / 32%);
-  outline-color: rgb(189 105 29 / 55%);
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  outline-color: color-mix(in srgb, var(--accent-strong) 60%, transparent);
 }
 
 .markdown-editor--compact .cm-content {
@@ -7106,7 +7109,7 @@ kbd {
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text-secondary);
-  background: rgb(255 255 255 / 97%);
+  background: var(--surface-raised);
   box-shadow: 0 12px 30px rgb(29 32 41 / 18%);
   font-size: 13px;
   transform: translateX(-50%);
@@ -7297,7 +7300,7 @@ kbd {
 .workspace-empty-state__content {
   width: min(430px, 100%);
   padding-left: 18px;
-  border-left: 2px solid rgb(223 124 32 / 72%);
+  border-left: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
 }
 
 .workspace-empty-state h2 {

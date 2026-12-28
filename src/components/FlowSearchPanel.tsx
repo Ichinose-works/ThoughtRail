@@ -81,6 +81,7 @@ export function FlowSearchPanel({
 
   useEffect(() => {
     if (!open) return;
+    setCurrentMatchIndex(-1);
     setScope(selectedIdsInFlow.length > 0 ? "selected" : "all");
     setSelectionScope(activeDocumentId ? { documentId: activeDocumentId,
       range: captureDocumentSearchSelection(activeDocumentId).range } : null);
@@ -211,7 +212,7 @@ export function FlowSearchPanel({
       <div className="flow-search-panel__scope" role="radiogroup" aria-label="查找范围">
         <span className="search-field-label" aria-hidden="true">范围</span>
         <label><input type="radio" name="flow-search-scope" checked={scope === "text"}
-          disabled={scope !== "text" && !selectionScope?.range} onChange={() => chooseScope("text")} />仅选区{selectionScope?.range || scope === "text" ? "（当前卡片）" : "（先选文字）"}</label>
+          disabled={scope !== "text" && !selectionScope?.range} onChange={() => chooseScope("text")} />仅选区{selectionScope?.range || scope === "text" ? "（当前卡片）" : "（选好再打开）"}</label>
         <label>
           <input
             type="radio"
