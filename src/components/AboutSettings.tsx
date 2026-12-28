@@ -33,7 +33,7 @@ export function AboutSettings({ shortcuts, onBack }: { shortcuts: ShortcutPrefer
         <li>正文焦点下撤销文字，侧栏焦点下撤销移动、命名或移入回收站。</li>
         <li>右键正文可在侧栏定位此篇。右键普通文件夹可列出可回收空稿，也可批量命名或拟定标题。</li>
         <li>{shortcuts.insertFold || "插入折叠块"} 包住选中行。</li>
-        <li>段首写 <code>U**重点** 和 ~~旧稿~~</code>，阅读时隐藏整段的格式记号。段首先写普通文字时用 <code>U: 今天有 **重点**</code>。空行结束范围，点击段内即可编辑。</li>
+        <li>段首写 <code>U**重点** 和 ~~旧稿~~</code>，阅读时隐藏整段的格式记号。段首先写普通文字时用 <code>U: 今天有 **重点**</code>。编辑时只显示光标或选区所在行的记号。遇到空行或标题时，隐藏范围结束。</li>
         <li>拖入文件可引用原件。{shortcuts.pasteTxt || "粘贴为 TXT"} 或 {shortcuts.pasteMarkdown || "粘贴为 Markdown"} 将剪贴板文字存为库内附件。</li>
         <li>Ctrl+F 查找，Ctrl+H 替换。“仅选区”只处理选中的文字。</li>
         <li>启动参数 <code>--folder-path</code> 指定库内路径，配合 <code>--new-document</code> 在其中新建。</li>

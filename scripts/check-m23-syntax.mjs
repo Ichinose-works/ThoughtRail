@@ -132,10 +132,17 @@ async function checkParagraphMarkers(page, frames, mode) {
   v.dispatch({selection:{anchor:v.state.doc.line(2).from + 1}});
  });
  await frames();
- assert.deepEqual((await rendered()).slice(0, 2), lines.slice(0, 2), mode + ': entering a continuation reveals both lines');
+ assert.deepEqual((await rendered()).slice(0, 2), [expected[0], lines[1]], mode + ': reveal only the continuation');
  await page.keyboard.insertText('Z');
  await page.keyboard.press('Control+z');
  assert.equal(await page.evaluate(() => window.searchProbe.view().state.doc.toString()), source);
+ await page.keyboard.press('Home');
+ await page.keyboard.press('ArrowLeft');
+ await frames();
+ assert.deepEqual((await rendered()).slice(0, 2), [lines[0], expected[1]], mode + ': return to the first line');
+ await page.keyboard.press('Shift+ArrowRight');
+ await frames();
+ assert.deepEqual((await rendered()).slice(0, 2), lines.slice(0, 2), mode + ': selection spans both lines');
  await page.evaluate(() => window.searchProbe.view().contentDOM.blur());
  await frames();
  assert.deepEqual(await rendered(), expected, mode + ': leaving the editor restores the reading view');

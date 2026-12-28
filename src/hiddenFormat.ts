@@ -61,7 +61,7 @@ function hiddenGroups(doc: Text): HiddenGroup[] {
   }
 
   // Saved local wrappers keep their original reveal-on-edit behavior.
-  const groups = [...paragraphs];
+  const groups: HiddenGroup[] = [];
   for (const match of text.matchAll(legacyHiddenMarkup)) {
     const from = match.index!, to = from + match[0].length;
     if (protectedSpans.some(span => from < span.to && span.from < to) ||
@@ -72,15 +72,20 @@ function hiddenGroups(doc: Text): HiddenGroup[] {
     if (parent) parent.markers.push(...markers);
     else groups.push({ from, to, markers });
   }
+  // U applies to a paragraph, but editing reveals only the touched source lines.
   // A previous wrapper and a paragraph can cover the same delimiter.
-  for (const group of groups) {
-    const merged: Span[] = [];
-    for (const marker of group.markers.sort((a, b) => a.from - b.from)) {
-      const last = merged.at(-1);
+  for (const paragraph of paragraphs) {
+    let lineGroup: HiddenGroup | undefined;
+    for (const marker of paragraph.markers.sort((a, b) => a.from - b.from)) {
+      if (!lineGroup || marker.from > lineGroup.to) {
+        const { from, to } = doc.lineAt(marker.from);
+        lineGroup = { from, to, markers: [] };
+        groups.push(lineGroup);
+      }
+      const last = lineGroup.markers.at(-1);
       if (last && marker.from <= last.to) last.to = Math.max(last.to, marker.to);
-      else merged.push(marker);
+      else lineGroup.markers.push(marker);
     }
-    group.markers = merged;
   }
   return groups;
 }
