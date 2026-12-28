@@ -1,7 +1,8 @@
 # Exercise the exact, hash-verified development binaries in the project's running guest.
 [CmdletBinding()] param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ExpectedSha256,
-    [ValidatePattern('^[a-f0-9]{32}$')][string]$FromBatch
+    [ValidatePattern('^[a-f0-9]{32}$')][string]$FromBatch,
+    [switch]$Ime
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
@@ -27,7 +28,8 @@ foreach ($item in @(@('thoughtrail.exe', $ExpectedSha256), @('thoughtrail-accept
 }
 Copy-Item -LiteralPath $receipt -Destination (Join-Path $app.FullName 'build.json')
 Copy-Item -LiteralPath (Get-Command node.exe).Source -Destination (Join-Path $driver.FullName 'node.exe')
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'sandbox-guest/session-recovery.cjs') -Destination $driver.FullName
+$entry = if ($Ime) { 'ime-selection.ps1' } else { 'session-recovery.cjs' }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot "sandbox-guest/$entry") -Destination $driver.FullName
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'sandbox-guest/session-window.ps1') -Destination $driver.FullName
 $guest = "C:\TRShare\$batch"
 foreach ($part in @(@('app',$app.FullName), @('driver',$driver.FullName), @('out',$out.FullName))) {
@@ -37,10 +39,18 @@ foreach ($part in @(@('app',$app.FullName), @('driver',$driver.FullName), @('out
     if ($LASTEXITCODE -ne 0) { throw "Could not mount $($part[0]) into project sandbox." }
 }
 Write-Host "Guest evidence: $($out.FullName)"
-$command = "$guest\driver\node.exe $guest\driver\session-recovery.cjs $batch"
+$command = if ($Ime) {
+    "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File $guest\driver\$entry -Batch $batch"
+} else { "$guest\driver\node.exe $guest\driver\$entry $batch" }
 $reply = & wsb.exe exec --id $session.Id -r ExistingLogin -c $command --raw
 $result = Join-Path $out.FullName 'result.json'
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $result)) { throw "Guest returned no completed test receipt: $reply. Inspect $out." }
 $record = Get-Content -Raw -Encoding UTF8 -LiteralPath $result | ConvertFrom-Json
+if ($Ime -and ($record.batch -ne $batch -or $record.status -eq 'blocked')) {
+    throw "IME check incomplete: $($record.error). Evidence: $result"
+}
 if (($reply | ConvertFrom-Json).ExitCode -ne 0 -or $record.status -ne 'passed' -or $record.sha256 -ne $ExpectedSha256) { throw "Guest regression failed: $($record.error). Evidence: $result" }
+if ($Ime -and (($record.completed -join ',') -ne 'single,quick,flow' -or $record.stage -ne 'reopen' -or $record.undoSteps -notin 1,2)) {
+    throw "Missing IME checks. Evidence: $result"
+}
 $record
