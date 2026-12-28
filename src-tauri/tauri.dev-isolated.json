@@ -1,0 +1,13 @@
+{
+  "identifier": "com.thoughtrail.development",
+  "productName": "ThoughtRail 开发版",
+  "build": { "beforeBuildCommand": "" },
+  "app": {
+    "windows": [{
+      "title": "ThoughtRail 开发版",
+      "width": 1200, "height": 850,
+      "minWidth": 960, "minHeight": 640,
+      "resizable": true, "dragDropEnabled": false
+    }]
+  }
+}

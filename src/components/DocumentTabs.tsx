@@ -1,0 +1,102 @@
+import type { ThoughtDocument } from "../types";
+import { useLayoutEffect, useRef } from "react";
+import { orderedDocumentTabIds } from "../utils/windowState";
+import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
+
+interface DocumentTabsProps {
+  documentMap: Map<string, ThoughtDocument>;
+  previewId: string | null;
+  pinnedIds: string[];
+  activeId: string | null;
+  hidden?: boolean;
+  temporaryDraftIndicator?: boolean;
+  onActivate: (documentId: string) => void;
+  onPinPreview?: (documentId: string) => void;
+  onClosePinned: (documentId: string) => void;
+}
+
+export function DocumentTabs({
+  documentMap,
+  previewId,
+  pinnedIds,
+  activeId,
+  hidden = false,
+  temporaryDraftIndicator = true,
+  onActivate,
+  onPinPreview,
+  onClosePinned
+}: DocumentTabsProps) {
+  const displayTitle = useDocumentTitleDisplay();
+  const tabs = orderedDocumentTabIds(previewId, pinnedIds, documentMap).map(id => {
+    const document = documentMap.get(id)!;
+    return { id, title: displayTitle(document), temporary: temporaryDraftIndicator && document.temporaryDraft };
+  });
+  return <EditorTabs label="打开的文档" tabs={tabs} previewId={pinnedIds.includes(previewId ?? "") ? null : previewId}
+    activeId={activeId} hidden={hidden} showStateIndicator onActivate={onActivate} onPinPreview={onPinPreview} onClose={onClosePinned} />;
+}
+
+interface EditorTabsProps {
+  label: string;
+  tabs: { id: string; title: string; temporary?: boolean }[];
+  previewId: string | null;
+  activeId: string | null;
+  hidden?: boolean;
+  showStateIndicator?: boolean;
+  onActivate: (id: string) => void;
+  onPinPreview?: (id: string) => void;
+  onClose?: (id: string) => void;
+  onTabMenu?: (id: string, position: { x: number; y: number }, tab: HTMLButtonElement) => void;
+}
+
+export function EditorTabs({ label, tabs, activeId, previewId, hidden, showStateIndicator, onActivate, onPinPreview, onClose, onTabMenu }: EditorTabsProps) {
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const strip = tabsRef.current;
+    const active = strip?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!strip || !active || hidden) return;
+    const reveal = () => {
+      const viewport = strip.getBoundingClientRect(), tab = active.parentElement!.getBoundingClientRect();
+      if (tab.right > viewport.right) strip.scrollLeft += tab.right - viewport.right;
+      else if (tab.left < viewport.left) strip.scrollLeft += tab.left - viewport.left;
+    };
+    reveal();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(reveal) : null;
+    observer?.observe(strip);
+    return () => observer?.disconnect();
+  }, [activeId, hidden, tabs.length, previewId]);
+
+  return (
+    <div ref={tabsRef} className="tabs" role="tablist" aria-label={label} hidden={hidden}>
+      {tabs.map(({ id: documentId, title, temporary }) => {
+        const preview = documentId === previewId;
+        return (
+          <div key={documentId} className={`tab${preview ? " tab--preview" : ""}${activeId === documentId ? " is-active" : ""}`}
+            onContextMenu={onTabMenu && (event => {
+              event.preventDefault(); event.stopPropagation();
+              const tab = event.currentTarget.querySelector<HTMLButtonElement>('[role="tab"]')!;
+              const bounds = tab.getBoundingClientRect();
+              onTabMenu(documentId, { x: event.clientX || bounds.left, y: event.clientY || bounds.bottom }, tab);
+            })}>
+            <button type="button" role="tab" className="tab__activate"
+              aria-selected={activeId === documentId} title={title} onClick={() => onActivate(documentId)}>
+              {showStateIndicator && <span className={`tab__state${preview ? "" : " tab__state--pinned"}`} aria-hidden="true" />}
+              <span className="tab__title">{title}</span>
+              {preview && <span className="tab__preview-label">预览</span>}
+              {temporary && <span className="tab__preview-label">临时</span>}
+            </button>
+            {preview && onPinPreview && <button type="button" className="tab__pin"
+              aria-label={`固定标签 ${title}`} title="固定这个标签，打开下一篇时仍会保留"
+              onMouseDown={event => event.preventDefault()}
+              onClick={event => {
+                if (event.detail === 0) event.currentTarget.parentElement?.querySelector<HTMLElement>('[role="tab"]')?.focus();
+                onPinPreview(documentId);
+              }}>固定</button>}
+            {onClose && <button type="button" className="tab__close" aria-label={`关闭 ${title}`}
+              onMouseDown={event => { if (activeId !== documentId) event.preventDefault(); }}
+              onClick={() => onClose(documentId)}>×</button>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

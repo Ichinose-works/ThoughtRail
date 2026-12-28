@@ -1,0 +1,166 @@
+import {
+  ChangeSet,
+  EditorSelection,
+  EditorState,
+  Prec,
+  StateEffect,
+  Transaction,
+  type Extension,
+  type TransactionSpec
+} from "@codemirror/state";
+import { EditorView, keymap, type MouseSelectionStyle } from "@codemirror/view";
+
+/*
+ * ThoughtRail allows several selected passages, but never several carets.
+ * Ctrl+drag appends a passage; a Ctrl click is an ordinary click. Copy, cut,
+ * deletion and format commands keep CodeMirror's per-range behavior, while text
+ * input (typing, IME, paste, completion) replaces only the main passage.
+ */
+
+/** Removes carets from a multi-range selection, or returns null when nothing changes. */
+export function selectionWithoutExtraCarets(selection: EditorSelection): EditorSelection | null {
+  if (selection.ranges.length < 2 || selection.ranges.every(range => !range.empty)) return null;
+  if (selection.main.empty) return EditorSelection.create([selection.main]);
+  const ranges = selection.ranges.filter(range => !range.empty);
+  return EditorSelection.create(ranges, ranges.indexOf(selection.main));
+}
+
+/** Text input events that must not be repeated in every selected passage. */
+const SINGLE_TARGET_INPUT = ["input.type", "input.paste", "input.complete", "input.drop"];
+
+function touches(from: number, to: number, range: { from: number; to: number }) {
+  return from <= range.to && to >= range.from;
+}
+
+/**
+ * When an input transaction still edits several selected passages, keeps the
+ * edit made to the main passage and drops its copies in the other passages.
+ * Changes elsewhere (for example a generated footnote definition) are kept.
+ */
+export function restrictInputToMainRange(tr: Transaction): TransactionSpec | null {
+  const start = tr.startState.selection;
+  if (!tr.docChanged || start.ranges.length < 2 || !SINGLE_TARGET_INPUT.some(event => tr.isUserEvent(event))) return null;
+  const main = start.main;
+  const others = start.ranges.filter((_range, index) => index !== start.mainIndex);
+  const kept: { from: number; to: number; insert: string }[] = [];
+  const dropped: { from: number; to: number; insert: string }[] = [];
+  let mainTouched = false;
+  tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+    const change = { from: fromA, to: toA, insert: inserted.toString() };
+    const atMain = touches(fromA, toA, main);
+    mainTouched ||= atMain;
+    (!atMain && others.some(range => touches(fromA, toA, range)) ? dropped : kept).push(change);
+  }, true);
+  if (!mainTouched || !dropped.length) return null;
+  const length = tr.startState.doc.length;
+  const keep = ChangeSet.of(kept, length);
+  // Map positions from the full result back to the document with only the kept edits.
+  const back = ChangeSet.of(dropped, length).map(keep).invert(keep.apply(tr.startState.doc));
+  const head = tr.newSelection.main;
+  const userEvent = tr.annotation(Transaction.userEvent);
+  const addToHistory = tr.annotation(Transaction.addToHistory);
+  return {
+    changes: keep,
+    selection: EditorSelection.create([EditorSelection.range(back.mapPos(head.anchor), back.mapPos(head.head))]),
+    effects: StateEffect.mapEffects(tr.effects, back),
+    scrollIntoView: tr.scrollIntoView,
+    annotations: [
+      ...(userEvent ? [Transaction.userEvent.of(userEvent)] : []),
+      ...(addToHistory === undefined ? [] : [Transaction.addToHistory.of(addToHistory)])
+    ]
+  };
+}
+
+const selectionPolicyFilter = Prec.highest(EditorState.transactionFilter.of(tr => {
+  const restricted = restrictInputToMainRange(tr);
+  if (restricted) return restricted;
+  const sanitized = selectionWithoutExtraCarets(tr.newSelection);
+  return sanitized ? [tr, { selection: sanitized, sequential: true }] : tr;
+}));
+
+/** Drops the other selected passages before text is inserted. */
+export function keepMainSelectionOnly(view: EditorView): false {
+  const { selection } = view.state;
+  if (selection.ranges.length > 1) {
+    view.dispatch({ selection: EditorSelection.create([selection.main]), userEvent: "select" });
+  }
+  return false;
+}
+
+const appendsRange = (event: MouseEvent) =>
+  /Mac|iPhone|iPad/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
+
+/**
+ * Ctrl+drag appends a passage. Without dragging, the click places one caret
+ * on mouse up. Existing passages stay visible while the button is held.
+ */
+const appendRangeByPointer = EditorView.mouseSelectionStyle.of((view, event): MouseSelectionStyle | null => {
+  if (event.button !== 0 || event.detail > 1 || event.shiftKey || event.altKey || !appendsRange(event)) return null;
+  const owner = view.dom.ownerDocument;
+  const at = (input: MouseEvent) => view.posAtCoords({ x: input.clientX, y: input.clientY }, false);
+  let start = at(event);
+  let original = view.state.selection;
+  let appended = false, released = false;
+  const caret = () => EditorSelection.create([EditorSelection.cursor(start)]);
+  const stop = () => {
+    owner.removeEventListener("mouseup", up, true);
+    owner.removeEventListener("mousemove", move, true);
+    owner.removeEventListener("dragstart", stop, true);
+  };
+  // Runs before CodeMirror's own mouseup, which may ask get() once more.
+  const finish = () => {
+    stop();
+    released = true;
+    if (!appended && view.dom.isConnected) view.dispatch({ selection: caret(), userEvent: "select.pointer" });
+  };
+  const up = (input: MouseEvent) => { if (input.button === 0) finish(); };
+  // A button released outside the window never sends mouseup here.
+  const move = (input: MouseEvent) => { if (input.buttons === 0) finish(); };
+  owner.addEventListener("mouseup", up, true);
+  owner.addEventListener("mousemove", move, true);
+  // Dragging a selected passage is a text drag; the drop sets the selection.
+  owner.addEventListener("dragstart", stop, true);
+  return {
+    update(update) {
+      if (update.docChanged) {
+        start = update.changes.mapPos(start);
+        original = original.map(update.changes);
+      }
+      return false;
+    },
+    get(current) {
+      const passages = original.ranges.filter(range => !range.empty);
+      const pos = at(current);
+      if (!released) appended = pos !== start;
+      if (!appended) return released || !passages.length ? caret() : original;
+      return EditorSelection.create([...passages, EditorSelection.range(start, pos)], passages.length);
+    }
+  };
+});
+
+export const thoughtRailSelectionPolicy: Extension = [
+  EditorState.allowMultipleSelections.of(true),
+  selectionPolicyFilter,
+  appendRangeByPointer,
+  Prec.highest([
+    EditorView.domEventHandlers({
+      keydown(event, view) {
+        // IME keys (keyCode 229) start a composition in the main passage only.
+        return event.keyCode === 229 || event.key === "Process" ? keepMainSelectionOnly(view) : false;
+      },
+      compositionstart: (_event, view) => keepMainSelectionOnly(view),
+      beforeinput(event, view) {
+        return event.inputType.startsWith("insert") ? keepMainSelectionOnly(view) : false;
+      },
+      paste: (_event, view) => keepMainSelectionOnly(view),
+      drop: (_event, view) => keepMainSelectionOnly(view)
+    }),
+    // Enter and its variants run commands that would otherwise edit every passage.
+    keymap.of(["Enter", "Shift-Enter", "Mod-Enter"].map(key => ({ key, run: keepMainSelectionOnly })))
+  ]),
+  // Only the main passage receives input, so only it shows a caret. The focused
+  // selector outranks CodeMirror's own rule that shows every cursor.
+  EditorView.baseTheme({
+    ".cm-cursor-secondary, &.cm-focused > .cm-scroller > .cm-cursorLayer .cm-cursor-secondary": { display: "none" }
+  })
+];

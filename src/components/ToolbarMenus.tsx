@@ -1,0 +1,239 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { TaskModelButton, type TaskModelMenu } from "./AiModelPicker";
+import type { AiJobKind } from "../types";
+
+export interface ToolbarCommand { label: string; run: () => void; disabled?: boolean }
+
+export function useDismissibleToolbarMenu(initiallyOpen = false) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if ((event.target as Element | null)?.closest?.("[data-ai-model-picker]")) return;
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("[data-ai-model-picker]")) setOpen(false);
+    };
+    window.addEventListener("pointerdown", dismiss);
+    window.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      window.removeEventListener("pointerdown", dismiss);
+      window.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+interface AiToolbarMenuProps {
+  hideTrigger?: boolean;
+  overflowed?: boolean;
+  openRequest?: number;
+  modelMenu?: TaskModelMenu;
+  warningNotices?: ReactNode;
+  initiallyOpen?: boolean;
+  unreadCount: number;
+  pendingCount: number;
+  processing: boolean;
+  hasFailure: boolean;
+  statusText: string;
+  titleLabel: string;
+  titleDisabled: boolean;
+  titleHint: string;
+  /** Library-wide titling for untitled documents, listed under the title row. */
+  libraryTitles?: { label: string; disabled: boolean; hint: string; run: () => void;
+    /** Lists proposed titles for adoption. */
+    review?: { label: string; disabled: boolean; hint: string; run: () => void } };
+  polishLabel: string;
+  polishDisabled: boolean;
+  polishHint: string;
+  organizationLabel: string;
+  organizationDisabled: boolean;
+  organizationHint: string;
+  onGenerateTitle: () => void;
+  onPolish: () => void;
+  onOrganize: () => void;
+  onOpenQueue: () => void;
+}
+
+export function AiToolbarMenu({
+  hideTrigger = false,
+  overflowed = false,
+  openRequest = 0,
+  modelMenu,
+  warningNotices,
+  initiallyOpen = false,
+  unreadCount,
+  pendingCount,
+  processing,
+  hasFailure,
+  statusText,
+  titleLabel,
+  titleDisabled,
+  titleHint,
+  libraryTitles,
+  polishLabel,
+  polishDisabled,
+  polishHint,
+  organizationLabel,
+  organizationDisabled,
+  organizationHint,
+  onGenerateTitle,
+  onPolish,
+  onOrganize,
+  onOpenQueue
+}: AiToolbarMenuProps) {
+  const menu = useDismissibleToolbarMenu(initiallyOpen);
+  const anchorToMore = hideTrigger || overflowed;
+  const focusOnOpen = useRef(false);
+  useEffect(() => {
+    if (openRequest > 0) { focusOnOpen.current = true; menu.setOpen(true); }
+  }, [openRequest, menu.setOpen]);
+  const [overflowPosition, setOverflowPosition] = useState<CSSProperties>();
+  useLayoutEffect(() => {
+    if (!menu.open) return;
+    const trigger = anchorToMore
+      ? menu.ref.current?.closest(".workspace-toolbar")?.querySelector(".quick-tools-trigger")
+      : menu.ref.current?.querySelector(".toolbar-menu__trigger");
+    const popover = menu.ref.current?.querySelector<HTMLElement>('[role="menu"]');
+    if (!trigger || !popover) return;
+    const update = () => {
+      const rect = trigger.getBoundingClientRect();
+      const below = innerHeight - 6 - rect.bottom - 4;
+      const above = rect.top - 10;
+      const up = below < popover.scrollHeight && above > below;
+      setOverflowPosition({ position: "fixed", top: up ? "auto" : rect.bottom + 4,
+        bottom: up ? innerHeight - rect.top + 4 : "auto",
+        right: Math.max(6, Math.min(innerWidth - popover.offsetWidth - 6, innerWidth - rect.right)),
+        maxHeight: Math.max(1, up ? above : below), overflowY: "auto" });
+    };
+    update();
+    if (focusOnOpen.current) {
+      focusOnOpen.current = false;
+      popover.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    }
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
+    observer?.observe(trigger);
+    observer?.observe(popover);
+    window.addEventListener("resize", update);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", update); };
+  }, [anchorToMore, menu.open, menu.ref]);
+  const run = (action: () => void) => {
+    menu.setOpen(false);
+    action();
+  };
+  return (
+    <div data-toolbar-tool="ai" className={`toolbar-menu toolbar-menu--ai${hideTrigger ? " quick-ai-menu-anchor" : ""}`} ref={menu.ref}>
+      <button
+        type="button"
+        hidden={hideTrigger}
+        className={`text-action toolbar-menu__trigger${hasFailure ? " has-warning" : ""}${processing ? " is-running" : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        title={statusText}
+        onClick={() => menu.setOpen((current) => !current)}
+        onKeyDown={event => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            if (menu.open) menu.ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+            else { focusOnOpen.current = true; menu.setOpen(true); }
+          }
+        }}
+      >
+        <span aria-hidden="true">✦</span> AI
+        {hasFailure && <span className="warning-indicator">有提示</span>}
+        {unreadCount > 0 && (
+          <span className="toolbar-count-badge" aria-label={`${unreadCount} 条 AI 新通知`}>
+            {unreadCount}
+          </span>
+        )}
+      </button>
+      {menu.open && (
+        <div className="toolbar-menu__popover ai-task-menu" role="menu" aria-label="AI 功能" style={overflowPosition}
+          onKeyDown={event => {
+            if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+            if (event.key === "Escape") {
+              event.preventDefault(); event.stopPropagation(); menu.setOpen(false);
+              const trigger = anchorToMore ? menu.ref.current?.closest(".workspace-toolbar")?.querySelector<HTMLElement>(".quick-tools-trigger")
+                : menu.ref.current?.querySelector<HTMLElement>(".toolbar-menu__trigger");
+              trigger?.focus({ preventScroll:true }); return;
+            }
+            if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+            const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+            if (!items.length) return;
+            event.preventDefault();
+            const index = items.indexOf(document.activeElement as HTMLElement);
+            items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+          }}>
+          {warningNotices}
+          <div className="ai-task-menu__tasks">
+          {([
+            ["title", titleLabel, titleDisabled, titleHint, onGenerateTitle],
+            ["polish", polishLabel, polishDisabled, polishHint, onPolish],
+            ["organization", organizationLabel, organizationDisabled, organizationHint, onOrganize]
+          ] satisfies [AiJobKind, string, boolean, string, () => void][]).map(([kind, label, disabled, hint, action]) =>
+            <div className="ai-task-menu-row" key={kind}>
+              <button type="button" role="menuitem" disabled={disabled} title={hint} onClick={() => run(action)}>{label}</button>
+              {modelMenu && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
+              {kind === "title" && libraryTitles && <button type="button" role="menuitem" className="ai-task-menu__library-titles"
+                disabled={libraryTitles.disabled} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>
+                {libraryTitles.label}
+              </button>}
+              {kind === "title" && libraryTitles?.review && <button type="button" role="menuitem" className="ai-task-menu__library-titles"
+                disabled={libraryTitles.review.disabled} title={libraryTitles.review.hint} onClick={() => run(libraryTitles.review!.run)}>
+                {libraryTitles.review.label}
+              </button>}
+            </div>
+          )}
+          </div>
+          <span className="toolbar-menu__separator" />
+          <button type="button" role="menuitem" className="ai-task-menu__queue" onClick={() => run(onOpenQueue)}>
+            <span>AI 处理队列</span>
+            {(pendingCount > 0 || unreadCount > 0) && <small>{[
+              pendingCount > 0 && `${pendingCount} 项待处理`, unreadCount > 0 && `${unreadCount} 条新通知`
+            ].filter(Boolean).join(" · ")}</small>}
+          </button>
+          {processing && <span className="toolbar-menu__status">{statusText}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface ToolbarMoreMenuProps {
+  initiallyOpen?: boolean;
+  commands: ToolbarCommand[];
+}
+
+export function ToolbarMoreMenu({
+  initiallyOpen = false,
+  commands
+}: ToolbarMoreMenuProps) {
+  const menu = useDismissibleToolbarMenu(initiallyOpen);
+  const run = (action: () => void) => {
+    menu.setOpen(false);
+    action();
+  };
+  return (
+    <div className="toolbar-menu toolbar-more-menu" ref={menu.ref} onKeyDown={event => {
+      if (event.key === "Escape" && menu.open) menu.ref.current?.querySelector("button")?.focus();
+    }}>
+      <button
+        type="button"
+        className="text-action toolbar-menu__trigger quick-tools-trigger"
+        aria-haspopup="menu"
+        aria-expanded={menu.open}
+        onClick={() => menu.setOpen((current) => !current)}
+      >
+        更多
+      </button>
+      {menu.open && (
+        <div className="toolbar-menu__popover" role="menu" aria-label="更多工具">
+          {commands.map(command => <button key={command.label} type="button" role="menuitem"
+            disabled={command.disabled} onClick={() => run(command.run)}>{command.label}</button>)}
+        </div>
+      )}
+    </div>
+  );
+}

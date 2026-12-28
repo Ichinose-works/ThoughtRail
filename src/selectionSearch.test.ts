@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { getSearchQuery, replaceAll, search, SearchQuery, setSearchQuery, findNext, openSearchPanel } from "@codemirror/search";
+import { captureSearchSelection, enableSelectionSearch, invalidateSearchSelection, selectionSearchExtension,
+  selectionSearchState } from "./selectionSearch";
+
+const views: EditorView[] = [];
+afterEach(() => { views.splice(0).forEach(view => view.destroy()); document.body.replaceChildren(); });
+function sample(selected = true) {
+  const state = EditorState.create({ doc: "cat xx cat cat yy cat", selection: selected ? { anchor: 14, head: 7 } : { anchor: 7 },
+    extensions: [search(), selectionSearchExtension] });
+  const view = new EditorView({ state, parent: document.body }); views.push(view);
+  openSearchPanel(view);
+  view.dispatch({ effects: [captureSearchSelection.of(null), enableSelectionSearch.of(true),
+    setSearchQuery.of(new SearchQuery({ search: "cat", replace: "dogs" }))] });
+  return view;
+}
+function matches(state: EditorState) {
+  const cursor = getSearchQuery(state).getCursor(state), result: number[][] = [];
+  for (let item = cursor.next(); !item.done; item = cursor.next()) result.push([item.value.from, item.value.to]);
+  return result;
+}
+describe("selection-only uses the existing CodeMirror search engine", () => {
+  it("freezes one continuous reverse selection and ignores find navigation", () => {
+    const view = sample();
+    expect(matches(view.state)).toEqual([[7, 10], [11, 14]]);
+    findNext(view);
+    expect(view.state.field(selectionSearchState).range).toEqual({ from: 7, to: 14 });
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: "cat", replace: "$&" })) });
+    expect(matches(view.state)).toEqual([[7, 10], [11, 14]]);
+  });
+  it("replaces only inside the frozen scope and maps a change at each end", () => {
+    const view = sample(); replaceAll(view);
+    expect(view.state.doc.toString()).toBe("cat xx dogs dogs yy cat");
+    expect(view.state.field(selectionSearchState).range).toEqual({ from: 7, to: 16 });
+    view.dispatch({ changes: { from: 0, insert: "前" } });
+    expect(view.state.field(selectionSearchState).range).toEqual({ from: 8, to: 17 });
+  });
+  it("never falls back to full text for empty or invalidated scopes", () => {
+    expect(matches(sample(false).state)).toEqual([]);
+    const view = sample();
+    view.dispatch({ effects: invalidateSearchSelection.of(null) });
+    expect(view.state.field(selectionSearchState)).toEqual({ enabled: true, range: null });
+    expect(matches(view.state)).toEqual([]);
+    expect(view.state.field(selectionSearchState).enabled).toBe(true);
+    view.dispatch({ effects: enableSelectionSearch.of(false) });
+    expect(matches(view.state)).toHaveLength(4);
+  });
+});

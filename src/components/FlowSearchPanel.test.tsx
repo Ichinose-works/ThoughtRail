@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import { StrictMode, act, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildMockDocuments } from "../data/mock";
+import { FlowSearchPanel } from "./FlowSearchPanel";
+
+let root: Root;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+});
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals();
+});
+async function frames() { await act(async () => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }); }
+async function click(element: HTMLElement) { await act(async () => element.click()); }
+async function type(label: string, value: string) {
+  const element = document.querySelector<HTMLInputElement>(`input[aria-label='${label}']`)!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(element, value);
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+async function mount(open = true, replace = true, bodies?: string[]) {
+  const container = document.createElement("div"); document.body.append(container); root = createRoot(container);
+  const reveal = vi.fn(), replaceAll = vi.fn();
+  const documents = buildMockDocuments(3).map((doc, i) => ({ ...doc, body: bodies?.[i] ?? `中文 needle ${i} needle` }));
+  function Probe() {
+    const [shown, setShown] = useState(open);
+    const [expanded, setExpanded] = useState(replace);
+    const [request, setRequest] = useState({ action: replace ? "replace" as const : "find" as const, requestId: 1 });
+    return <div className="app-shell"><button onClick={() => { setShown(true); setRequest(r => ({ ...r, requestId: r.requestId + 1 })); }}>打开</button>
+      <textarea aria-label="正文" /><div className="flow-scroll"><FlowSearchPanel open={shown} replaceExpanded={expanded}
+        documents={documents} selectedDocumentIds={[documents[0].id, "outside-current-flow"]}
+        onClose={() => setShown(false)} onReplaceExpandedChange={setExpanded}
+        focusRequest={request} onReveal={reveal} onReplaceAll={replaceAll} /></div></div>;
+  }
+  await act(async () => root.render(<StrictMode><Probe /></StrictMode>)); await frames();
+  return { container, reveal, replaceAll, documents };
+}
+
+describe("FlowSearchPanel in the shared floating shell", () => {
+  it("preserves explicit range/safety text and portals outside the scroll container without a modal", async () => {
+    await mount();
+    const panel = document.querySelector(".floating-search-panel")!;
+    expect(panel.parentElement?.className).toBe("app-shell");
+    expect(document.querySelector(".flow-scroll .floating-search-panel")).toBeNull();
+    expect(panel.textContent).toContain("仅选中文档（1）");
+    expect(panel.textContent).toContain("当前一图流全部（3）");
+    expect(panel.textContent).toContain("整批失败时不会保留部分修改");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.querySelectorAll(".floating-search-panel")).toHaveLength(1);
+  });
+  it("renders no panel while closed and focuses replacement text instead of a scope radio", async () => {
+    await mount(false);
+    expect(document.querySelector(".floating-search-panel")).toBeNull();
+    await click(document.querySelector("button")!); await frames();
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("替换为");
+  });
+  it("retains inputs on body clicks and close/reopen; Escape in the body closes it", async () => {
+    await mount(); await type("搜索当前一图流", "needle");
+    const body = document.querySelector<HTMLTextAreaElement>("textarea")!;
+    await click(body);
+    expect(document.querySelector(".floating-search-panel")).not.toBeNull();
+    await act(async () => { body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+    expect(document.querySelector(".floating-search-panel")).toBeNull();
+    await click(document.querySelector("button")!); await frames();
+    expect(document.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe("needle");
+  });
+  it("ignores composition Escape and defers Escape to an existing modal", async () => {
+    await mount();
+    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", isComposing: true })); });
+    expect(document.querySelector(".floating-search-panel")).not.toBeNull();
+    const modal = document.createElement("div"); modal.setAttribute("role", "dialog"); modal.setAttribute("aria-modal", "true"); document.body.append(modal);
+    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(document.querySelector(".floating-search-panel")).not.toBeNull();
+  });
+  it("confirms the existing selected-range plan; cancellation submits nothing", async () => {
+    const view = await mount(); await type("搜索当前一图流", "needle"); await type("替换为", "$&");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const button = [...document.querySelectorAll("button")].find(el => el.textContent === "全部替换")!;
+    await click(button); expect(view.replaceAll).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("替换 2 处，影响 1 篇"));
+    confirm.mockReturnValue(true); await click(button);
+    expect(view.replaceAll).toHaveBeenCalledExactlyOnceWith([{
+      documentId: view.documents[0].id, expectedBody: "中文 needle 0 needle", newBody: "中文 $& 0 $&", matchCount: 2
+    }], 2);
+  });
+  it("retains current-flow navigation and ignores Enter while composing", async () => {
+    const view = await mount(); await type("搜索当前一图流", "needle");
+    const field = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await act(async () => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true })); });
+    expect(view.reveal).not.toHaveBeenCalled();
+    await act(async () => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    expect(view.reveal).toHaveBeenCalledWith(expect.objectContaining({ documentId: view.documents[0].id }));
+  });
+  it("counts matches across documents but reports only the submitted replacement plan", async () => {
+    const view = await mount(true, true, ["needle needle", "NEEDLE NEEDLE", "needle needle"]);
+    const all = [...document.querySelectorAll("label")].find(label => label.textContent?.includes("当前一图流全部"))!.querySelector("input")!;
+    await click(all);
+    await type("搜索当前一图流", "needle"); await type("替换为", "needle");
+    expect(document.querySelector(".flow-search-panel")!.textContent).toContain("6 处 · 3 篇");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    await click([...document.querySelectorAll("button")].find(el => el.textContent === "全部替换")!);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("替换 2 处，影响 1 篇"));
+    expect(view.replaceAll).toHaveBeenCalledExactlyOnceWith([{
+      documentId: view.documents[1].id, expectedBody: "NEEDLE NEEDLE", newBody: "needle needle", matchCount: 2
+    }], 2);
+  });
+});

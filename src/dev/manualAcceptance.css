@@ -1,0 +1,88 @@
+.manual-acceptance-corner {
+  --acceptance-top: 4px;
+  --acceptance-right: 18px;
+  --acceptance-size: 24px;
+  position: absolute;
+  z-index: 20;
+  inset: var(--acceptance-top) var(--acceptance-right) auto auto;
+  width: var(--acceptance-size);
+  height: var(--acceptance-size);
+}
+
+.manual-acceptance-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.manual-acceptance-label {
+  display: none;
+  position: absolute;
+  right: calc(100% - 1px);
+  top: -1px;
+  align-items: center;
+  height: var(--acceptance-size);
+  padding-inline: 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.manual-acceptance-trigger:is(:hover,:focus-visible,[aria-expanded=true]) {
+  border-color: var(--border);
+  background: var(--surface-raised);
+}
+.manual-acceptance-trigger:is(:hover,:focus-visible,[aria-expanded=true]) .manual-acceptance-label { display: flex; }
+.manual-acceptance-corner[data-label-below] .manual-acceptance-label { right: -1px; top: calc(100% - 1px); }
+.manual-acceptance-corner[data-label-below] .manual-acceptance-trigger[aria-expanded=true] .manual-acceptance-label { display: none; }
+@media (pointer: coarse) { .manual-acceptance-corner { --acceptance-size: 32px; } }
+
+.manual-acceptance-menu {
+  position: absolute;
+  inset: calc(100% + 3px) 0 auto auto;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  min-width: 136px;
+  max-width: min(280px, calc(100vw - var(--acceptance-right) - 4px));
+  max-height: calc(100dvh - var(--acceptance-top) - var(--acceptance-size) - 7px);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  box-shadow: 0 3px 12px #0002;
+}
+
+.manual-acceptance-menu :is(button, summary) {
+  display: block;
+  width: 100%;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+
+.manual-acceptance-menu summary { display: list-item; }
+.manual-acceptance-menu details { border-block-start: 1px solid var(--border); }
+.manual-acceptance-menu details button { padding-inline-start: 22px; }
+.manual-acceptance-menu small { padding: 4px 9px; color: var(--text-secondary); }
+.manual-acceptance-menu :is(button, summary):is(:hover, :focus-visible) { background: var(--hover-background); }

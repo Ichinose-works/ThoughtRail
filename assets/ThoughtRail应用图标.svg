@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">ThoughtRail 应用图标</title>
+  <desc id="desc">暖白底色上的三条绿色与琥珀色轨道</desc>
+  <rect width="512" height="512" rx="112" fill="#F3F1E9"/>
+  <path d="M151 390V170" fill="none" stroke="#367D70" stroke-width="42" stroke-linecap="round"/>
+  <path d="M256 390V112" fill="none" stroke="#D38127" stroke-width="42" stroke-linecap="round"/>
+  <path d="M361 390V222" fill="none" stroke="#367D70" stroke-width="42" stroke-linecap="round"/>
+  <circle cx="151" cy="151" r="33" fill="#367D70"/>
+  <circle cx="256" cy="93" r="33" fill="#D38127"/>
+  <circle cx="361" cy="203" r="33" fill="#367D70"/>
+</svg>

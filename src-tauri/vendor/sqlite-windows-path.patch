@@ -1,0 +1,18 @@
+--- crates.io-0.38.2/sqlite3.c
++++ patched/sqlite3.c
+@@ -53023,6 +53023,15 @@
+ */
+ static int winIsUNCPath(const char *zFile){
+   if( zFile[0]=='\\' && zFile[1]=='\\' ){
++    /* Backport of SQLite 3.53.3: a verbatim drive path is local, not UNC. */
++    if( zFile[2]=='?'
++     && zFile[3]=='\\'
++     && sqlite3Isalpha(zFile[4])
++     && zFile[5]==':'
++     && winIsDirSep(zFile[6])
++    ){
++      return sqlite3_win_test_unc_locking;
++    }
+     return 1;
+   }
+   return sqlite3_win_test_unc_locking;

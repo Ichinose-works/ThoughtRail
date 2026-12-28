@@ -1,0 +1,62 @@
+.workspace-toolbar.workspace-toolbar--quick {
+  padding-block: 4px;
+}
+.quick-toolbar-end { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 3px; }
+.quick-tools-trigger { min-width: 30px; letter-spacing: 1px; }
+.quick-toolbar-menu .quick-tools-popover {
+  position: fixed;
+  width: min(248px, calc(100vw - 12px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.quick-tool-row { display: grid; grid-template-columns: minmax(0, 1fr) 34px; }
+.quick-tool-row > .quick-tool-pin { justify-content: center; padding: 5px; color: var(--text-secondary); }
+.quick-tool-pin svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; }
+.quick-tool-pin[aria-pressed="true"] svg { color: var(--accent); fill: currentColor; }
+.quick-tool-row__commands { display: grid; grid-column: 1 / -1; margin-inline-start: 12px; border-left: 1px solid var(--border); }
+.quick-ai-menu-anchor { position: absolute; }
+.quick-ai-menu-anchor:not(:has([role=menu])) { display: none; }
+
+.flow-view.flow-view--quick-pair, .flow-view--quick-pair .flow-scroll { background: var(--editor-background); }
+.flow-view--quick-pair .flow-stage { grid-template-columns: minmax(0, 1fr); }
+.flow-view--quick-pair .overview-rail,
+.flow-view--quick-pair .flow-card__tags,
+.flow-view--quick-pair .flow-statusbar__controls { display: none; }
+.flow-view--quick-pair .flow-canvas { width: 100%; }
+.flow-view--quick-pair .flow-card, .flow-view--quick-pair .flow-card.is-active {
+  padding: 10px clamp(12px, 3vw, 28px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.flow-view--quick-pair .flow-card__header { margin-bottom: 3px; }
+.flow-view--quick-pair .flow-card__header h2 { font-size: 1rem; }
+.quick-pair-divider {
+  position: absolute;
+  inset-inline: 0;
+  height: 6px;
+  background: var(--text-faint);
+  opacity: .6;
+  pointer-events: none;
+}
+.pair-sidebar-row { margin: 3px 3px 7px; border-radius: 6px; background: var(--sidebar-hover, #ffffff12); }
+.pair-sidebar-row button {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 6px 9px;
+  border: 0; border-radius: 5px; color: inherit; background: transparent; font: inherit; text-align: start; cursor: pointer;
+}
+.pair-sidebar-row button:hover { background: var(--sidebar-hover, #ffffff12); }
+.pair-sidebar-row > button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pair-sidebar-row__members { margin-inline: 15px 4px; padding-bottom: 4px; }
+.pair-sidebar-row__members .pair-sidebar-row__dissolve { opacity: .75; font-size: .9em; }
+
+.vault-dialog.quick-pair-picker { display: flex; width: min(480px, 95vw); max-height: min(660px, 90dvh); flex-direction: column; }
+.quick-pair-picker__body { display: flex; min-height: 0; flex-direction: column; gap: 9px; padding: 14px 20px; }
+.quick-pair-picker__body > input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; color: inherit; background: var(--surface-raised); }
+.quick-pair-picker__selected { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-height: 28px; }
+.quick-pair-picker__selected span, .quick-pair-picker__list small { font-size: 12px; color: var(--text-secondary); }
+.quick-pair-picker__selected button, .quick-pair-picker__list > button { border: 1px solid var(--border); border-radius: 5px; padding: 4px 6px; background: var(--surface-secondary); color: inherit; cursor: pointer; }
+.quick-pair-picker__list { display: grid; max-height: 47dvh; overflow-y: auto; }
+.quick-pair-picker__list label { display: flex; align-items: center; gap: 8px; padding: 6px; }
+.quick-pair-picker__list label:hover { background: var(--hover-background); }
+.quick-pair-picker__list label > span { min-width: 0; overflow-wrap: anywhere; }
+.quick-pair-picker__list small { display: block; }

@@ -1,0 +1,412 @@
+// @vitest-environment jsdom
+import { act, StrictMode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import type { ThoughtDocument } from "./types";
+import { DEFAULT_EDITOR_DISPLAY_PREFERENCES, persistEditorDisplayPreferences } from "./utils/editorDisplayPreferences";
+import { SidebarExpansionSession } from "./utils/sidebarExpansionPreferences";
+import { DesktopApp } from "./DesktopApp";
+import { closeDocumentTab } from "./services/documentLifecycle";
+
+const fixture = vi.hoisted(() => ({ snapshot: {} as Record<string, unknown>,
+  nothing: async () => null, stop: async () => () => {},
+  queue: { jobs: [], hasSnapshot: false, loading: true },
+  ai: { settings: { embeddingModel: "", semanticSearchEnabled: false, baseUrl: "http://localhost:11434",
+    titleProvider: "ollama", polishProvider: "ollama", organizationProvider: "ollama" } },
+  launch: undefined as ((request: import("./services/launchRequests").LaunchRequest) => Promise<void>) | undefined,
+  seenViews: [] as unknown[], seenLeases: [] as string[][], seenTemporaryLeases: [] as string[][], leaseReady: true
+}));
+vi.mock("./hooks/useVaultDocuments", () => ({ useVaultDocuments: () => fixture.snapshot }));
+vi.mock("./hooks/useLocalAi", async importOriginal => ({ ...await importOriginal<object>(), useLocalAi: () => fixture.ai }));
+vi.mock("./hooks/useAiJobQueue", () => ({ useAiJobQueue: () => fixture.queue }));
+vi.mock("./hooks/useVaultBackups", () => ({ useVaultBackups: () => ({}) }));
+vi.mock("./hooks/useWindowSizeMemory", () => ({ useWindowSizeMemory: () => fixture.nothing }));
+vi.mock("./hooks/useWindowDocumentTitle", () => ({ useWindowDocumentTitle: () => {} }));
+vi.mock("./hooks/useOpenDocumentLeases", () => ({ useOpenDocumentLeases: (_libraryId: string, ids: string[], _paused: boolean, previews: string[] = []) => {
+  fixture.seenLeases.push([...ids]); fixture.seenTemporaryLeases.push([...previews]); return { ready: fixture.leaseReady };
+} }));
+vi.mock("./services/launchRequests", () => ({ receiveLaunchRequests: (handler: typeof fixture.launch) => { fixture.launch = handler; return () => { if (fixture.launch === handler) fixture.launch = undefined; }; } }));
+vi.mock("./services/documentLifecycle", async original => ({ ...await original<object>(), closeDocumentTab: vi.fn() }));
+vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "main", onCloseRequested: fixture.stop }) }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: async (name: string) => name === "list_image_assets" ? [] : null }));
+vi.mock("./components/SingleDocumentView", () => ({ SingleDocumentView: ({ document }: { document: ThoughtDocument }) => {
+  fixture.seenViews.push(document.viewState);
+  return <div className="cm-content" contentEditable tabIndex={0} data-document={document.id} suppressContentEditableWarning>
+    <output data-view>{JSON.stringify(document.viewState)}</output></div>;
+} }));
+vi.mock("./components/FlowView", () => ({ FlowRangeTitle: ({ name }: { name: string }) => <span>{name}</span>, FlowView: ({ documents }: { documents: ThoughtDocument[] }) =>
+  <output data-flow>{documents.map(doc => doc.id).join(",")}</output> }));
+
+let root: Root | undefined, host: HTMLDivElement;
+afterEach(async () => { await act(async () => root?.unmount()); host?.remove(); localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); fixture.leaseReady = true; });
+
+it("keeps restored tabs and image/selection positions until the first authoritative document snapshot arrives", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  localStorage.clear(); fixture.seenViews.length = 0;
+  const libraryId = "11111111-1111-4111-8111-111111111111";
+  const saved = { documentId: "a", anchor: 2, head: 5, scrollTop: 780, updatedAt: 9,
+    scrollAnchor: { position: 120, offset: -180, image: true, imageRatio: .3 } };
+  const documents = ["a", "b"].map(id => ({ id, title: id, body: "正文", folderId: "inbox", kind: "未分类",
+    tags: [], updatedLabel: "刚刚", sequence: 0,
+    viewState: { documentId: id, anchor: 0, head: 0, scrollTop: 0, updatedAt: 0 }
+  } satisfies ThoughtDocument));
+  const folders = [{ id: "inbox", name: "未整理", parentId: null, rank: "a", sortMode: "updated" as const,
+    treeRank: 0, accent: "#df7c20", createdAt: 1, updatedAt: 1 }];
+  const session = new SidebarExpansionSession(libraryId);
+  session.reconcile({ folders, documents, aggregate: null }, "inbox");
+  session.captureWorkspace({ sidebarHidden: false, sidebarWidth: 260,
+    display: { ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, multiTabEnabled: true },
+    viewMode: "single", activeDocumentId: "a", activeFolderId: "inbox", pinnedIds: ["a", "b"],
+    documentViews: [saved], flowAnchor: null });
+  await session.closeWindow(async () => {});
+  const context = { libraryId, libraryPath: "fixture", libraryName: "恢复验收", bindingGeneration: 1, windowId: "main" };
+  const values = { documents: [], folders: [], collections: [], aggregateSnapshot: null, folderFlowViewStates: [],
+    trashedDocuments: [], statuses: {}, loading: true, loadError: null, syncError: null, windowLibraryContext: context,
+    vaultInfo: { vaultId: libraryId, name: "恢复验收" } };
+  fixture.snapshot = new Proxy(values as Record<string, unknown>, { get: (target, key: string) => key in target ? target[key] : fixture.nothing });
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  await act(async () => root!.render(<StrictMode><DesktopApp initialWindowLibraryContext={context} /></StrictMode>));
+  expect(host.querySelector("[data-view]")).toBeNull();
+  Object.assign(values, { documents, folders, loading: false });
+  await act(async () => root!.render(<StrictMode><DesktopApp initialWindowLibraryContext={context} /></StrictMode>));
+  expect(fixture.seenViews.length).toBeGreaterThan(0);
+  for (const view of fixture.seenViews) expect(view).toEqual(saved);
+  expect(host.querySelectorAll('.tab:not(.tab--preview)')).toHaveLength(2);
+  // A later real deletion must still remove stale tabs and positions.
+  Object.assign(values, { documents: [documents[0]] });
+  await act(async () => root!.render(<StrictMode><DesktopApp initialWindowLibraryContext={context} /></StrictMode>));
+  expect(host.querySelectorAll('.tab:not(.tab--preview)')).toHaveLength(1);
+});
+
+async function navigationFixture(options: { initialDocumentId?: string; initialFolderId?: string; startupOptions?: import("./utils/startupPresentation").StartupWindowOptions; singleClick?: boolean; flow?: boolean; multiTab?: boolean; draft?: boolean } = {}) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom omits CSS.escape; these fixtures only use simple ASCII document IDs.
+  vi.stubGlobal("CSS", { escape: (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, character => `\\${character}`) });
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(720);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(320);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(720);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(320);
+  fixture.seenViews.length = 0; fixture.seenLeases.length = 0;
+  const libraryId = "11111111-1111-4111-8111-111111111111";
+  const documents: ThoughtDocument[] = ["a", "b", "c"].map(id => ({ id, title: id, body: "正文", folderId: "inbox", kind: "未分类",
+    tags: [], updatedLabel: "刚刚", sequence: 0, viewState: { documentId: id, anchor: 0, head: 0, scrollTop: 0, updatedAt: 0 }
+  } satisfies ThoughtDocument));
+  const folders = [{ id: "inbox", name: "未整理", parentId: null, rank: "a", sortMode: "updated" as const,
+    treeRank: 0, accent: "#df7c20", createdAt: 1, updatedAt: 1 }];
+  if (options.draft) Object.assign(documents[0], { body: "", temporaryDraft: true, draftVisible: false });
+  const session = new SidebarExpansionSession(libraryId);
+  session.reconcile({ folders, documents, aggregate: null }, "inbox");
+  session.captureWorkspace({ sidebarHidden: false, sidebarWidth: 320,
+    display: { ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, multiTabEnabled: options.multiTab ?? true, sidebarSingleClickOpens: options.singleClick ?? false },
+    viewMode: options.flow ? "flow" : "single", activeDocumentId: "a", activeFolderId: "inbox", pinnedIds: ["a"],
+    documentViews: [documents[0].viewState], flowAnchor: null });
+  await session.closeWindow(async () => {});
+  const context = { libraryId, libraryPath: "fixture", libraryName: "验收", bindingGeneration: 1, windowId: "main" };
+  const yes = async () => true;
+  const values = { documents, folders, collections: [], aggregateSnapshot: null, folderFlowViewStates: [],
+    trashedDocuments: [], statuses: {}, loading: false, loadError: null, syncError: null, windowLibraryContext: context,
+    vaultInfo: { vaultId: libraryId, name: "验收" }, flushDocument: yes, flushAll: yes, flushFolderFlowViewStates: yes };
+  fixture.snapshot = new Proxy(values as Record<string, unknown>, { get: (target, key: string) => key in target ? target[key] : fixture.nothing });
+  host = document.createElement("div"); document.body.append(host); root = createRoot(host);
+  const render = async () => act(async () => { root!.render(<DesktopApp initialWindowLibraryContext={context} initialDocumentId={options.initialDocumentId} initialFolderId={options.initialFolderId} startupOptions={options.startupOptions} />); });
+  const row = (id: string) => host.querySelector<HTMLElement>(`[data-reorder-id="${id}"] .document-row__main`)!;
+  const event = async (target: Element, type: string, options: MouseEventInit = {}) => act(async () => {
+    target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...options }));
+  });
+  const key = async (key: string, extra: KeyboardEventInit = {}, type = "keydown") => act(async () => {
+    host.dispatchEvent(new KeyboardEvent(type, { key, code: key === "Alt" ? "AltLeft" : key, bubbles: true, cancelable: true, ...extra }));
+  });
+  await render();
+  return { render, row, event, key, values };
+}
+
+it("opens only the explicit target as a fixed tab and never leases inherited documents", async () => {
+  await navigationFixture({ initialDocumentId: "b" });
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("b");
+  expect([...host.querySelectorAll('[role=tab]')].map(tab => tab.textContent)).toEqual(["b"]);
+  expect(fixture.seenLeases.every(ids => ids.every(id => id === "b"))).toBe(true);
+});
+
+it("opens an explicit folder without restoring tabs or automatically opening its first document", async () => {
+  const p = await navigationFixture({ initialFolderId: "inbox" });
+  expect(host.querySelector("[data-document]")).toBeNull();
+  expect(host.querySelectorAll('[role=tab]')).toHaveLength(0);
+  expect(fixture.seenLeases.every(ids => ids.length === 0)).toBe(true);
+  await p.render();
+  expect(host.querySelector("[data-document]")).toBeNull();
+});
+
+it("document retain/trash shortcuts respect composition, dialogs, input focus and cancellation", async()=>{
+  const p=await navigationFixture();
+  const keep=vi.fn(async()=>{}), trash=vi.fn(async()=>({trashed:true,document:{id:"a",updatedAt:7}}));
+  Object.assign(p.values,{retainDocument:keep,trashDocument:trash});await p.render();
+  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
+  await p.key("KeyS",{ctrlKey:true,shiftKey:true});
+  expect(keep).toHaveBeenCalledExactlyOnceWith("a");
+  await p.key("KeyD",{ctrlKey:true,isComposing:true});expect(confirm).not.toHaveBeenCalled();
+  const input=document.createElement("input");host.append(input);
+  await act(async()=>{input.dispatchEvent(new KeyboardEvent("keydown",{key:"d",code:"KeyD",ctrlKey:true,bubbles:true}));});
+  expect(confirm).not.toHaveBeenCalled();input.remove();
+  const modal=document.createElement("div");modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");host.append(modal);
+  await p.key("KeyD",{ctrlKey:true});expect(confirm).not.toHaveBeenCalled();modal.remove();
+  await p.key("KeyD",{ctrlKey:true});expect(confirm).toHaveBeenCalledTimes(1);expect(trash).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);await p.key("KeyD",{ctrlKey:true});
+  expect(trash).toHaveBeenCalledExactlyOnceWith("a");
+});
+
+it.each([
+  ["quick", "show", false], ["quick", "hide", false], ["single", "show", true], ["single", "hide", true]
+] as const)("honors hidden quick navigation in %s mode with sidebar %s", async (mode, sidebar, visible) => {
+  persistEditorDisplayPreferences({ ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickToolbarHidden: ["navigation"] });
+  await navigationFixture({ startupOptions: { mode, sidebar } });
+  expect(Boolean(host.querySelector('nav[aria-label="文档导航"]'))).toBe(visible);
+});
+
+it("does not report a populated folder as empty when single-tab mode has no selected document", async () => {
+  await navigationFixture({ initialFolderId: "inbox", multiTab: false });
+  expect(host.querySelector("[data-document]")).toBeNull();
+  expect(host.textContent).toContain("尚未打开文档");
+  expect(host.textContent).not.toContain("未整理还没有文档");
+});
+
+it("combines two real documents from the quick menu and restores the prior active document and directory", async () => {
+  const p = await navigationFixture({ initialDocumentId: "a", startupOptions: { mode: "quick", sidebar: "show" } });
+  await p.event(host.querySelector('[aria-label="更多工具选项"]')!, "click");
+  const button = (root: ParentNode, label: string) =>
+    [...root.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent === label)!;
+  await p.event(button(host, "临时拼接两篇…"), "click");
+  const picker = host.querySelector('[role=dialog][aria-labelledby="quick-pair-picker-title"]')!;
+  const checkboxes = [...picker.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+  await p.event(checkboxes[0], "click");
+  await p.event(checkboxes[1], "click");
+  await p.event(checkboxes[2], "click");
+  await p.event(button(picker, "拼接编辑"), "click");
+  expect(host.querySelector("[data-flow]")?.textContent).toBe("b,c");
+  expect(fixture.seenLeases.at(-1)).toEqual(expect.arrayContaining(["a", "b", "c"]));
+  const row = host.querySelector('[aria-label="临时组合：b ＋ c"]')!;
+  expect(p.row("b")).toBeNull();
+  await p.event(row, "click");
+  expect(row.getAttribute("aria-expanded")).toBe("true");
+  await p.event(button(host.querySelector(".pair-sidebar-row")!, "解散组合"), "click");
+  expect(host.querySelector(".pair-sidebar-row")).toBeNull();
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("a");
+  expect(p.row("b")).toBeTruthy();
+  expect(host.querySelector(".workspace-toolbar--quick")).toBeTruthy();
+});
+
+it("separates pinning, direct execution and unpinning on the quick toolbar", async () => {
+  persistEditorDisplayPreferences({ ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickToolbarHidden: ["transfer"] });
+  const p = await navigationFixture({ startupOptions: { mode: "quick", sidebar: "show" } });
+  const trigger = host.querySelector('[aria-label="更多工具选项"]')!;
+  const transfer = [...host.querySelectorAll<HTMLButtonElement>(".workspace-toolbar button")].find(item => item.textContent === "导入 / 导出")!;
+  expect(transfer.hidden).toBe(true);
+  await p.event(trigger, "click");
+  await p.event(host.querySelector('[aria-label="固定导入／导出"]')!, "click");
+  expect(transfer.hidden).toBe(false);
+  expect(host.querySelector(".transfer-dialog")).toBeNull();
+  await p.event([...host.querySelectorAll("button")].find(item => item.textContent?.includes("已固定工具"))!, "click");
+  await p.event(host.querySelector('[aria-label="取消固定导入／导出"]')!, "click");
+  expect(transfer.hidden).toBe(true);
+  await p.event([...host.querySelectorAll(".quick-tool-row button")].find(item => item.textContent === "导入／导出")!, "click");
+  expect(host.querySelector(".transfer-dialog")).toBeTruthy();
+  expect(transfer.hidden).toBe(true);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
+it("keeps ordinary multi-selection and its original view if saving before a pair fails", async () => {
+  const p = await navigationFixture();
+  await p.event(p.row("b"), "click", { ctrlKey: true });
+  await p.event(p.row("c"), "click", { ctrlKey: true });
+  const combine = async () => {
+    await p.event(p.row("c"), "contextmenu", { button: 2 });
+    const action = [...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent === "临时拼接两篇");
+    expect(action).toBeTruthy();
+    await p.event(action!, "click");
+  };
+  p.values.flushAll = async () => false;
+  await p.render();
+  await combine();
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("a");
+  expect(p.row("c").getAttribute("aria-pressed")).toBe("true");
+  p.values.flushAll = async () => true;
+  await p.render();
+  await combine();
+  expect(host.querySelector("[data-flow]")?.textContent).toBe("b,c");
+  const dissolve = [...host.querySelectorAll(".workspace-toolbar button")].find(item => item.textContent === "解散组合");
+  await p.event(dissolve!, "click");
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("a");
+  expect(p.row("b").getAttribute("aria-pressed")).toBe("true");
+  expect(p.row("c").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("keeps plain sidebar clicks inert, preserves one selection, and dismisses only on ordinary content input", async () => {
+  const p = await navigationFixture();
+  const editor = host.querySelector<HTMLElement>(".cm-content")!; editor.focus();
+  await p.event(p.row("b"), "click");
+  expect(host.querySelectorAll(".is-selected")).toHaveLength(0);
+  expect(document.activeElement).toBe(editor);
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("a");
+  await p.event(p.row("b"), "click", { ctrlKey: true });
+  expect(p.row("b").getAttribute("aria-pressed")).toBe("true");
+  await p.event(p.row("c"), "click", { ctrlKey: true });
+  await p.event(p.row("c"), "click", { ctrlKey: true });
+  expect(p.row("b").getAttribute("aria-pressed")).toBe("true");
+  const panel = document.createElement("section"); panel.className = "floating-search-panel"; host.append(panel);
+  await p.key("Escape"); expect(p.row("b").getAttribute("aria-pressed")).toBe("true"); panel.remove();
+  await p.event(editor, "pointerdown"); expect(p.row("b").hasAttribute("aria-pressed")).toBe(false);
+  await p.event(p.row("b"), "click", { ctrlKey: true });
+  await p.event(p.row("b"), "click", { ctrlKey: true });
+  expect(host.querySelectorAll(".is-selecting")).toHaveLength(0);
+});
+
+it("temporarily previews during multiselect and restores the original flow scope without an empty-folder flash", async () => {
+  const p = await navigationFixture({ flow: true });
+  expect(host.querySelector("[data-flow]")?.textContent).toBe("a,b,c");
+  await p.event(p.row("a"), "click", { ctrlKey: true });
+  await p.key("Alt", { altKey: true });
+  fixture.leaseReady = false;
+  await p.event(p.row("b"), "mouseover", { altKey: true });
+  expect(host.textContent).toContain("正在打开…");
+  expect(host.textContent).not.toContain("还没有文档");
+  fixture.leaseReady = true; await p.render();
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("b");
+  expect(new Set(fixture.seenLeases.at(-1))).toEqual(new Set(["a", "b", "c"]));
+  expect(fixture.seenTemporaryLeases.at(-1)).toEqual([]);
+  expect(p.row("a").getAttribute("aria-pressed")).toBe("true");
+  await p.key("Alt", {}, "keyup");
+  expect(host.querySelector("[data-flow]")?.textContent).toBe("a,b,c");
+  expect(p.row("a").closest(".document-row")?.classList.contains("is-active")).toBe(true);
+  expect(p.row("a").getAttribute("aria-pressed")).toBe("true");
+});
+
+it("leases an Alt preview temporarily and releases it without a formal document close", async () => {
+  const p = await navigationFixture();
+  await p.key("Alt", { altKey: true });
+  await p.event(p.row("b"), "mouseover", { altKey: true });
+  expect(fixture.seenLeases.at(-1)).toEqual(expect.arrayContaining(["a", "b"]));
+  expect(fixture.seenTemporaryLeases.at(-1)).toEqual(["b"]);
+  await p.key("Alt", {}, "keyup");
+  expect(fixture.seenLeases.at(-1)).toEqual(["a"]);
+  expect(fixture.seenTemporaryLeases.at(-1)).toEqual([]);
+});
+
+it("pins an existing document before other fixed tabs while an already fixed tab is only activated", async () => {
+  const p = await navigationFixture({ singleClick: true });
+  await p.event(p.row("c"), "click");
+  await p.event(p.row("b"), "dblclick");
+  const tabs = () => [...host.querySelectorAll('[role=tab]')].map(tab => tab.textContent);
+  expect(tabs()).toEqual(["c预览", "b", "a"]);
+  await p.event(p.row("a"), "dblclick"); expect(tabs()).toEqual(["c预览", "b", "a"]);
+  await p.event(p.row("c"), "dblclick"); expect(tabs()).toEqual(["c", "b", "a"]);
+});
+
+it("appends ten concurrent creations in request order without replacing the preview or closing another draft", async () => {
+  const p = await navigationFixture({ singleClick: true });
+  await p.event(p.row("c"), "click");
+  const pending: ((id: string) => void)[] = [];
+  Object.assign(p.values, { createDraft: () => new Promise<string>(resolve => pending.push(resolve)) });
+  vi.mocked(closeDocumentTab).mockClear();
+  await p.render();
+  await act(async () => {
+    for (let index = 0; index < 10; index++)
+      host.querySelector<HTMLButtonElement>('[aria-label="新建空白想法"]')!.click();
+  });
+  expect(pending).toHaveLength(10);
+  for (let index = 9; index >= 0; index--) {
+    await act(async () => {
+      const id = `new-${index}`;
+      p.values.documents = [...p.values.documents, { ...p.values.documents[0], id, title: id, body: "", temporaryDraft: true } as ThoughtDocument];
+      pending[index](id);
+    });
+  }
+  expect([...host.querySelectorAll('[role=tab]')].map(tab => tab.textContent))
+    .toEqual(["c预览", "a", ...Array.from({ length: 10 }, (_, index) => `new-${index}临时`)]);
+  expect(host.querySelector('[data-document]')?.getAttribute('data-document')).toBe('new-9');
+  expect(fixture.seenLeases.at(-1)).toEqual(expect.arrayContaining(Array.from({ length: 10 }, (_, index) => `new-${index}`)));
+  expect(closeDocumentTab).not.toHaveBeenCalled();
+});
+
+it("checks just the current non-tab blank before flow and preserves the page on save or delete failure", async () => {
+  const p = await navigationFixture({ multiTab: false, draft: true });
+  vi.mocked(closeDocumentTab).mockClear();
+  const flowButton = () => [...host.querySelectorAll("button")].find(button => button.textContent === "一图流")!;
+  p.values.flushDocument = async () => false;
+  await p.render(); await p.event(flowButton(), "click");
+  expect(closeDocumentTab).not.toHaveBeenCalled();
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("a");
+  p.values.flushDocument = async () => true;
+  vi.mocked(closeDocumentTab).mockRejectedValueOnce(new Error("删除失败"));
+  await p.render(); await p.event(flowButton(), "click");
+  expect(closeDocumentTab).toHaveBeenLastCalledWith("a", true, true);
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("a");
+  vi.mocked(closeDocumentTab).mockResolvedValueOnce({ deletedIds: ["a"], warnings: [] });
+  p.values.documents = p.values.documents.filter(doc => doc.id !== "a");
+  await p.event(flowButton(), "click");
+  expect(host.querySelector("[data-flow]")?.textContent).toBe("b,c");
+});
+
+it("does not run draft-close checks when a multi-tab window enters flow", async () => {
+  const p = await navigationFixture({ draft: true });
+  vi.mocked(closeDocumentTab).mockClear();
+  await p.event([...host.querySelectorAll("button")].find(button => button.textContent === "一图流")!, "click");
+  expect(closeDocumentTab).not.toHaveBeenCalled();
+  expect(host.querySelector("[data-flow]")).not.toBeNull();
+});
+
+it("creates from the formal scope even while another folder's document is temporarily previewed", async () => {
+  const p = await navigationFixture();
+  p.values.folders = [...p.values.folders, { ...p.values.folders[0], id: "other", name: "其他文件夹" }];
+  p.values.documents = p.values.documents.map(doc => doc.id === "b" ? { ...doc, folderId: "other" } : doc);
+  const create = vi.fn(async (folderId: string) => {
+    p.values.documents = [...p.values.documents, { ...p.values.documents[0], id: "new", title: "无标题 4", folderId, body: "" }];
+    return "new";
+  });
+  Object.assign(p.values, { createDraft: create });
+  await p.render();
+  // The recent list exposes documents from both ordinary folders.
+  const recent = [...host.querySelectorAll("button")].find(button => button.textContent?.startsWith("最近修改"))!;
+  await p.event(recent, "click");
+  await p.key("Alt", { altKey: true });
+  await p.event(p.row("b"), "mouseover", { altKey: true });
+  await p.event(host.querySelector('[aria-label="新建空白想法"]')!, "click");
+  expect(create).toHaveBeenCalledExactlyOnceWith("inbox");
+  expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("new");
+  expect([...host.querySelectorAll('[role=tab]')].at(-1)?.textContent).toContain("无标题 4");
+});
+
+it("initializes explicit flow/sidebar before showing the editor and retains them after refresh", async () => {
+  const p = await navigationFixture({ startupOptions: { mode: "flow", sidebar: "hide" } });
+  expect(host.querySelector('[data-flow]')).not.toBeNull();
+  expect(host.querySelector('.app-shell--sidebar-hidden')).not.toBeNull();
+  await p.render();
+  expect(host.querySelector('[data-flow]')).not.toBeNull();
+});
+it("repeat-launch new flow uses the same creation chain and applies quick/hidden to the new document only", async () => {
+  const p = await navigationFixture();
+  const create = vi.fn(async (folderId: string) => {
+    p.values.documents = [...p.values.documents, { ...p.values.documents[0], id: "new-cli", title: "无标题 4", folderId, body: "" }];
+    return "new-cli";
+  });
+  Object.assign(p.values, { createDraft: create }); await p.render();
+  await act(async () => { await fixture.launch!({ id: "repeat", arguments: ["ThoughtRail", "--mode=flow", "--sidebar=hide"], error: null, options: { mode: "flow", sidebar: "hide" } }); });
+  expect(create).toHaveBeenCalledExactlyOnceWith("inbox");
+  expect(host.querySelector('[data-document]')?.getAttribute('data-document')).toBe('new-cli');
+  expect(host.querySelector('.app-shell--quick.app-shell--sidebar-hidden')).not.toBeNull();
+  expect(p.values.documents[0].body).toBe("正文");
+});
+
+it("focused repeat launch freezes formal active-document ownership rather than the browse folder or Alt preview", async()=>{
+  const p=await navigationFixture();
+  p.values.folders=[...p.values.folders,{...p.values.folders[0],id:"writing",name:"写作"}];
+  p.values.documents=p.values.documents.map((document,index)=>index===0?{...document,folderId:"writing"}:document);
+  const create=vi.fn(async(folderId:string)=>{
+    p.values.documents=[...p.values.documents,{...p.values.documents[0],id:"new-focused",folderId}];return "new-focused";
+  });
+  Object.assign(p.values,{createDraft:create});await p.render();
+  await p.key("Alt",{altKey:true});await p.event(p.row("b"),"mouseover",{altKey:true});
+  expect(host.querySelector('[data-document]')?.getAttribute('data-document')).toBe("b");
+  await act(async()=>{await fixture.launch!({id:"focused",arguments:["ThoughtRail","--new-document"],error:null,focusedWindow:true});});
+  expect(create).toHaveBeenCalledExactlyOnceWith("writing");
+});

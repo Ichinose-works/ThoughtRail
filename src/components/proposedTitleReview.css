@@ -1,0 +1,94 @@
+.proposed-title-review {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.proposed-title-review .vault-dialog__body {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.proposed-title-review__display,
+.proposed-title-review__all {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.proposed-title-review__display span {
+  display: grid;
+  gap: 2px;
+}
+
+.proposed-title-review__display small,
+.proposed-title-review__text small,
+.proposed-title-review__text span,
+.proposed-title-review__empty {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.proposed-title-review__display {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.proposed-title-review__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  list-style: none;
+}
+
+.proposed-title-review__list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.proposed-title-review__list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.proposed-title-review__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.proposed-title-review__text strong {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.proposed-title-review__text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proposed-title-review__message {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.proposed-title-review__message[role="alert"] {
+  color: var(--danger, #b3261e);
+}
+
+.proposed-title-review__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

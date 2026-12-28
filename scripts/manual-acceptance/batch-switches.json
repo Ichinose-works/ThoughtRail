@@ -1,0 +1,56 @@
+{
+  "M28": {
+    "enabled": [
+      "collapseOnLocate",
+      "newWindowSidebarHidden",
+      "createOutsideResolved",
+      "autoDraftTitles",
+      "showDraftTitles"
+    ],
+    "hiddenQuickTools": [
+      "navigation"
+    ]
+  },
+  "M29": {
+    "enabled": [
+      "showDraftTitles"
+    ],
+    "hiddenQuickTools": [
+      "navigation",
+      "history"
+    ]
+  },
+  "M30": {
+    "enabled": ["multiTabEnabled", "sidebarSingleClickOpens"],
+    "hiddenQuickTools": []
+  },
+  "M31": {
+    "enabled": ["multiTabEnabled", "sidebarSingleClickOpens"],
+    "hiddenQuickTools": []
+  },
+  "M37": {
+    "enabled": ["multiTabEnabled", "sidebarSingleClickOpens"],
+    "hiddenQuickTools": []
+  },
+  "M36": {
+    "enabled": ["multiTabEnabled", "sidebarSingleClickOpens"],
+    "disabled": ["showDraftTitles"],
+    "hiddenQuickTools": []
+  },
+  "M35": {
+    "enabled": ["multiTabEnabled", "sidebarSingleClickOpens", "showDraftTitles"],
+    "hiddenQuickTools": []
+  },
+  "M34": {
+    "enabled": ["multiTabEnabled", "sidebarSingleClickOpens"],
+    "hiddenQuickTools": []
+  },
+  "M33": {
+    "enabled": ["multiTabEnabled", "sidebarSingleClickOpens"],
+    "hiddenQuickTools": []
+  },
+  "M32": {
+    "enabled": ["multiTabEnabled", "sidebarSingleClickOpens", "temporaryDraftIndicator", "showDraftTitles"],
+    "hiddenQuickTools": []
+  }
+}

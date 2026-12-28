@@ -1,0 +1,2 @@
+# Keep published third-party sources byte-identical except the documented patch.
+/src-tauri/vendor/libsqlite3-sys/** -text -whitespace
