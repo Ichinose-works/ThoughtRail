@@ -275,6 +275,7 @@ try{
   assert.equal(await page.evaluate(()=>window.searchProbe.view().state.doc.toString()),combinedSource.replace("外层删除","外层Z删除"));
   await page.keyboard.press("Control+z");await frames();
   assert.equal(await page.evaluate(()=>window.searchProbe.view().state.doc.toString()),combinedSource);
+  const englishSlantPixelChanges=await checkVisibleSlant(page,frames,mode,"fdsafas");
   const cjkSlantPixelChanges=await checkVisibleSlant(page,frames,mode,"中文斜体需要保留清楚的笔画倾斜");
   const digitSlantPixelChanges=await checkVisibleSlant(page,frames,mode,"1234564564623456");
   const wrapGeometry=await checkEmphasisWrapping(page,frames,mode);
@@ -284,7 +285,7 @@ try{
   const hiddenParagraphHeading=await checkHeadingEndsHiddenParagraph(page,frames,mode);
   await checkSingleBodyCaret(page,frames,mode);
   const endScroll=await checkScrollAfterLastParagraph(page,frames,mode);
-  results.push({mode,formatCombinations:painted,sourcePreserved:true,formatEditUndo:true,cjkSlantPixelChanges,digitSlantPixelChanges,wrapGeometry,italicComments,multilineSelections,hiddenParagraphHeading,singleCaret:true,endScroll});
+  results.push({mode,formatCombinations:painted,sourcePreserved:true,formatEditUndo:true,englishSlantPixelChanges,cjkSlantPixelChanges,digitSlantPixelChanges,wrapGeometry,italicComments,multilineSelections,hiddenParagraphHeading,singleCaret:true,endScroll});
  }
  for(const mode of ["single","quick","flow"]){
   await page.evaluate(({mode,source})=>window.searchProbe.syntax(mode,source),{mode,source});await frames();

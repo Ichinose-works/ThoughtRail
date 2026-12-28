@@ -180,7 +180,7 @@ export const thoughtRailAutomaticCompletion = [
 const quietMarkdownStyle = HighlightStyle.define([
   { tag: tags.heading, ...EDITOR_BOLD_STYLE, color: "var(--body-color)" },
   { tag: tags.strong, ...EDITOR_BOLD_STYLE },
-  { tag: tags.emphasis, fontStyle: "oblique 18deg" },
+  { tag: tags.emphasis, fontStyle: "italic" },
   { tag: tags.monospace, fontFamily: '"Cascadia Mono", Consolas, monospace' },
   { tag: tags.quote, color: "var(--body-muted)" }
 ]);
@@ -633,7 +633,7 @@ function buildThoughtRailMarkdownDecorations(view: EditorView): DecorationSet {
     if (!intersectsViewport(range,view)) continue;
     ranges.push(Decoration.mark({class:range.className}).range(range.from,range.to));
     if (range.className === "tr-emphasis") {
-      // Some writing fonts have upright digits and CJK even when oblique is requested.
+      // Some writing fonts have upright digits and CJK even when italic is requested.
       // Tilt individual glyphs so long numbers can still wrap.
       for (const visible of view.visibleRanges) {
         const from = Math.max(visible.from,range.from), to = Math.min(visible.to,range.to);
