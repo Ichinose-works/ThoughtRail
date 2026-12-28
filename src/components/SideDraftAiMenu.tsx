@@ -12,6 +12,7 @@ import { sideEditorId, visibleDraftEditor } from "../utils/sideDraftEditorSessio
 import { flushSideDraftWrite, listSideDrafts, savedSideRevision, sideScopeKey, type SideDraft, type SideScope } from "../services/sideDrafts";
 import { signalSettingChange } from "../services/settingsSync";
 import { broadcastVaultChange } from "../services/windowing";
+import { Icon } from "./Icon";
 
 type SideKind = "title" | "polish";
 type Queue = ReturnType<typeof useAiJobQueue>;
@@ -97,7 +98,7 @@ function Menu({scope,side,visible,context}: {
     return () => window.removeEventListener("thoughtrail:side-ai-shortcut",shortcut);
   });
   return visible && <>
-    <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={open} onClick={()=>setOpen(value=>!value)}>AI ▸</button>
+    <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={open} onClick={()=>setOpen(value=>!value)}>AI<Icon name="chevronRight" size={14} /></button>
     {open && <div role="menu" aria-label="侧稿 AI" className="ai-task-menu__tasks" onKeyDown={event=>{
       if (event.key==="Escape") {event.stopPropagation(); setOpen(false); }
     }}>
@@ -158,7 +159,7 @@ export function SideAiReview({job,close}: {job:AiJob;close:()=>void}) {
   return <div className="dialog-backdrop" onMouseDown={event=>{if (!busy && event.target===event.currentTarget) close();}}>
     <section className="vault-dialog" role="dialog" aria-modal="true" aria-label="侧稿 AI 结果">
       <header className="vault-dialog__header"><div><small>侧稿 · {job.model}</small><h2>{job.documentTitle}</h2></div>
-        <button type="button" className="dialog-close" aria-label="关闭侧稿 AI 结果" disabled={busy} onClick={close}>×</button></header>
+        <button type="button" className="dialog-close" aria-label="关闭侧稿 AI 结果" disabled={busy} onClick={close}><Icon name="close" size={18} /></button></header>
       <div className="vault-dialog__body title-suggestion-body" style={{whiteSpace:"pre-wrap"}}>
         <h3>{job.kind==="title"?"原稿名":"原文"}</h3><p>{job.kind==="title"?target.name:String(job.result?.originalText??"")}</p>
         <h3>{job.kind==="title"?"建议稿名":"润色结果"}</h3><p>{result}</p>

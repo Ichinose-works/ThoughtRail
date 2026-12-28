@@ -1,6 +1,13 @@
+/* Without a modern Song face the title falls back to SimSun, whose Latin is typewriter-like. */
+@font-face {
+  font-family: "TR Title Latin";
+  src: local("Cambria"), local("Georgia");
+  unicode-range: U+0020-007E, U+00A0-024F;
+}
+
 .single-view:not(.single-view--quick) {
   --page-inset: clamp(14px, 12% - 40px, 76px);
-  --text-column: min(792px, 100% - 2 * var(--page-inset));
+  --text-column: min(760px, 100% - 2 * var(--page-inset));
 }
 
 .single-document:not(.single-document--quick) {
@@ -10,7 +17,6 @@
 
 .single-document .document-meta,
 .single-document .document-tags {
-  flex-wrap: wrap;
   color: var(--text-secondary);
   font-size: 12px;
 }
@@ -25,11 +31,12 @@
 .manuscript-title-setting .manuscript-title-preview {
   min-width: 0;
   color: var(--body-color);
-  font-family: var(--manuscript-title-family, "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "SimSun", serif);
-  font-size: var(--manuscript-title-size, clamp(27px, 3vw, 36px));
+  font-family: var(--manuscript-title-family, "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "TR Title Latin", "SimSun", serif);
+  font-size: var(--manuscript-title-size, clamp(26px, 2.6vw, 34px));
+  font-synthesis-weight: auto;
   font-weight: 600;
   line-height: 1.35;
-  letter-spacing: .035em;
+  letter-spacing: .01em;
   overflow-wrap: anywhere;
 }
 
@@ -58,10 +65,16 @@
   cursor: pointer;
 }
 
-.manuscript-title-divider input { margin: 0; accent-color: var(--accent); }
+.manuscript-title-divider input { margin: 0; }
 .manuscript-title-setting > .editor-custom-font { grid-column: 1 / -1; }
 
+.side-draft-content .single-document:not(.single-document--quick) .document-title-row :is(h1, .inline-title-editor input) {
+  /* The narrow column needs a smaller heading unless the author chose a size. */
+  font-size: var(--manuscript-title-size, 24px);
+}
+
 .single-document .document-tags {
+  flex-wrap: wrap;
   gap: 4px 10px;
   margin: 10px 0 18px;
 }
@@ -71,14 +84,10 @@
 }
 
 .single-view > .statusbar:not(.statusbar--quick) {
-  width: var(--text-column);
   gap: 12px;
   align-items: center;
-  padding: 9px 0 10px;
   border-color: var(--border);
   color: var(--text-secondary);
-  background: var(--editor-background);
-  font-size: 11px;
 }
 
 .single-view .saved-state {
@@ -111,23 +120,23 @@
 
 .tabs {
   flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-  min-height: 42px;
-  padding: 4px clamp(8px, 2%, 18px);
+  align-items: flex-end;
+  gap: 2px;
+  min-height: 40px;
+  padding: 6px 12px 0;
   background: color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background));
 }
 
 .tab {
   flex: 0 0 auto;
-  gap: 5px;
-  min-width: 108px;
-  height: 32px;
-  padding: 0 6px 0 9px;
+  gap: 4px;
+  min-width: 104px;
+  height: 34px;
+  padding: 0 5px 0 13px;
   border: 0;
   border-bottom: 2px solid transparent;
-  border-radius: 4px 4px 0 0;
-  font-size: 12px;
+  border-radius: 7px 7px 0 0;
+  font-size: 13px;
   font-style: normal;
 }
 
@@ -144,21 +153,25 @@
   font-weight: 650;
 }
 
-.tab__activate { gap: 5px; }
-.tab__state { width: 5px; height: 5px; }
-.tab__state--pinned { background: var(--text-secondary); }
-.tab__preview-label { color: var(--text-secondary); font-size: 10px; }
+.tab__activate { gap: 7px; font-size: 13px; }
+.tab__preview-label { color: var(--text-faint); font-size: 12px; font-weight: 400; }
 
 .tab__pin {
-  min-height: 23px;
-  padding: 0 5px;
-  border-color: transparent;
-  background: var(--control-active-background);
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text-secondary);
+  background: transparent;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
-.tab__pin:hover { border-color: var(--accent-border); }
-.tab__close { width: 22px; height: 24px; color: var(--text-secondary); }
+.tab__pin:hover { color: var(--accent-strong); background: var(--control-active-background); }
+.tab__close { width: 24px; height: 24px; margin-left: 2px; border-radius: 5px; color: var(--text-faint); }
 .tab button:focus-visible { outline: 2px solid var(--keyboard-focus); outline-offset: -2px; }
 
 /* A stacked side draft leaves the manuscript only the upper part of the window. */

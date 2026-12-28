@@ -92,7 +92,7 @@ export const EDITOR_FONT_FAMILIES: ReadonlyArray<{
     value: "serif",
     label: "衬线阅读",
     description: "接近宋体与明朝体的长文阅读感",
-    css: '"Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, "Yu Mincho", serif'
+    css: '"Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, "Yu Mincho", serif'
   },
   {
     value: "monospace",

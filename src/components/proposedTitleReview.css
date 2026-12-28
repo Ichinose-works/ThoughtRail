@@ -14,7 +14,7 @@
   align-items: flex-start;
   gap: 8px;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -28,7 +28,7 @@
 .proposed-title-review__text span,
 .proposed-title-review__empty {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .proposed-title-review__display {
@@ -80,11 +80,11 @@
 .proposed-title-review__message {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .proposed-title-review__message[role="alert"] {
-  color: var(--danger, #b3261e);
+  color: var(--danger, var(--danger));
 }
 
 .proposed-title-review__actions {

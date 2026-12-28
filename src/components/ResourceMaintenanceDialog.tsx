@@ -4,6 +4,7 @@ import { broadcastVaultChange } from "../services/windowing";
 import { listVaultImageAssets, loadVaultImagePresentation } from "../services/vault";
 import { onDocumentHidden } from "../services/privatePanel";
 import { cleanResources, openFileSnapshot, scanResources, type ResourceCleanupInput, type ResourceCleanupReport, type ResourceInventory, type ResourceItem } from "../services/fileSnapshots";
+import { Icon } from "./Icon";
 
 const size = (bytes: number) => bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(2)} GiB` : `${(bytes / 1048576).toFixed(2)} MiB`;
 const categories = { current: "当前正文", history: "历史", trash: "回收站", candidates: "候选" };
@@ -92,7 +93,7 @@ export function ResourceMaintenanceDialog({ onClose }: { onClose: () => void }) 
           if (event.shiftKey && index <= 0 || !event.shiftKey && index === controls.length - 1) { event.preventDefault(); controls[event.shiftKey ? controls.length - 1 : 0]?.focus(); }
         }
       }}>
-      <header className="vault-dialog__header"><h2 id="resource-title">资源占用与清理</h2><button className="dialog-close" disabled={busy} onClick={close} aria-label="关闭资源清理">×</button></header>
+      <header className="vault-dialog__header"><h2 id="resource-title">资源占用与清理</h2><button className="dialog-close" disabled={busy} onClick={close} aria-label="关闭资源清理"><Icon name="close" size={18} /></button></header>
       <p>无引用清理只处理没有正文、历史、回收站、候选和编辑保护的资源。导入及编辑/撤销使用过的资源在本次运行内保守保护，重启后重新核对。</p>
       <div className="backup-dialog__actions"><button disabled={busy || Boolean(intent)} onClick={() => void run(() => scan())}>重新扫描</button>
         <button disabled={busy || Boolean(intent)} title={busy ? "正在处理资源" : intent ? "请先完成当前确认" : "无需勾选；只清理当前库无引用且无保护的资源"}

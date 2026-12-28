@@ -5,6 +5,7 @@ import { calculateTextStatistics } from "../utils/textStatistics";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
+import { Icon } from "./Icon";
 
 interface TrashDialogProps {
   documents: ThoughtDocument[];
@@ -65,10 +66,9 @@ export function TrashDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">可恢复区域</span>
             <h2 id="trash-dialog-title">回收站</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭回收站" disabled={busy} onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭回收站" disabled={busy} onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body">
           {error && <div className="trash-feedback is-error" role="alert">{error}</div>}
@@ -97,7 +97,7 @@ export function TrashDialog({
             </div>
           </div>}
           {documents.length === 0 ? (
-            <div className="dialog-message">回收站为空。</div>
+            <div className="dialog-empty"><Icon name="trash" size={28} /><strong>回收站是空的</strong><span>移入回收站的文档会留在这里，随时可以恢复。</span></div>
           ) : (
             documents.map((document) => (
               <article

@@ -1,6 +1,7 @@
 import type { OrganizationProposal, ThoughtDocument } from "../types";
 import { useEffect, useState } from "react";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
+import { Icon } from "./Icon";
 
 interface OrganizationSuggestionDialogProps {
   document: ThoughtDocument;
@@ -72,7 +73,7 @@ export function OrganizationSuggestionDialog({
             aria-label="关闭 AI 整理建议"
             disabled={applying}
             onClick={onClose}
-          >×</button>
+          ><Icon name="close" size={16} /></button>
         </header>
         <div className="vault-dialog__body">
           {generating && (

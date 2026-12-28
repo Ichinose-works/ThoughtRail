@@ -25,11 +25,11 @@ try {
   let cases = 0;
   for (const [width, height] of [[1410, 896], [1100, 740], [1040, 700], [960, 640], [760, 560], [480, 500], [360, 500], [960, 360]]) {
     await page.setViewportSize({ width, height });
-    for (const theme of [0, 1, 2]) for (const section of [null, "editor", "shortcuts", "ai", "backup", "other"]) {
+    for (const theme of [0, 1, 2]) for (const section of [null, "editor", "shortcuts", "ai", "library", "backup", "other"]) {
       await page.evaluate(({ section, theme }) => window.renderSettings(section, theme), { section, theme });
       await settle();
       await page.locator("details").evaluateAll(items => items.forEach(item => item.open = true));
-      if (section === "other") await page.getByRole("button", { name: "修改名称", exact: true }).click();
+      if (section === "library") await page.getByRole("button", { name: "修改名称", exact: true }).click();
       await settle();
       const label = `${width}×${height} / theme ${theme} / ${section ?? "home"}`;
       const measurements = await page.evaluate(() => {
@@ -54,13 +54,15 @@ try {
       assert(measurements.left >= 11 && measurements.top >= 11, label);
       assert(measurements.width <= width - 24 && measurements.height <= height - 24, label);
       if (width === 1410) {
-        assert.equal(measurements.width, 1180, label);
-        assert.equal(measurements.height, 820, label);
+        assert.equal(measurements.width, 1060, label);
+        assert.equal(measurements.height, 780, label);
       }
-      assert.equal(measurements.masterVisible, width > 1040 || section === null, label);
-      assert.equal(measurements.detailVisible, width > 1040 || section !== null, label);
+      assert.equal(measurements.masterVisible, width > 860 || section === null, label);
+      assert.equal(measurements.detailVisible, width > 860 || section !== null, label);
       // Every enabled control can be scrolled into view and actually hit, including the last backup row.
       if (section) for (const control of await page.locator(".settings-detail-pane button:enabled, .settings-detail-pane input:enabled, .settings-detail-pane textarea:enabled, .settings-detail-pane select:enabled, .settings-detail-pane summary").all()) {
+        // The back button is only there while a narrow window shows one pane at a time.
+        if (await control.getAttribute("aria-label") === "返回设置首页" && width > 860) continue;
         await control.scrollIntoViewIfNeeded();
         assert(await control.evaluate(el => {
           const r = el.getBoundingClientRect();
@@ -68,7 +70,9 @@ try {
           return hit === el || el.contains(hit);
         }), `${label}: unreachable ${await control.textContent()}`);
       }
-      if (section) {
+      // The list and the content share the dialog on a wide window, so only a narrow one needs a way back.
+      assert.equal(await page.getByRole("button", { name: "返回设置首页", exact: true }).count(), section && width <= 860 ? 1 : 0, label);
+      if (section && width <= 860) {
         await page.getByRole("button", { name: "返回设置首页", exact: true }).click();
         assert(await page.locator(".settings-master-pane").isVisible(), `${label}: return navigation`);
       }

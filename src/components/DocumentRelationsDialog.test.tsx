@@ -49,7 +49,7 @@ describe("DocumentRelationsDialog", () => {
       />
     );
 
-    expect(markup).toContain("人工关系 · UUID 绑定");
+    expect(markup).toContain("手动建立的关系，改名或移动后仍然有效");
     expect(markup).toContain("当前文档是目标文档的续作");
     expect(markup).toContain("后续故事");
     expect(markup).toContain("续作");

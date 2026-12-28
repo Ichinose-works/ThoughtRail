@@ -13,6 +13,7 @@ export interface ThemeSemanticRoles {
   accentContrast: string;
   accentBorder: string;
   accentFill: string;
+  accentFillContrast: string;
   accentSoft: string;
   canvas: string;
   toolbarBackground: string;
@@ -69,8 +70,8 @@ export const THEME_PRESETS: ReadonlyArray<{
 }> = [
   {
     id: "prototype-b",
-    label: "原型 B",
-    description: "当前深色轨道侧栏与低干扰浅色编辑区",
+    label: "深蓝轨道",
+    description: "深色侧栏配浅色稿面，橙色只标当前与重点",
     colors: {
       accentColor: "#df7c20",
       sidebarBackground: "#252936",
@@ -82,7 +83,8 @@ export const THEME_PRESETS: ReadonlyArray<{
       accentStrong: "#a25200",
       accentContrast: "#17191f",
       accentBorder: "#ddaa75",
-      accentFill: "#c9701d",
+      accentFill: "#b45a0f",
+      accentFillContrast: "#ffffff",
       accentSoft: "#fff1e2",
       canvas: "#e8e9ed",
       toolbarBackground: "#f7f7f9",
@@ -92,7 +94,7 @@ export const THEME_PRESETS: ReadonlyArray<{
       surfaceRaised: "#ffffff",
       textPrimary: "#252731",
       textSecondary: "#686c78",
-      textFaint: "#888c98",
+      textFaint: "#6f7380",
       border: "#d7d9df",
       borderStrong: "#cdd0d8",
       hoverBackground: "#e9eaf0",
@@ -130,7 +132,8 @@ export const THEME_PRESETS: ReadonlyArray<{
       accentStrong: "#925018",
       accentContrast: "#17191f",
       accentBorder: "#c89467",
-      accentFill: "#ad6227",
+      accentFill: "#a9581d",
+      accentFillContrast: "#ffffff",
       accentSoft: "#f8e9dc",
       canvas: "#eee8df",
       toolbarBackground: "#faf4eb",
@@ -140,7 +143,7 @@ export const THEME_PRESETS: ReadonlyArray<{
       surfaceRaised: "#fffdf9",
       textPrimary: "#302a26",
       textSecondary: "#6c625a",
-      textFaint: "#867b72",
+      textFaint: "#7a6f66",
       border: "#ded4c8",
       borderStrong: "#cbbdad",
       hoverBackground: "#f0e5d8",
@@ -178,7 +181,8 @@ export const THEME_PRESETS: ReadonlyArray<{
       accentStrong: "#476f78",
       accentContrast: "#ffffff",
       accentBorder: "#8ab0b8",
-      accentFill: "#527b86",
+      accentFill: "#4c747f",
+      accentFillContrast: "#ffffff",
       accentSoft: "#e5f0f2",
       canvas: "#e5ecef",
       toolbarBackground: "#f1f6f7",
@@ -188,7 +192,7 @@ export const THEME_PRESETS: ReadonlyArray<{
       surfaceRaised: "#fbfdfe",
       textPrimary: "#26343a",
       textSecondary: "#5d6d73",
-      textFaint: "#77868c",
+      textFaint: "#647379",
       border: "#cedade",
       borderStrong: "#b8c8cd",
       hoverBackground: "#e6eff2",
@@ -394,6 +398,7 @@ function deriveCustomThemeRoles(preferences: ThemePreferences): ThemeSemanticRol
     accentContrast: contrastForeground(preferences.accentColor),
     accentBorder: mixColors(background, preferences.accentColor, 0.58),
     accentFill: preferences.accentColor,
+    accentFillContrast: contrastForeground(preferences.accentColor),
     accentSoft: mixColors(background, preferences.accentColor, 0.08),
     canvas: mixColors(background, body, 0.08),
     toolbarBackground: mixColors(background, body, 0.025),
@@ -436,6 +441,7 @@ export function themeCssVariables(preferences: ThemePreferences): Record<string,
     "--accent-contrast": roles.accentContrast,
     "--accent-border": roles.accentBorder,
     "--accent-fill": roles.accentFill,
+    "--accent-fill-contrast": roles.accentFillContrast,
     "--accent-soft": roles.accentSoft,
     "--amber": preferences.accentColor,
     "--sidebar": preferences.sidebarBackground,

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { readSideDraftHistory, restoreSideDraftRevision, type SideDraftHistory } from "../services/sideDraftHistory";
 import type { SideScope } from "../services/sideDrafts";
 import { buildHistoryRestoreDiff } from "../utils/historyRestore";
+import { Icon } from "./Icon";
 
 interface Props {
   scope: SideScope;
@@ -74,7 +75,7 @@ function HistoryPanel({ scope, sideId, onClose, onRestored }: Props) {
     <header className="vault-dialog__header"><div>
       <span className="vault-dialog__eyebrow">侧稿历史</span>
       <h2 id="side-history-title">{history?.current.name ?? "侧稿历史"}</h2>
-    </div><button className="dialog-close" type="button" aria-label="关闭侧稿历史" disabled={saving} onClick={onClose}>×</button></header>
+    </div><button className="dialog-close" type="button" aria-label="关闭侧稿历史" disabled={saving} onClick={onClose}><Icon name="close" size={18} /></button></header>
     <div className="vault-dialog__body">
       {error && <div className="dialog-message is-error" role="alert">{error} <button type="button"
         onClick={() => setRefresh(n => n + 1)}>重新读取</button></div>}

@@ -9,6 +9,7 @@ import {
 } from "../services/libraries";
 import type { WindowLibraryContext } from "../services/windowing";
 import { DialogPresentation } from "./DialogPresentation";
+import { Icon } from "./Icon";
 
 interface LibrarySwitchDialogProps {
   currentContext: WindowLibraryContext;
@@ -104,7 +105,7 @@ export function LibrarySwitchDialog({
             disabled={busy}
             onClick={close}
           >
-            ×
+            <Icon name="close" size={16} />
           </button>
         </header>
 

@@ -34,7 +34,6 @@
 .side-draft-toolbar .single-view-toggle {
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .side-draft-archive { flex: none; margin-inline-start: auto; }
 .side-draft-archive-empty { padding: 5px 9px; color: var(--text-secondary); font-size: 12px; }
@@ -46,7 +45,6 @@
   min-width: min(178px, calc(100vw - 16px));
 }
 .side-draft-more__commands[hidden] { display: none; }
-.side-draft-toolbar .side-draft-return { padding-inline: 6px; }
 .side-draft-panel button:disabled { opacity: .55; }
 .side-draft-tabbar {
   display: flex;
@@ -63,10 +61,13 @@
 .side-draft-new {
   flex: none;
   align-self: stretch;
-  min-width: 30px;
+  display: grid;
+  min-width: 34px;
   padding: 0 5px;
+  place-items: center;
   border: 0;
   border-bottom: 1px solid var(--border);
+  border-radius: 0;
   color: var(--text-secondary);
   background: transparent;
   cursor: pointer;

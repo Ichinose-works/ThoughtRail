@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ImagePresentation } from "../services/vault";
 import { onDocumentHidden, resourceEditorOwner } from "../services/privatePanel";
+import { Icon } from "./Icon";
 
 export const OPEN_IMAGE_VIEWER = "thoughtrail-open-image";
 interface ViewerImage extends ImagePresentation { alt: string }
@@ -77,7 +78,7 @@ export function ImageViewer() {
         <button onClick={() => setScale(1)}>原始尺寸</button>
         <button aria-label="缩小图片" onClick={() => setScale(Math.max(.05, zoom / 1.25))}>−</button>
         <button aria-label="放大图片" onClick={() => setScale(Math.min(8, zoom * 1.25))}>+</button>
-        <button ref={closeRef} aria-label="关闭图片查看器" onClick={close}>×</button>
+        <button ref={closeRef} aria-label="关闭图片查看器" onClick={close}><Icon name="close" size={16} /></button>
       </header>
       <div ref={stageRef} className="image-viewer__stage"
         onPointerDown={event => { if (event.button !== 0) return; event.preventDefault();

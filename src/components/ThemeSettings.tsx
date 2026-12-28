@@ -133,7 +133,7 @@ export function ThemeSettings({ preferences, onChange }: ThemeSettingsProps) {
             onChange({ ...DEFAULT_THEME_PREFERENCES });
           }}
         >
-          恢复原型 B
+          恢复默认主题
         </button>
         <button
           type="button"

@@ -3,6 +3,7 @@ import type { AggregateFolder, DocumentSortMode } from "../types";
 import { getFolderCreationDefaults } from "../services/folderCreation";
 import type { MergeAggregateInput } from "../services/aggregateMerge";
 import { SIDEBAR_FOLDER_SORT_OPTIONS } from "./UnifiedSidebar";
+import { Icon } from "./Icon";
 
 export function AggregateMergeDialog({folders, initialId, onClose, onMerge}: {
   folders: AggregateFolder[]; initialId: string; onClose: () => void;
@@ -43,7 +44,7 @@ export function AggregateMergeDialog({folders, initialId, onClose, onMerge}: {
         if (event.key === "Escape") {event.stopPropagation();event.preventDefault();if (!busy) onClose();}
       }}>
       <header className="vault-dialog__header"><h2 id="aggregate-merge-title">合并总集子文件夹</h2>
-        <button ref={closeRef} type="button" className="dialog-close" aria-label="关闭合并窗口" disabled={busy} onClick={onClose}>×</button></header>
+        <button ref={closeRef} type="button" className="dialog-close" aria-label="关闭合并窗口" disabled={busy} onClick={onClose}><Icon name="close" size={18} /></button></header>
       <div className="vault-dialog__body">
         <p>勾选至少两个文件夹；文档归入所选项中最早创建的文件夹，其他所选文件夹移除。正文及普通想法库归属保持。</p>
         <div className="aggregate-merge-options">{snapshot.map(folder=><label key={folder.id}>

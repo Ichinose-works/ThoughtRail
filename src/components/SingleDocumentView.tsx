@@ -9,6 +9,7 @@ import { DocumentStatistics } from "./DocumentStatistics";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { InlineTitleEditor, type TitleEditorSessionProps } from "./InlineTitleEditor";
+import { Icon } from "./Icon";
 import type { ShortcutPreferences } from "../utils/shortcutPreferences";
 import { focusBodyBlankArea } from "../utils/editorFocus";
 import { SaveStatusIndicator } from "./SaveStatusIndicator";
@@ -29,6 +30,9 @@ interface SingleDocumentViewProps {
   quickTitleVisible?: boolean;
   temporaryDraftIndicator?: boolean;
   temporaryDraftPath?: string;
+  /** Folder names from the library root down to this document. */
+  folderTrail?: readonly string[];
+  onLocate?: () => void;
   alwaysShowDocumentPath?: boolean;
   aiStatusText?: string | null;
   onEditTitle?: (documentId: string) => void;
@@ -57,6 +61,8 @@ export function SingleDocumentView({
   quickTitleVisible = true,
   temporaryDraftIndicator = true,
   temporaryDraftPath,
+  folderTrail,
+  onLocate,
   alwaysShowDocumentPath = false,
   aiStatusText = null,
   onEditTitle,
@@ -108,14 +114,10 @@ export function SingleDocumentView({
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
           <div className="document-meta">
-            <span>{document.kind}</span>
-            {document.seriesName && (
-              <>
-                <span>·</span>
-                <span>系列：{document.seriesName}</span>
-              </>
-            )}
-            <span>·</span>
+            {folderTrail?.length ? <button type="button" className="document-location" title={`${folderTrail.join(" › ")} · 在目录中定位`}
+              onClick={onLocate}><Icon name="folder" size={14} />{folderTrail.slice(-2).join(" › ")}</button> : null}
+            {(document.kind !== "未分类" || !folderTrail?.length) && <span>{document.kind}</span>}
+            {document.seriesName && <span>系列：{document.seriesName}</span>}
             <DocumentModifiedTime document={document} />
           </div>
         )}

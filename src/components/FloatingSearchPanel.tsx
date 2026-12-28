@@ -4,6 +4,7 @@ import {
   clampSearchPanelPosition, loadSearchPanelPosition, saveSearchPanelPosition,
   type SearchPanelPosition
 } from "../utils/searchPanelPosition";
+import { Icon } from "./Icon";
 
 interface FloatingSearchPanelProps {
   open: boolean;
@@ -136,7 +137,7 @@ export function FloatingSearchPanel({ open, title, sideId, replaceExpanded, onRe
             onClick={() => onReplaceExpandedChange(!replaceExpanded)}>
             {replaceExpanded ? "收起替换" : "替换"}
           </button>
-          <button type="button" className="floating-search-panel__close" aria-label="关闭搜索" onClick={onClose}>×</button>
+          <button type="button" className="floating-search-panel__close" aria-label="关闭搜索" onClick={onClose}><Icon name="close" size={16} /></button>
         </header>
         <div ref={contentRef} className="floating-search-panel__body">{children}</div>
       </section>, portalHost

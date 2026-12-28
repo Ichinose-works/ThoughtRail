@@ -1,3 +1,4 @@
+import { Icon } from "./Icon";
 interface TrashUndoToastProps {
   titles?: readonly string[];
   message?: string;
@@ -30,7 +31,7 @@ export function TrashUndoToast({
         {actionLabel}
       </button>
       <button type="button" aria-label="关闭回收提示" disabled={busy} onClick={onDismiss}>
-        ×
+        <Icon name="close" size={16} />
       </button>
     </div>
   );

@@ -29,6 +29,7 @@ import {
 import { shortcutMatchesEvent, type ShortcutPreferences } from "../utils/shortcutPreferences";
 import type { DocumentViewState, EditorRevealRequest, ImageAsset, ThoughtDocument } from "../types";
 import "./sideDrafts.css";
+import { Icon } from "./Icon";
 
 interface Props {
   open: boolean;
@@ -618,15 +619,16 @@ export function SideDraftPanel(props: Props) {
     <header className={`side-draft-toolbar${quick && !props.displayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}
       aria-label="侧稿工具栏">
       <button type="button" className={`single-view-toggle${quick ? " single-view-toggle--return" : ""}`}
-        aria-pressed={quick} onClick={() => setQuickMode(!quick)}>{quick ? "返回标准视图" : "快速记录模式"}</button>
+        aria-label={quick ? "返回标准视图" : "快速记录模式"} title={quick ? "返回标准视图" : "侧稿使用快速记录模式"}
+        aria-pressed={quick} onClick={() => setQuickMode(!quick)}><Icon name={quick ? "exitQuick" : "quick"} />{quick ? "返回标准视图" : "快速记录"}</button>
       <SideDraftArchiveMenu key={key} ready={!!state && !busy} current={side ?? null} archived={state?.archived ?? []}
         onCloseCurrent={closeTab} onDelete={requestDelete}
         onReopen={draft=>run({kind:"reopen",sideId:draft.id,expectedRevision:draft.revision})}/>
       <div ref={more.ref} className="toolbar-menu side-draft-more" onKeyDown={e => {
         if (e.key === "Escape" && !e.defaultPrevented) more.ref.current?.querySelector("button")?.focus();
       }}>
-        <button type="button" className="text-action quick-tools-trigger" aria-label="侧稿更多" title="更多"
-          aria-haspopup="menu" aria-expanded={more.open} onClick={() => more.setOpen(!more.open)}>•••</button>
+        <button type="button" className="icon-button quick-tools-trigger" aria-label="侧稿更多" title="更多"
+          aria-haspopup="menu" aria-expanded={more.open} onClick={() => more.setOpen(!more.open)}><Icon name="more" size={18} /></button>
         <div role={more.open ? "menu" : undefined} hidden={!more.open} className="toolbar-menu__popover side-draft-more__commands" aria-label="侧稿更多选项">
           <button type="button" role="menuitem" disabled={!side || busy} onClick={()=>{
             if (side) setHistory({key,sideId:side.id});
@@ -638,12 +640,12 @@ export function SideDraftPanel(props: Props) {
               if (state) run({kind:"separators",enabled:!state.separators},false);
               more.setOpen(false);
             }}>
-            摘录自动插入分隔线 <span aria-hidden="true">{state?.separators ? "✓" : ""}</span>
+            摘录自动插入分隔线 {state?.separators && <Icon name="check" size={14} />}
           </button>
         </div>
       </div>
-      <button type="button" className="text-action side-draft-return" title="收起侧稿" aria-label="收起侧稿" onClick={closePanel}>
-        <span aria-hidden="true">»</span>
+      <button type="button" className="icon-button side-draft-return" title="收起侧稿" aria-label="收起侧稿" onClick={closePanel}>
+        <Icon name="collapseRight" size={16} />
       </button>
     </header>
     <div className="side-draft-tabbar" onWheel={event => {
@@ -655,7 +657,7 @@ export function SideDraftPanel(props: Props) {
           if (draft && !busy) setTabMenu({draft,opener,...position});
         }}/>
       <button ref={addButton} className="side-draft-new" type="button" title="新建侧稿" aria-label="新建侧稿"
-        disabled={busy || !state} onClick={()=>run({kind:"create"})}>＋</button>
+        disabled={busy || !state} onClick={()=>run({kind:"create"})}><Icon name="plus" size={16} /></button>
     </div>
     {tabMenu && <ContextActionMenu label="侧稿标签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
       actions={[command("改名",()=>startRename(tabMenu.draft.id)),command("删除…",()=>requestDelete(tabMenu.draft,tabMenu.opener),{danger:true})]}/>}

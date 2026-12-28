@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import type { DocumentType, ManualOrganizationInput, ThoughtDocument } from "../types";
+import { Icon } from "./Icon";
 
 const DOCUMENT_TYPE_OPTIONS: DocumentType[] = [
   "未分类",
@@ -76,10 +77,10 @@ export function OrganizeDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">人工整理 · 自动规则必须尊重锁定</span>
+            <span className="vault-dialog__eyebrow">锁定的字段不会被自动规则改动</span>
             <h2 id="organize-dialog-title">整理《{displayTitle(document)}》</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭整理" onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭整理" onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body organize-fields">
           <label className="ai-setting-field">

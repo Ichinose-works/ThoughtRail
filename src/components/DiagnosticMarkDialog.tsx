@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { annotateDiagnosticMoment, markDiagnosticMoment } from "../services/diagnostics";
 import { localTime } from "../utils/diagnosticReport";
+import { Icon } from "./Icon";
 
 /** "Something just went wrong": the moment is recorded on opening, the sentence is optional. */
 export function DiagnosticMarkDialog({ onClose, onMarked }: { onClose: () => void; onMarked?: () => void }) {
@@ -41,7 +42,7 @@ export function DiagnosticMarkDialog({ onClose, onMarked }: { onClose: () => voi
         if (event.key === "Escape" && !saving) { event.preventDefault(); onClose(); }
       }}>
       <header className="vault-dialog__header"><h2 id="diagnostic-mark-title">记下刚才的问题</h2>
-        <button type="button" className="dialog-close" aria-label="关闭" disabled={saving} onClick={onClose}>×</button></header>
+        <button type="button" className="dialog-close" aria-label="关闭" disabled={saving} onClick={onClose}><Icon name="close" size={18} /></button></header>
       <div className="diagnostic-mark-dialog__body">
         {error
           ? <p role="alert">{marked ? `说明没有保存：${error}` : `没能记下：${error}`}</p>

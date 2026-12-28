@@ -3,6 +3,7 @@ import { documentDisplayTitle } from "../utils/documentDisplayTitle";
 import { branch, command, ContextActionMenu, type MenuEntries } from "./ContextActionMenu";
 import type { WorkspaceAction, WorkspaceDocument, WorkspaceOverview, WorkspaceWindow } from "../services/workspaceOrganizer";
 import "./WorkspaceWindows.css";
+import { Icon } from "./Icon";
 
 type Page = "groups" | "recent";
 type Act = (input: WorkspaceAction) => Promise<boolean>;
@@ -99,7 +100,7 @@ function WindowRow({ item, overview, showLibrary, needle, showDraftTitles, busy,
       {item.docs.length > 0 && !needle && <button type="button" className="workspace-tab-count"
         aria-label={`${expanded ? "收起" : "查看"}${title}的 ${item.docs.length} 个标签`}
         title={expanded ? "收起标签" : "查看标签"} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-        {item.docs.length}<span aria-hidden="true">{expanded ? " ▴" : " ▾"}</span>
+        {item.docs.length} 个标签<Icon name={expanded ? "chevronDown" : "chevronRight"} size={12} />
       </button>}
       {item.state !== "closed" && <MenuButton label={`${title}的窗口操作`} className="workspace-actions"
         disabled={busy} actions={[
@@ -237,7 +238,7 @@ export function WorkspaceWindows({ overview, currentDocumentId, showDraftTitles 
           <MenuButton label="置顶文档" disabled={!overview || busy} actions={pinActions}
             search={pins.length > 8 ? "查找置顶文档" : undefined}>置顶文档</MenuButton>
           <MenuButton label="更多窗口操作" disabled={!overview || busy} actions={moreActions}>更多</MenuButton>
-          <button className="dialog-close" type="button" aria-label="关闭窗口面板" onClick={dismiss}>×</button>
+          <button className="dialog-close" type="button" aria-label="关闭窗口面板" onClick={dismiss}><Icon name="close" size={18} /></button>
         </div>
       </header>
       <div className="workspace-window-nav">
@@ -265,7 +266,7 @@ export function WorkspaceWindows({ overview, currentDocumentId, showDraftTitles 
                 <div className="workspace-group-heading">
                   <h3><button type="button" className="workspace-group-toggle" aria-expanded={expanded}
                     onClick={() => toggleGroup(groupId)}>
-                    <span aria-hidden="true">{expanded ? "▾" : "▸"}</span><span>{group.name}</span>
+                    <Icon name={expanded ? "chevronDown" : "chevronRight"} size={14} /><span>{group.name}</span>
                     <small>{group.windows.length}</small>
                   </button></h3>
                   {groupId && <><button type="button" className="workspace-restore-group" disabled={busy || !group.parked}

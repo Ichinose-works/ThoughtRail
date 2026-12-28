@@ -13,7 +13,7 @@ describe("ThemeSettings", () => {
     );
 
     expect(markup).toContain("主题颜色");
-    expect(markup).toContain("原型 B");
+    expect(markup).toContain("深蓝轨道");
     expect(markup).toContain("暖纸");
     expect(markup).toContain("雾蓝");
     expect(markup.match(/type="color"/g)).toHaveLength(5);

@@ -1,12 +1,20 @@
 import type { AppWarning } from "../hooks/useWarningDismissals";
 
+/** Tasks missing the same thing read as one sentence instead of one line each. */
+export function summarizeAiProblems(problems: { label: string; reason: string }[]): string {
+  const unset = problems.map(({ reason }) => /^请先为(.+)任务选择模型。?$/u.exec(reason)?.[1]);
+  if (problems.length > 1 && unset.every(Boolean)) return `${unset.join("、")}任务还没有选择模型。`;
+  return [...new Set(problems.map(({ label, reason }) => `${label}：${reason}`))].join("\n");
+}
+
 interface Props {
   warnings: AppWarning[];
+  action?: { label: string; run: () => void };
   isDismissed: (warning: AppWarning) => boolean;
   onDismiss: (warning: AppWarning) => void;
   onRestore: (warning: AppWarning) => void;
 }
-export function WarningNotices({ warnings, isDismissed, onDismiss, onRestore }: Props) {
+export function WarningNotices({ warnings, action, isDismissed, onDismiss, onRestore }: Props) {
   if (!warnings.length) return null;
   const active = warnings.filter(warning => !isDismissed(warning));
   const ignored = warnings.filter(isDismissed);
@@ -14,9 +22,12 @@ export function WarningNotices({ warnings, isDismissed, onDismiss, onRestore }: 
     <section className={`warning-notice${dismissed ? " is-dismissed" : ""}`} key={warning.id} aria-label={warning.title}>
       <strong>{warning.title}</strong>
       <p>{warning.message}</p>
-      <button type="button" aria-label={`${warning.title}：${dismissed ? "恢复提醒" : "不再提醒此项"}`}
+      <div className="warning-notice__actions">
+      {action && !dismissed && <button type="button" className="is-primary" onClick={action.run}>{action.label}</button>}
+      <button type="button" className="is-quiet" aria-label={`${warning.title}：${dismissed ? "恢复提醒" : "不再提醒此项"}`}
         title={dismissed ? "重新显示此项提示" : "记住此选择；同一原因不再提醒，原因变化时重新提示"}
         onClick={() => dismissed ? onRestore(warning) : onDismiss(warning)}>{dismissed ? "恢复提醒" : "不再提醒此项"}</button>
+      </div>
     </section>
   );
   return <div className="warning-notices">

@@ -29,7 +29,7 @@ try {
  for(const theme of ['prototype-b','warm-paper']) {
    await page.evaluate(theme=>window.searchProbe.theme(theme),theme);await frames();const rows=await rowBounds();
    assert.ok(rows.every((r,i)=>!i||r.top>=rows[i-1].bottom));
-   assert.equal(await page.locator('.document-row__search-path').first().textContent(),'验收库／未整理');
+   assert.equal(await page.locator('.document-row__search-path').first().textContent(),'未整理');
    await page.locator('.sidebar').evaluate(el=>el.style.width='220px');
    await page.screenshot({path:`${out}/search-${theme}.png`});results.push({theme,rows});
  }
@@ -55,7 +55,7 @@ try {
  for(const index of [22,43,7,22,43,7,22,43,7]) {
    const segment=page.getByRole('button',{name:`定位到 文档 ${index}`,exact:true});  const box=await segment.boundingBox(); await page.mouse.click(box.x+box.width/2,box.y+box.height/2);await frames(32);
    const state=await page.evaluate(index=>{const s=document.querySelector('.flow-scroll'),c=s.querySelector(`[data-reorder-document-id="doc-${index}"]`),r=s.getBoundingClientRect(),b=c?.getBoundingClientRect();return{active:window.flowProbe.active(),delta:b?.top-r.top,height:s.scrollHeight,cards:[...s.querySelectorAll(".flow-card")].map(e=>({id:e.dataset.reorderDocumentId,h:e.getBoundingClientRect().height,content:e.querySelector(".cm-content")?.getBoundingClientRect().height}))};},index);
-   assert.equal(state.active,`doc-${index}`);assert.ok(Math.abs(state.delta)<3,JSON.stringify(state));results.push({index,state});
+   assert.equal(state.active,`doc-${index}`);assert.ok(Math.abs(state.delta-12)<3,JSON.stringify(state));results.push({index,state});
  }
  assert.equal(new Set(results.filter(r=>r.state).slice(-6).map(r=>r.state.height)).size,1,'warm navigation no longer oscillates layout heights');
  await page.screenshot({path:`${out}/flow-proportional.png`});

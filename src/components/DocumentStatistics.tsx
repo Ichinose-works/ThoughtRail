@@ -10,6 +10,7 @@ import {
   formatByteSize,
   type TextStatistics
 } from "../utils/textStatistics";
+import { Icon } from "./Icon";
 
 type StatisticsDocument = Pick<ThoughtDocument, "title" | "proposedTitle" | "titleLocked" | "titleOrigin" |
   "body" | "viewState" | "createdAt" | "updatedAt">;
@@ -119,7 +120,7 @@ export function DocumentStatisticsPanel({
           aria-label="关闭详细统计"
           onClick={onClose}
         >
-          ×
+          <Icon name="close" size={16} />
         </button>
       </header>
       <div className="document-statistics-body">

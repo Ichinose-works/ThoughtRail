@@ -13,6 +13,8 @@ import {
   type ShortcutPreferences
 } from "../utils/shortcutPreferences";
 import { DialogPresentation } from "./DialogPresentation";
+import { SettingsGroup } from "./SettingsRows";
+import { Icon } from "./Icon";
 
 interface ShortcutSettingsDialogProps {
   preferences: ShortcutPreferences;
@@ -24,6 +26,9 @@ interface ShortcutSettingsDialogProps {
   folderMoveBindings?: readonly FolderMoveShortcutBinding[];
   onSaveFolderMoveBindings?: (bindings: FolderMoveShortcutBinding[]) => void;
 }
+
+const shortcutLabel = (shortcut: string) => shortcut.replace(/Arrow(Left|Right|Up|Down)/u,
+  (_key, direction: string) => ({ Left: "←", Right: "→", Up: "↑", Down: "↓" })[direction]!);
 
 type CapturedShortcut = { kind: "action"; id: ShortcutActionId } | { kind: "folder" | "prefix"; id: string };
 
@@ -128,13 +133,12 @@ export function ShortcutSettingsDialog({
             <span className="vault-dialog__eyebrow">仅 ThoughtRail 获得焦点时生效</span>
             <h2 id="shortcut-dialog-title">快捷键</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭快捷键设置"} onClick={onClose}>{embedded ? "‹" : "×"}</button>
+          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭快捷键设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
         <div className="vault-dialog__body shortcut-dialog__body">
           <p className="shortcut-dialog__intro">点击右侧按键后直接按下新组合。输入法正在组字时不会触发；系统、常用编辑和日文输入法保留键会被阻止。</p>
           {(["导航与窗口", "标题与 AI", "编辑器"] as const).map((group) => (
-            <section className="shortcut-group" key={group}>
-              <h3>{group}</h3>
+            <SettingsGroup title={group} key={group}>
               {SHORTCUT_DEFINITIONS.filter((item) => item.group === group).map((definition) => (
                 <div className={`shortcut-row${errors[definition.id] ? " is-invalid" : ""}`} key={definition.id}>
                   <div>
@@ -148,11 +152,11 @@ export function ShortcutSettingsDialog({
                     aria-label={`修改${definition.label}快捷键`}
                     onClick={() => setCapturing({ kind: "action", id: definition.id })}
                   >
-                    {capturing?.kind === "action" && capturing.id === definition.id ? "请按新组合…" : draft[definition.id]}
+                    {capturing?.kind === "action" && capturing.id === definition.id ? "请按新组合…" : shortcutLabel(draft[definition.id])}
                   </button>
                 </div>
               ))}
-            </section>
+            </SettingsGroup>
           ))}
           <section className="shortcut-group">
             <h3>行前缀预设</h3>

@@ -92,7 +92,7 @@ describe("AiQueueDialog", () => {
         onClose={vi.fn()}
       />
     );
-    expect(markup).toContain("审核不阻塞其他文档");
+    expect(markup).toContain("审核不耽误其他文档");
     expect(markup).toContain("左侧已选择 4 篇");
     expect(markup).toContain("润色（逐篇确认）");
     expect(markup).toContain("雨夜的末班车");

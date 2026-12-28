@@ -295,7 +295,8 @@ describe("shared inline titles in a real virtualized flow", () => {
     await frames(); await frames();
     const card = view.container.querySelector<HTMLElement>('[data-reorder-document-id="doc-20"]')!;
     const top = Number(card.style.transform.match(/translateY\(([^p]+)px\)/)![1]);
-    expect(view.container.querySelector<HTMLElement>(".flow-scroll")!.scrollTop).toBe(top);
+    // The card rests just below the top edge, with the same gap that separates cards.
+    expect(view.container.querySelector<HTMLElement>(".flow-scroll")!.scrollTop).toBe(top - 12);
     expect(input(view.container)).toBeNull();
   });
 });

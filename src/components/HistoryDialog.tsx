@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { OrganizationRevisionEntry, RevisionEntry, TitleRevisionEntry } from "../types";
 import { buildHistoryRestoreDiff } from "../utils/historyRestore";
+import { Icon } from "./Icon";
 
 interface HistoryDialogProps {
   documentTitle: string;
@@ -212,7 +213,7 @@ export function HistoryDialog({
             <span className="vault-dialog__eyebrow">正文与标题历史</span>
             <h2 id="history-dialog-title">{documentTitle}</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭历史版本" onClick={onClose} disabled={loading}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭历史版本" onClick={onClose} disabled={loading}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body">
           <div className="history-section-tabs" role="tablist" aria-label="历史类型">
@@ -268,7 +269,7 @@ export function HistoryDialog({
           {!selectedRevision && loading && <div className="dialog-message">正在读取历史版本…</div>}
           {!selectedRevision && error && <div className="dialog-message is-error">{error}</div>}
           {section === "body" && !selectedRevision && !loading && !error && revisions.length === 0 && (
-            <div className="dialog-message">尚无历史版本。正文发生后续修改时会自动生成周期快照。</div>
+            <div className="dialog-empty"><Icon name="history" size={28} /><strong>尚无历史版本</strong><span>正文发生后续修改时会自动生成周期快照。</span></div>
           )}
           {section === "body" && !selectedRevision && !loading && !error && revisions.map((revision) => {
             const latestOccurrence = revision.occurrences[0];

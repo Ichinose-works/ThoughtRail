@@ -99,19 +99,23 @@ interface FlowViewProps {
   searchReplaceBusy?: boolean;
 }
 
+const FLOW_CARD_GAP = 12;
+
 interface FlowRangeTitleProps {
+  position?: number;
+  count?: number;
   name: string;
 }
 
-export function FlowRangeTitle({ name }: FlowRangeTitleProps) {
+export function FlowRangeTitle({ name, position = 0, count = 0 }: FlowRangeTitleProps) {
   return (
     <div
       className="flow-range-title"
       aria-label={`当前一图流范围：${name}`}
       title={name}
     >
-      <span aria-hidden="true">当前范围</span>
       <strong>{name}</strong>
+      {count > 0 && <span>{position > 0 ? `第 ${position} / ${count} 篇` : `${count} 篇`}</span>}
     </div>
   );
 }
@@ -199,9 +203,13 @@ export function FlowView({
     return indices.sort((a, b) => a - b);
   }, [pendingTitleIndex, layoutPinnedIndices, navigationIndex]);
 
+  // Cards keep the same air above them at the top of the page and after a jump.
+  const cardMargin = quickPair ? 0 : FLOW_CARD_GAP;
   const virtualizer = useVirtualizer({
     count: documents.length,
-    gap: quickPair ? 18 : 0,
+    gap: quickPair ? 18 : FLOW_CARD_GAP,
+    paddingStart: cardMargin,
+    scrollPaddingStart: cardMargin,
     getScrollElement: () => scrollRef.current,
     estimateSize: (index) => estimateFlowLayoutHeight(documents[index].body, assetsById, textGeometry.current),
     overscan: 4,
@@ -463,7 +471,7 @@ export function FlowView({
       : -1;
     const activeIndex = documents.findIndex((document) => document.id === activeDocumentId);
     const targetIndex = Math.max(0, savedAnchorIndex >= 0 ? savedAnchorIndex : activeIndex);
-    currentFlowAnchorRef.current = initialFlowAnchor ?? { documentId: documents[targetIndex].id, anchorOffset: 0 };
+    currentFlowAnchorRef.current = initialFlowAnchor ?? { documentId: documents[targetIndex].id, anchorOffset: cardMargin };
     restoringAnchorRef.current = true;
     let adjustmentFrame: number | null = null;
     const frame = requestAnimationFrame(() => {
@@ -734,7 +742,7 @@ export function FlowView({
                             }}
                           />
                           <div className="flow-card__tags">
-                            <span>{document.kind}</span>
+                            {document.kind !== "未分类" && <span>{document.kind}</span>}
                             {document.seriesName && <span>{document.seriesName}</span>}
                             {document.tags.slice(0, 2).map((tag) => (
                               <span key={tag}>{tag}</span>

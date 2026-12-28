@@ -1,8 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { TaskModelButton, type TaskModelMenu } from "./AiModelPicker";
 import type { AiJobKind } from "../types";
+import { Icon, type IconName } from "./Icon";
 
-export interface ToolbarCommand { label: string; run: () => void; disabled?: boolean }
+export interface ToolbarCommand {
+  label: string;
+  run: () => void;
+  disabled?: boolean;
+  icon?: IconName;
+  /** Neighbours from different groups get a divider in the "more" menu. */
+  group?: string;
+}
 
 export function useDismissibleToolbarMenu(initiallyOpen = false) {
   const [open, setOpen] = useState(initiallyOpen);
@@ -141,8 +149,8 @@ export function AiToolbarMenu({
           }
         }}
       >
-        <span aria-hidden="true">✦</span> AI
-        {hasFailure && <span className="warning-indicator">有提示</span>}
+        <Icon name="sparkle" />AI
+        {hasFailure && <span className="warning-dot warning-indicator" role="img" aria-label="有提示" />}
         {unreadCount > 0 && (
           <span className="toolbar-count-badge" aria-label={`${unreadCount} 条 AI 新通知`}>
             {unreadCount}
@@ -221,17 +229,22 @@ export function ToolbarMoreMenu({
     }}>
       <button
         type="button"
-        className="text-action toolbar-menu__trigger quick-tools-trigger"
+        className="icon-button toolbar-menu__trigger quick-tools-trigger"
+        aria-label="更多工具"
+        title="更多"
         aria-haspopup="menu"
         aria-expanded={menu.open}
         onClick={() => menu.setOpen((current) => !current)}
       >
-        更多
+        <Icon name="more" size={18} />
       </button>
       {menu.open && (
         <div className="toolbar-menu__popover" role="menu" aria-label="更多工具">
-          {commands.map(command => <button key={command.label} type="button" role="menuitem"
-            disabled={command.disabled} onClick={() => run(command.run)}>{command.label}</button>)}
+          {commands.map((command, index) => <Fragment key={command.label}>
+            {index > 0 && command.group !== commands[index - 1].group && <span className="toolbar-menu__separator" />}
+            <button type="button" role="menuitem" disabled={command.disabled} onClick={() => run(command.run)}>
+              {command.icon && <Icon name={command.icon} />}{command.label}</button>
+          </Fragment>)}
         </div>
       )}
     </div>

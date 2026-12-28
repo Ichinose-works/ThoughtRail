@@ -11,6 +11,7 @@ import {
   relationAlreadyExists,
   relationDisplayLabel
 } from "../utils/documentRelations";
+import { Icon } from "./Icon";
 
 interface DocumentRelationsDialogProps {
   document: ThoughtDocument;
@@ -88,7 +89,7 @@ export function DocumentRelationsDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">人工关系 · UUID 绑定</span>
+            <span className="vault-dialog__eyebrow">手动建立的关系，改名或移动后仍然有效</span>
             <h2 id="document-relations-title">《{displayTitle(document)}》的文档关系</h2>
           </div>
           <button
@@ -98,7 +99,7 @@ export function DocumentRelationsDialog({
             disabled={busy}
             onClick={onClose}
           >
-            ×
+            <Icon name="close" size={16} />
           </button>
         </header>
 

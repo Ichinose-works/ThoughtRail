@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import type { TitleCandidate } from "../types";
+import { Icon } from "./Icon";
 
 interface TitleSuggestionDialogProps {
   documentTitle: string;
@@ -63,7 +64,7 @@ export function TitleSuggestionDialog({
             <span className="vault-dialog__eyebrow">应用前确认</span>
             <h2 id="title-suggestion-title">AI 标题建议</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭标题建议" disabled={applying} onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭标题建议" disabled={applying} onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body title-suggestion-body">
           <div className="title-comparison">

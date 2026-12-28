@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { OperationNotice, useOperationNotice } from "./OperationNotice";
 import type {
   AiConnectionState,
@@ -29,6 +29,7 @@ import { isLocalEmbeddingEndpoint } from "../utils/embeddingMaintenance";
 import { DialogPresentation } from "./DialogPresentation";
 import "./AiModelPicker.css";
 import { curatedTextModels } from "../utils/aiModelCatalog";
+import { Icon } from "./Icon";
 
 interface AiSettingsDialogProps {
   onPickModel?: (kind: AiJobKind, anchor: HTMLElement) => void;
@@ -67,6 +68,8 @@ interface AiSettingsDialogProps {
   onDeleteEmbeddingIndex: () => void;
   onClose: () => void;
   embedded?: boolean;
+  /** Reminders that concern this section. */
+  notice?: ReactNode;
 }
 
 const PROVIDERS: AiProvider[] = ["ollama", "openai", "gemini", "claude"];
@@ -129,7 +132,7 @@ export function AiSettingsDialog({
   onRebuildEmbeddingIndex,
   onDeleteEmbeddingIndex,
   onClose,
-  embedded = false
+  embedded = false, notice
 }: AiSettingsDialogProps) {
   const [credentialDrafts, setCredentialDrafts] = useState<Record<CloudAiProvider, string>>({
     openai: "",
@@ -187,12 +190,13 @@ export function AiSettingsDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">按任务独立选择</span>
+            <span className="vault-dialog__eyebrow">每项任务可以用不同的提供器和模型</span>
             <h2 id="ai-settings-title">AI 提供器与模型</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭 AI 设置"} onClick={onClose}>{embedded ? "‹" : "×"}</button>
+          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭 AI 设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
         <div className="vault-dialog__body ai-settings-body">
+          {notice}
           <section className="ai-provider-section" aria-labelledby="ollama-provider-title">
             <div className="semantic-index-heading">
               <div>

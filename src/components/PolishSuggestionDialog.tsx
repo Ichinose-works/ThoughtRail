@@ -7,6 +7,7 @@ import {
   filterFormattingOnlyHunks,
   inferSelectedDiffHunks
 } from "../utils/textDiff";
+import { Icon } from "./Icon";
 
 interface PolishSuggestionDialogProps {
   documentTitle: string;
@@ -147,7 +148,7 @@ export function PolishSuggestionDialog({
             <span className="vault-dialog__eyebrow">应用前确认 · {scopeLabel}</span>
             <h2 id="polish-suggestion-title">轻量润色：{documentTitle}</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="暂时关闭润色建议" disabled={applying} onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="暂时关闭润色建议" disabled={applying} onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body polish-suggestion-body">
           {generating && (

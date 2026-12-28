@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { StoredTag, TagMergeRevisionEntry } from "../types";
+import { Icon } from "./Icon";
 
 interface TagManagerDialogProps {
   tags: StoredTag[];
@@ -82,7 +83,7 @@ export function TagManagerDialog({
             <span className="vault-dialog__eyebrow">规范标签与近义写法</span>
             <h2 id="tag-manager-title">标签融合</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭标签管理" disabled={busy} onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭标签管理" disabled={busy} onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body">
           <section className="tag-maintenance" aria-labelledby="tag-maintenance-title">
@@ -143,7 +144,7 @@ export function TagManagerDialog({
                           disabled={busy}
                           onClick={() => onRemoveAlias(managedTag.id, alias)}
                         >
-                          ×
+                          <Icon name="close" size={16} />
                         </button>
                       </span>
                     ))}

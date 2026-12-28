@@ -27,4 +27,4 @@
 .private-editor { flex: 1; display: grid; gap: .65rem; }
 .private-editor label { display: grid; }
 .private-editor textarea { resize: vertical; width: min(44rem, 54vw); min-height: 32vh; line-height: 1.65; box-sizing: border-box; }
-.private-vault-dialog [role=alert] { color: var(--danger, #a6382a); }
+.private-vault-dialog [role=alert] { color: var(--danger, var(--danger)); }

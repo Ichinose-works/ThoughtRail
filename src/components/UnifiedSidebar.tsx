@@ -3,13 +3,13 @@ import { createPortal } from "react-dom";
 import { branch, command, ContextActionMenu, type MenuEntries } from "./ContextActionMenu";
 import { folderMoveMenu } from "./folderMoveMenu";
 import { canProposeTitle } from "../utils/proposedTitleEligibility";
-import { documentFolderPath } from "../utils/documentCreation";
+import { documentFolderNames, documentFolderPath } from "../utils/documentCreation";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { useSidebarExpansion } from "../hooks/useSidebarExpansion";
 import { useSidebarTreePresence } from "../hooks/useSidebarTreePresence";
 import { SidebarCollapse } from "./SidebarCollapse";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
-import { SearchOccurrences, SearchSnippet } from "./SearchOccurrences";
+import { HighlightedSnippet, SearchOccurrences, SearchSnippet } from "./SearchOccurrences";
 import { displayedProposal, documentDisplayTitle } from "../utils/documentDisplayTitle";
 import { PairSidebarRow } from "./QuickDocumentPair";
 import { InlineTitleEditor } from "./InlineTitleEditor";
@@ -72,16 +72,8 @@ import {
   DEFAULT_SHORTCUT_PREFERENCES,
   type ShortcutPreferences
 } from "../utils/shortcutPreferences";
+import { Icon } from "./Icon";
 
-function SidebarSearchIcon() {
-  return (
-    <svg className="sidebar-primary-actions__search-icon" viewBox="0 0 24 24" width="16" height="16"
-      aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-      <circle cx="10.5" cy="10.5" r="6.5" />
-      <path d="m15.5 15.5 4.5 4.5" />
-    </svg>
-  );
-}
 
 export interface SidebarRevealRequest {
   id: string; kind: "folder" | "document"; space: "library" | "aggregate"; requestId: string; collapseOthers?: boolean;
@@ -1410,6 +1402,8 @@ export function Sidebar({
     } : null);
     const proposal = displayedProposal(document, showDraftTitles);
     const displayedTitle = proposal ?? document.title;
+    // A hit in the title is marked on the title itself instead of being repeated below it.
+    const titleHit = searchMatch?.field === "title" && searchMatch.snippet === displayedTitle ? searchMatch : null;
     const contextContainer = sidebarDocumentContainer(
       document.folderId,
       preserveView,
@@ -1561,13 +1555,15 @@ export function Sidebar({
             singleClickOpens
           )}
         >
-          <span className="document-row__title"><span className="document-row__title-text" title={proposal ? document.title : undefined}>{displayedTitle}</span>
+          <span className="document-row__title"><span className="document-row__title-text" title={proposal ? document.title : undefined}>{
+            titleHit ? <HighlightedSnippet match={titleHit} /> : displayedTitle}</span>
             {proposal && <span className="document-ai-origin" title={`拟定标题 · 正式标题：${document.title}`}>拟</span>}
             {showAiTitleOrigin && document.titleOrigin === "ai" && <span className="document-ai-origin" title="当前标题由 AI 生成并已应用" aria-label="AI 标题来源">AI</span>}
           </span>
           <DocumentModifiedTime className="document-row__date" document={document} />
-          {flatSearch && <span className="document-row__search-path" title={folderPath(document.folderId)}>{folderPath(document.folderId)}</span>}
-          {searchMatch && <SearchSnippet match={searchMatch} />}
+          {flatSearch && <span className="document-row__search-path" title={folderPath(document.folderId)}>
+            <bdi>{documentFolderNames(document.folderId, folders).join(" › ")}</bdi></span>}
+          {searchMatch && !titleHit && <SearchSnippet match={searchMatch} />}
         </button>}
         {!editing && !!matches?.count && <SearchOccurrences key={JSON.stringify([searchQuery, searchFields, showDraftTitles])}
           matches={matches} onOpen={openMatch} />}
@@ -1897,7 +1893,7 @@ export function Sidebar({
         </div>
         {searchExpanded ? (
           <div className="search-box sidebar-search-box" role="search">
-            <SidebarSearchIcon />
+            <Icon name="search" />
             <input
               ref={searchInputRef}
               autoFocus
@@ -1922,11 +1918,20 @@ export function Sidebar({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => query ? clearQuery() : setSearchExpanded(false)}
             >
-              ×
+              <Icon name="close" size={16} />
             </button>
           </div>
         ) : (
           <div className="sidebar-primary-actions" aria-label="常用操作">
+            <button
+              type="button"
+              className="sidebar-primary-actions__new"
+              aria-label="新建空白想法"
+              onClick={onQuickCapture}
+              title={`新建空白想法（${shortcutPreferences.newDocument}）`}
+            >
+              <Icon name="plus" />新建
+            </button>
             <button
               type="button"
               className="sidebar-primary-actions__search"
@@ -1935,16 +1940,7 @@ export function Sidebar({
               title={`搜索资料库（${shortcutPreferences.focusSearch}）`}
               onClick={() => setSearchExpanded(true)}
             >
-              <SidebarSearchIcon />
-              搜索
-            </button>
-            <button
-              type="button"
-              aria-label="新建空白想法"
-              onClick={onQuickCapture}
-              title={`新建空白想法（${shortcutPreferences.newDocument}）`}
-            >
-              <span className="sidebar-primary-actions__icon" aria-hidden="true">＋</span>
+              <Icon name="search" />搜索
             </button>
             <button
               type="button"
@@ -1952,10 +1948,7 @@ export function Sidebar({
               title="打开回收站"
               onClick={onOpenTrash}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-                strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6" />
-              </svg>
+              <Icon name="trash" />
             </button>
           </div>
         )}
@@ -2054,7 +2047,7 @@ export function Sidebar({
                   title={activeStoredFolder ? `在“${activeStoredFolder.name}”下新建子文件夹` : "新建文件夹"}
                   onClick={() => setCreatingFolder((current) => !current)}
                 >
-                  ＋
+                  <Icon name="folderPlus" size={17} />
                 </button>
               )}
             </div>
@@ -2072,7 +2065,7 @@ export function Sidebar({
                 aria-label="新文件夹名称"
               />
               <button type="submit" aria-label="创建文件夹">确定</button>
-              <button type="button" aria-label="取消新建" onClick={() => setCreatingFolder(false)}>×</button>
+              <button type="button" aria-label="取消新建" onClick={() => setCreatingFolder(false)}><Icon name="close" size={16} /></button>
             </form>
           )}
 

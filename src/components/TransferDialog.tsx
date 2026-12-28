@@ -10,6 +10,7 @@ import type {
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import { AiBatchTaskOptions } from "./AiBatchTaskOptions";
 import type { TaskModelMenu } from "./AiModelPicker";
+import { Icon } from "./Icon";
 
 interface TransferDialogProps {
   modelMenu?: TaskModelMenu;
@@ -114,17 +115,12 @@ export function TransferDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">原文件保持不变</span>
+            <span className="vault-dialog__eyebrow">导入不会改动原文件</span>
             <h2 id="transfer-dialog-title">导入与导出</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭导入与导出" onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭导入与导出" onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
 
-        {onInsertFileReference && <div className="transfer-section">
-          <div className="transfer-section__heading"><strong>文件引用与完整快照</strong></div>
-          <p>在当前文档光标处插入文件卡片，保留来源路径和完整快照；可通过 Windows 默认程序打开。</p>
-          <button type="button" className="secondary-dialog-action" disabled={busy || !exportDocumentTitle} onClick={onInsertFileReference}>插入文件引用…</button>
-        </div>}
         <div className="transfer-section">
           <div className="transfer-section__heading">
             <div>
@@ -143,7 +139,7 @@ export function TransferDialog({
           </div>
           <div className="transfer-actions">
             <button type="button" className="primary-dialog-action" disabled={busy} onClick={onImportFiles}>
-              选择文件
+              选择文件…
             </button>
             <button type="button" className="secondary-dialog-action" disabled={busy} onClick={onImportFolder}>
               递归导入文件夹…
@@ -165,7 +161,7 @@ export function TransferDialog({
             </div>
           </div>
           <div className="transfer-actions">
-            <button type="button" className="primary-dialog-action" disabled={busy} onClick={onImportDocx}>
+            <button type="button" className="secondary-dialog-action" disabled={busy} onClick={onImportDocx}>
               选择 DOCX 文件…
             </button>
           </div>
@@ -200,6 +196,12 @@ export function TransferDialog({
             </div>
           )}
         </div>
+
+        {onInsertFileReference && <div className="transfer-section">
+          <div className="transfer-section__heading"><strong>文件引用与完整快照</strong></div>
+          <p>在当前文档光标处插入文件卡片，保留来源路径和完整快照；可通过 Windows 默认程序打开。</p>
+          <button type="button" className="secondary-dialog-action" disabled={busy || !exportDocumentTitle} onClick={onInsertFileReference}>插入文件引用…</button>
+        </div>}
 
         {busy && <div className="dialog-message">正在处理，请稍候…</div>}
         {error && <div className="dialog-message is-error">{error}</div>}

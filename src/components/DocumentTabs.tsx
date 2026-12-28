@@ -2,6 +2,7 @@ import type { ThoughtDocument } from "../types";
 import { useLayoutEffect, useRef } from "react";
 import { orderedDocumentTabIds } from "../utils/windowState";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
+import { Icon } from "./Icon";
 
 interface DocumentTabsProps {
   documentMap: Map<string, ThoughtDocument>;
@@ -32,7 +33,7 @@ export function DocumentTabs({
     return { id, title: displayTitle(document), temporary: temporaryDraftIndicator && document.temporaryDraft };
   });
   return <EditorTabs label="打开的文档" tabs={tabs} previewId={pinnedIds.includes(previewId ?? "") ? null : previewId}
-    activeId={activeId} hidden={hidden} showStateIndicator onActivate={onActivate} onPinPreview={onPinPreview} onClose={onClosePinned} />;
+    activeId={activeId} hidden={hidden} onActivate={onActivate} onPinPreview={onPinPreview} onClose={onClosePinned} />;
 }
 
 interface EditorTabsProps {
@@ -41,14 +42,13 @@ interface EditorTabsProps {
   previewId: string | null;
   activeId: string | null;
   hidden?: boolean;
-  showStateIndicator?: boolean;
   onActivate: (id: string) => void;
   onPinPreview?: (id: string) => void;
   onClose?: (id: string) => void;
   onTabMenu?: (id: string, position: { x: number; y: number }, tab: HTMLButtonElement) => void;
 }
 
-export function EditorTabs({ label, tabs, activeId, previewId, hidden, showStateIndicator, onActivate, onPinPreview, onClose, onTabMenu }: EditorTabsProps) {
+export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivate, onPinPreview, onClose, onTabMenu }: EditorTabsProps) {
   const tabsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const strip = tabsRef.current;
@@ -79,7 +79,6 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, showState
             })}>
             <button type="button" role="tab" className="tab__activate"
               aria-selected={activeId === documentId} title={title} onClick={() => onActivate(documentId)}>
-              {showStateIndicator && <span className={`tab__state${preview ? "" : " tab__state--pinned"}`} aria-hidden="true" />}
               <span className="tab__title">{title}</span>
               {preview && <span className="tab__preview-label">预览</span>}
               {temporary && <span className="tab__preview-label">临时</span>}
@@ -90,10 +89,10 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, showState
               onClick={event => {
                 if (event.detail === 0) event.currentTarget.parentElement?.querySelector<HTMLElement>('[role="tab"]')?.focus();
                 onPinPreview(documentId);
-              }}>固定</button>}
+              }}><Icon name="pin" size={13} />固定</button>}
             {onClose && <button type="button" className="tab__close" aria-label={`关闭 ${title}`}
               onMouseDown={event => { if (activeId !== documentId) event.preventDefault(); }}
-              onClick={() => onClose(documentId)}>×</button>}
+              onClick={() => onClose(documentId)}><Icon name="close" size={14} /></button>}
           </div>
         );
       })}

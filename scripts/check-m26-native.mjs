@@ -108,6 +108,7 @@ if (mode === 'followup') {
   assert.equal(caret.collapsed, true);
   await p.screenshot({ path: 'src-tauri/target/m26-evidence/followup-navigation.png' });
   await p.getByRole('button', { name: /^设置/ }).click();
+  await p.locator('.settings-section-row', { hasText: 'AI 与提示词' }).click();
   const warning = p.locator('.warning-notice[aria-label="AI 配置与连接"]');
   if (await warning.locator('button', { hasText: '恢复提醒' }).count()) {
     await p.locator('.warning-notices__ignored summary').click();
@@ -123,11 +124,12 @@ if (mode === 'followup') {
   await p.reload();
   await p.locator('.sidebar-header-row').waitFor();
   await p.getByRole('button', { name: /^设置/ }).click();
+  await p.locator('.settings-section-row', { hasText: 'AI 与提示词' }).click();
   assert.equal(await p.locator('.workspace-toolbar .warning-indicator').count(), 0);
   await p.locator('.warning-notices__ignored summary').click();
   assert.equal(await warning.locator('p').innerText(), cause);
   await warning.getByRole('button', { name: /恢复提醒/ }).click();
-  assert.equal(await p.locator('.workspace-toolbar .warning-indicator').count(), 2);
+  assert.equal(await p.locator('.workspace-toolbar .warning-indicator').count(), 1);
   await closeSettings.click();
   await p.locator('.toolbar-menu__trigger').filter({ hasText: 'AI' }).click();
   assert.equal(await p.locator('.toolbar-menu__popover .warning-notice p').innerText(), cause);

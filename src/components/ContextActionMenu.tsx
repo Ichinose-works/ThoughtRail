@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { FileReferenceMenu } from "./FileReferenceMenu";
+import { Icon } from "./Icon";
 
 interface MenuAction {
   label: string;
@@ -74,7 +75,7 @@ function MenuLevel({ position, label, heading, actions, onClose, onError, classN
         aria-expanded={item.children ? expanded : undefined} aria-controls={expanded ? submenuId : undefined}
         disabled={item.disabled} className={item.danger ? "is-danger" : undefined}
         title={item.title ?? item.label} onClick={event => activate(item, event.currentTarget)}>
-        <span>{item.label}</span>{item.children ? <span aria-hidden="true">{expanded ? "‹" : "›"}</span> : item.checked && <span aria-hidden="true">✓</span>}
+        <span>{item.label}</span>{item.children ? <Icon name={expanded ? "chevronLeft" : "chevronRight"} size={14} /> : item.checked && <Icon name="check" size={14} />}
       </button>;
     })}
     {search && !items.length && <div className="sidebar-context-menu__group-label" role="status">没有匹配的目标</div>}

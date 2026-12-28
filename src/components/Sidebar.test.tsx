@@ -104,7 +104,7 @@ describe("Sidebar unified library tree", () => {
             activeFolderId="inbox" activeDocumentId={document.id} previewGuideHeld={false} query={query}
             showAiTitleOrigin={enabled} onFolderChange={vi.fn()} onPreview={vi.fn()} onPin={vi.fn()} onPeek={vi.fn()} />);
           expect(markup.includes('aria-label="AI 标题来源"')).toBe(enabled && titleOrigin === "ai");
-          expect(markup).toContain("雨夜列车");
+          expect(markup.replace(/<\/?mark>/g, "")).toContain("雨夜列车");
         }
       }
     }
@@ -155,7 +155,7 @@ describe("Sidebar unified library tree", () => {
     expect(markup).toContain("#列车");
     expect(markup).not.toContain("sidebar-action-count");
     expect(markup).toMatch(/aria-label="搜索资料库"[^>]*><svg\b.*?<\/svg>搜索<\/button>/s);
-    expect(markup).not.toContain(">新建</button>");
+    expect(markup).toMatch(/aria-label="新建空白想法"[^>]*><svg\b.*?<\/svg>新建<\/button>/s);
     expect(markup).not.toContain(">回收站</button>");
     expect(markup).not.toContain("全部想法");
     expect(markup).not.toContain(">收件箱<");

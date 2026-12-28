@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { QUICK_TOOLBAR_ITEMS, type QuickToolbarItem } from "../utils/editorDisplayPreferences";
 import { useDismissibleToolbarMenu, type ToolbarCommand } from "./ToolbarMenus";
+import { Icon } from "./Icon";
 import "./quickDocumentTools.css";
 
 export type QuickToolbarCommands = Record<QuickToolbarItem, ToolbarCommand[]>;
@@ -41,13 +42,11 @@ export function QuickToolbarMenu({ commands, hidden, overflow, extra, onTogglePi
     return <div className="quick-tool-row" key={id}>
       <button type="button" role="menuitem" disabled={!options.length || single?.disabled}
         aria-expanded={single ? undefined : open} onClick={() => single ? run(single) : setExpanded(open ? null : id)}>
-        {single ? single.label : label}{!single && <span aria-hidden="true">{open ? "▾" : "▸"}</span>}
+        {single ? single.label : label}{!single && <Icon name={open ? "chevronDown" : "chevronRight"} size={14} />}
       </button>
       <button type="button" className="quick-tool-pin" aria-label={`${pinned ? "取消固定" : "固定"}${label}`}
         title={pinned ? "从工具栏收起" : "固定到工具栏"} aria-pressed={pinned} onClick={() => onTogglePin(id)}>
-        <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
-          <path d="m12 2 6 6-2 1-2-1-4 4 1 2-1 1-6-6 1-1 2 1 4-4-1-2zM7 12l-4 5" />
-        </svg>
+        <Icon name="pin" size={15} />
       </button>
       {!single && open && <div className="quick-tool-row__commands">
         {options.map(command => <button type="button" key={command.label} disabled={command.disabled}
@@ -62,8 +61,8 @@ export function QuickToolbarMenu({ commands, hidden, overflow, extra, onTogglePi
   const pinned = QUICK_TOOLBAR_ITEMS.filter(item => item.id !== "pair" && !folded(item.id));
   return <div ref={menu.ref} className="toolbar-menu quick-toolbar-menu"
     onKeyDown={event => { if (event.key === "Escape") trigger.current?.focus(); }}>
-    <button type="button" ref={trigger} className="text-action quick-tools-trigger" aria-label="更多工具选项"
-      aria-haspopup="menu" aria-expanded={menu.open} title="更多" onClick={() => menu.setOpen(!menu.open)}>•••</button>
+    <button type="button" ref={trigger} className="icon-button quick-tools-trigger" aria-label="更多工具选项"
+      aria-haspopup="menu" aria-expanded={menu.open} title="更多" onClick={() => menu.setOpen(!menu.open)}><Icon name="more" size={18} /></button>
     {menu.open && <div className="toolbar-menu__popover quick-tools-popover" role="menu" aria-label="快速记录更多工具"
       style={{ right: position.right, top: position.top, maxHeight: `calc(100dvh - ${position.top + 6}px)` }}>
       {row(pair)}
@@ -73,7 +72,7 @@ export function QuickToolbarMenu({ commands, hidden, overflow, extra, onTogglePi
       {pinned.length > 0 && <>
         <span className="toolbar-menu__separator" />
         <button type="button" role="menuitem" aria-expanded={showPinned} onClick={() => setShowPinned(value => !value)}>
-          已固定工具<span aria-hidden="true">{showPinned ? "▾" : "▸"}</span>
+          已固定工具<Icon name={showPinned ? "chevronDown" : "chevronRight"} size={14} />
         </button>
         {showPinned && pinned.map(row)}
       </>}
