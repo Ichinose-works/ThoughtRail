@@ -56,7 +56,7 @@ import { EditorDisplayDialog } from "./components/EditorDisplayDialog";
 import { AggregateMergeDialog } from "./components/AggregateMergeDialog";
 import { FlowRangeTitle, FlowView, type FlowNavigationRequest } from "./components/FlowView";
 import { Icon } from "./components/Icon";
-import { summarizeAiProblems } from "./components/WarningNotices";
+import { onlyModelsUnset, summarizeAiProblems } from "./components/WarningNotices";
 import { QuickPairPicker } from "./components/QuickDocumentPair";
 import { QuickToolbarMenu, type QuickToolbarCommands } from "./components/QuickToolbarMenu";
 import { useToolbarOverflow } from "./hooks/useToolbarOverflow";
@@ -829,7 +829,7 @@ export function DesktopApp({
       before.titleOrigin !== updated.titleOrigin || before.titleLocked !== updated.titleLocked)) {
       pushSidebarUndo({
         id: crypto.randomUUID(), kind: "documentTitle",
-        label: `修改「${updated.title}」的标题`,
+        label: `修改《${updated.title}》的标题`,
         input: {
           documentId: updated.id,
           expectedTitle: updated.title,
@@ -1873,6 +1873,19 @@ export function DesktopApp({
     setSideTransferUndoTarget(current => available ? key : current === key ? null : current);
   }, [sideLibraryId]);
   const sideTransferUndoAvailable = !!activeDocument && sideTransferUndoTarget === sideLibraryId + ":" + activeDocument.id;
+  const [sideTransferToast, setSideTransferToast] = useState<{ documentId: string; sideName: string } | null>(null);
+  const onSideTransferred = useCallback((documentId: string, sideName: string) => {
+    setSidebarUndoToastVisible(false);
+    setSideTransferToast({ documentId, sideName });
+  }, []);
+  // One toast at a time, and only while the text it offers to bring back is the one on screen.
+  const sideTransferToastVisible = sideTransferToast !== null && !sidebarUndoToastVisible &&
+    sideTransferUndoAvailable && sideTransferToast.documentId === activeDocument?.id;
+  useEffect(() => {
+    if (!sideTransferToast) return;
+    const timer = window.setTimeout(() => setSideTransferToast(null), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [sideTransferToast]);
   const sideLayout = useSideDraftLayout(sideVisible, sidebarHidden, sidebarWidth);
   const toggleDirectory = useCallback(() => setSidebarHidden(hidden => !hidden), []);
   creationFolderRef.current = resolveCreationFolder(folders, documentMap,
@@ -3523,12 +3536,12 @@ export function DesktopApp({
     if (!document) return;
     setWindowActionError(null);
     const result = await trashDocument(document.id);
-    if (!result.trashed) { setWindowActionError(`「${displayTitle(document)}」未能移入回收站，请检查保存异常。`); return; }
+    if (!result.trashed) { setWindowActionError(`《${displayTitle(document)}》未能移入回收站，请检查保存异常。`); return; }
     if (!document.isDraft && result.document?.updatedAt !== undefined) {
       pushSidebarUndo({
         id: crypto.randomUUID(),
         kind: "trash",
-        label: `将「${displayTitle(document)}」移入回收站`,
+        label: `将《${displayTitle(document)}》移入回收站`,
         direction: "restore",
         versions: [{ documentId: document.id, expectedUpdatedAt: result.document.updatedAt }],
         previousActiveDocumentId: activeDocumentId
@@ -3562,6 +3575,13 @@ export function DesktopApp({
       try {
         const restored = await restoreTrashedDocument(documentId);
         if (!restored) return;
+        // Undoing the deletion would now fail: the document has already come back another way.
+        const isStale = (entry: SidebarHistoryEntry) => entry.kind === "trash" && entry.direction === "restore" &&
+          entry.versions.some(version => version.documentId === documentId);
+        if (sidebarUndoEntries.some(isStale)) {
+          setSidebarUndoEntries(entries => entries.filter(entry => !isStale(entry)));
+          setSidebarUndoToastVisible(false);
+        }
         setTrashOpen(false);
         setActiveFolderId(restored.folderId);
         setPreviewId(restored.id);
@@ -3573,7 +3593,7 @@ export function DesktopApp({
         setRestoringTrashId(null);
       }
     },
-    [restoreTrashedDocument]
+    [restoreTrashedDocument, sidebarUndoEntries]
   );
 
   const trashPurgeBusyRef = useRef(false);
@@ -4221,7 +4241,7 @@ export function DesktopApp({
         id: crypto.randomUUID(),
         kind: "trash",
         label: reversibleDocuments.length === 1
-          ? `将「${displayTitle(reversibleDocuments[0].document)}」移入回收站`
+          ? `将《${displayTitle(reversibleDocuments[0].document)}》移入回收站`
           : `将 ${reversibleDocuments.length} 篇文档移入回收站`,
         direction: "restore",
         versions: reversibleDocuments.map(({ version }) => version),
@@ -4391,7 +4411,7 @@ export function DesktopApp({
       const id = crypto.randomUUID();
       reviewAdoptionUndo.current = id;
       pushSidebarUndo({ id, kind: "folderTitles",
-        label: changes.length === 1 ? `采纳拟定标题「${changes[0].expectedTitle}」` : `采纳 ${changes.length} 个拟定标题`, changes });
+        label: changes.length === 1 ? `采纳拟定标题《${changes[0].expectedTitle}》` : `采纳 ${changes.length} 个拟定标题`, changes });
       await broadcastVaultChange(null, "title");
     }
     await syncFromVault();
@@ -5044,7 +5064,7 @@ export function DesktopApp({
       } else if (shortcutMatchesEvent(shortcutPreferences.trashDocument, event)) {
         event.preventDefault(); event.stopPropagation();
         const title = displayTitle(documentMap.get(id), id);
-        if (window.confirm(`将「${title}」移入回收站？\n可通过资料树撤销或回收站恢复。`)) {
+        if (window.confirm(`将《${title}》移入回收站？\n可通过资料树撤销或回收站恢复。`)) {
           void (async () => {
             try { if (await flushTitleDrafts()) await moveLibraryDocumentToTrash(id); }
             catch (error) { setWindowActionError(`删除失败：${String(error)}`); }
@@ -5263,7 +5283,7 @@ export function DesktopApp({
     : null;
   const warningScope = windowLibraryContext?.libraryId ?? "loading";
   const appWarnings: AppWarning[] = [
-    ...(configurationProblems || ai.connectionError ? [{ id: "ai-configuration", title: configurationProblems?.endsWith("任务选好模型后才能使用。") && !ai.connectionError ? "还没有选择模型" : "AI 配置与连接",
+    ...(configurationProblems || ai.connectionError ? [{ id: "ai-configuration", title: onlyModelsUnset(configurationProblems) && !ai.connectionError ? "还没有选择模型" : "AI 配置与连接",
       message: [...new Set([configurationProblems, ai.connectionError].filter(Boolean))].join("\n"), section: "ai" as const }] : []),
     ...(ai.error ? [{id:"ai-action",title:"AI 操作",message:ai.error,section:"ai" as const}] : []),
     ...aiQueue.jobs.filter(job => job.status === "failed" && unreadJobIds.includes(job.id)).map(job => ({
@@ -5806,6 +5826,15 @@ export function DesktopApp({
             onDismiss={() => setSidebarUndoToastVisible(false)}
           />
         )}
+        {sideTransferToastVisible && (
+          <TrashUndoToast
+            message={`全文已移到侧稿《${sideTransferToast.sideName}》，原正文已清空`}
+            actionLabel="撤回"
+            busy={false}
+            onUndo={() => { setSideTransferToast(null); requestSideTransfer(true); }}
+            onDismiss={() => setSideTransferToast(null)}
+          />
+        )}
 
         {imageAssetError && (
           <div className="asset-warning" role="alert">
@@ -5935,7 +5964,7 @@ export function DesktopApp({
         onChange={sideLayout.setWidth}/>}
       <SideDraftPanel open={sideVisible} setOpen={setSideDraftsOpen} libraryId={windowLibraryContext?.libraryId}
           initialQuickMode={!!quickIdeaMode} displayPreferences={editorDisplayPreferences}
-          onTransferUndoChange={onTransferUndoChange}
+          onTransferUndoChange={onTransferUndoChange} onTransferred={onSideTransferred}
           owner={documentLeases.ready ? activeDocument : null} ownerTitle={activeDocument ? documentDisplayTitle(activeDocument, editorDisplayPreferences.showDraftTitles) : ""}
           onActivate={activateDocument} flushDocument={flushDocument} applyDocument={applyStoredDocument}
           onPosition={updateWindowViewState} notice={setFolderActionNotice} imageAssets={imageAssets}

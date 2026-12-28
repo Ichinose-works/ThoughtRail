@@ -149,7 +149,7 @@ export function EditorDisplayDialog({
               <span>预览</span>
               <p>快速记下一段中文、かな交じりの日本語，以及 ThoughtRail 123。</p>
               <p><strong style={EDITOR_BOLD_STYLE}>粗体对照：中文、ABC 123，— − + ±。</strong></p>
-              <p className="editor-preview-heading" style={editorHeadingStyle(3)}>###标题层级预览</p>
+              <p className="editor-preview-heading" style={editorHeadingStyle(3)}>### 标题层级预览</p>
             </section>
           </SettingsGroup>
           <SettingsGroup title="稿名">

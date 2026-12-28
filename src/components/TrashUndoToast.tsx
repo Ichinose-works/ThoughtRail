@@ -12,7 +12,7 @@ interface TrashUndoToastProps {
 
 export function trashUndoMessage(titles: readonly string[]): string {
   if (titles.length === 0) return "文档已移入回收站";
-  if (titles.length === 1) return `「${titles[0]}」已移入回收站`;
+  if (titles.length === 1) return `《${titles[0]}》已移入回收站`;
   return `${titles.length} 篇文档已移入回收站`;
 }
 
@@ -33,7 +33,7 @@ export function TrashUndoToast({
         {actionLabel}
       </button>
       {shortcut && <kbd>{shortcut}</kbd>}
-      <button type="button" aria-label="关闭回收提示" disabled={busy} onClick={onDismiss}>
+      <button type="button" aria-label="关闭提示" disabled={busy} onClick={onDismiss}>
         <Icon name="close" size={16} />
       </button>
     </div>

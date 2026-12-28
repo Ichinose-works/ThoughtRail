@@ -106,8 +106,11 @@ try {
   await page.keyboard.press("Escape"); assert(await panel.count(), "modal Escape must not close the underlying panel");
   await page.getByRole("button", { name: "关闭测试弹窗", exact: true }).click();
   await open("Control+h");
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "替换为");
+  // With nothing to find yet, the find field comes first; the replacement field once there is a query.
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "搜索当前一图流");
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("needle");
+  await open("Control+h");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "替换为");
   await page.getByRole("textbox", { name: "替换为", exact: true }).fill("$&");
   page.once("dialog", dialog => dialog.dismiss());
   await panel.getByRole("button", { name: "全部替换", exact: true }).click();

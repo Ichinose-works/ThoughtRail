@@ -110,9 +110,15 @@ export function FlowSearchPanel({
   useEffect(() => {
     setCurrentMatchIndex((current) => {
       if (preview.matches.length === 0) return -1;
-      return Math.min(Math.max(current, 0), preview.matches.length - 1);
+      // -1 means nothing has been visited yet, so the first "下一个" goes to the first match.
+      return Math.min(current, preview.matches.length - 1);
     });
   }, [preview.matches]);
+
+  function chooseScope(next: typeof scope) {
+    setScope(next);
+    setCurrentMatchIndex(-1);
+  }
 
   function revealRelativeMatch(direction: -1 | 1) {
     if (preview.matches.length === 0) return;
@@ -127,7 +133,7 @@ export function FlowSearchPanel({
     if (preview.replacements.length === 0 || busy) return;
     const replacementCount = preview.replacements.reduce((total, item) => total + item.matchCount, 0);
     const accepted = window.confirm(
-      `将在当前一图流范围内替换 ${replacementCount} 处，影响 ${preview.affectedDocumentCount} 篇文档。每篇原文都会写入正文历史，是否继续？`
+      `将在当前一图流范围内替换 ${replacementCount} 处，影响 ${preview.affectedDocumentCount} 篇文档。\n\n每篇原文都会先写入正文历史；整批失败时不会保留部分修改。是否继续？`
     );
     if (!accepted) return;
     if (scope === "text") for (const item of preview.replacements) {
@@ -180,11 +186,6 @@ export function FlowSearchPanel({
         <button type="button" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(1)}>
           下一个
         </button>
-        <span className="flow-search-panel__count" aria-live="polite">
-          {!query ? "请输入查找内容" : scope === "text" && !selectionScope?.range ? "选区已失效" : preview.matches.length === 0
-            ? "没有匹配"
-            : `${Math.max(0, currentMatchIndex) + 1} / ${preview.matchCount} 处 · ${new Set(preview.matches.map(match => match.documentId)).size} 篇`}
-        </span>
       </div>
 
       {replaceExpanded && (
@@ -205,19 +206,19 @@ export function FlowSearchPanel({
           >
             {busy ? "正在安全替换…" : "全部替换"}
           </button>
-          <span className="flow-search-panel__safety">执行前确认；整批失败时不会保留部分修改</span>
         </div>
       )}
-      <div className="flow-search-panel__options">
+      <div className="flow-search-panel__scope" role="radiogroup" aria-label="查找范围">
+        <span className="search-field-label" aria-hidden="true">范围</span>
         <label><input type="radio" name="flow-search-scope" checked={scope === "text"}
-          disabled={scope !== "text" && !selectionScope?.range} onChange={() => setScope("text")} />仅选区（当前卡片）</label>
+          disabled={scope !== "text" && !selectionScope?.range} onChange={() => chooseScope("text")} />仅选区{selectionScope?.range || scope === "text" ? "（当前卡片）" : "（先选文字）"}</label>
         <label>
           <input
             type="radio"
             name="flow-search-scope"
             checked={scope === "selected"}
             disabled={selectedIdsInFlow.length === 0}
-            onChange={() => setScope("selected")}
+            onChange={() => chooseScope("selected")}
           />
           仅选中文档（{selectedIdsInFlow.length}）
         </label>
@@ -226,19 +227,25 @@ export function FlowSearchPanel({
             type="radio"
             name="flow-search-scope"
             checked={scope === "all"}
-            onChange={() => setScope("all")}
+            onChange={() => chooseScope("all")}
           />
           当前一图流全部（{documents.length}）
         </label>
+      </div>
+      <div className="flow-search-panel__options">
         <label>
           <input
             type="checkbox"
             checked={caseSensitive}
-            onChange={(event) => setCaseSensitive(event.target.checked)}
+            onChange={(event) => { setCaseSensitive(event.target.checked); setCurrentMatchIndex(-1); }}
           />
           区分大小写
         </label>
-        {scope === "text" && !selectionScope?.range && <span role="status">选区已失效，请重新选择后打开查找</span>}
+        <span className="flow-search-panel__count" role="status">
+          {scope === "text" && !selectionScope?.range ? "选区已失效，请重新选择后打开查找" : !query ? "请输入查找内容"
+            : preview.matches.length === 0 ? "没有匹配"
+            : `${currentMatchIndex < 0 ? "共" : `${currentMatchIndex + 1} /`} ${preview.matchCount} 处 · ${new Set(preview.matches.map(match => match.documentId)).size} 篇`}
+        </span>
       </div>
 
       {error ? <div className="flow-search-panel__message is-error" role="alert">{error}</div>

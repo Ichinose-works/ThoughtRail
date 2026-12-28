@@ -65,7 +65,7 @@ export function QuickToolbarMenu({ commands, hidden, overflow, extra, onTogglePi
       if (menu.open) moveMenuFocus(event, menu.ref.current?.querySelector<HTMLElement>('[role="menu"]'));
     }}>
     <button type="button" ref={trigger} className="icon-button quick-tools-trigger" aria-label="更多工具选项"
-      aria-haspopup="menu" aria-expanded={menu.open} title="更多" onClick={() => menu.setOpen(!menu.open)}><Icon name="more" size={18} /></button>
+      aria-haspopup="menu" aria-expanded={menu.open} title="更多操作" onClick={() => menu.setOpen(!menu.open)}><Icon name="more" size={18} /></button>
     {menu.open && <div className="toolbar-menu__popover quick-tools-popover" role="menu" aria-label="快速记录更多工具"
       style={{ right: position.right, top: position.top, maxHeight: `calc(100dvh - ${position.top + 6}px)` }}>
       {row(pair)}

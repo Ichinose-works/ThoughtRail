@@ -66,7 +66,8 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
   }, [activeId, hidden, tabs.length, previewId]);
 
   return (
-    <div ref={tabsRef} className="tabs" role="tablist" aria-label={label} hidden={hidden}>
+    <div ref={tabsRef} className="tabs" role="tablist" aria-label={label} hidden={hidden}
+      onWheel={event => { if (!event.deltaX && !event.shiftKey && !event.ctrlKey) event.currentTarget.scrollLeft += event.deltaY; }}>
       {tabs.map(({ id: documentId, title, temporary }) => {
         const preview = documentId === previewId;
         return (

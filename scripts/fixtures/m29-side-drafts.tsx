@@ -159,6 +159,7 @@ function App() {
         <SideDraftPanel owner={owner} ownerTitle={owner.title} libraryId="fixture" open={open} setOpen={setOpen}
           initialQuickMode={false}
           displayPreferences={{...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickIdeaTitleVisible:false}} onTransferUndoChange={(_id,available)=>setCanUndo(available)}
+          onTransferred={(_id,name)=>setMessage(`全文已移到《${name}》`)}
           onActivate={()=>{}} flushDocument={async()=>{
             if(dirty.current) {const state=read();state.body=owner.body;write(state);dirty.current=false;}
             return true;

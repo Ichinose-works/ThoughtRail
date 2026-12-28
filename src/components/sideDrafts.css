@@ -47,7 +47,7 @@
   min-width: min(178px, calc(100vw - 16px));
 }
 .side-draft-more__commands[hidden] { display: none; }
-.side-draft-panel button:disabled { opacity: .55; }
+.side-draft-panel button:disabled { opacity: 0.5; }
 .side-draft-tabbar {
   display: flex;
   flex: none;

@@ -37,6 +37,7 @@ interface Props {
   initialQuickMode: boolean;
   displayPreferences: EditorDisplayPreferences;
   onTransferUndoChange: (documentId: string, available: boolean) => void;
+  onTransferred: (documentId: string, sideName: string) => void;
   libraryId?: string;
   owner?: ThoughtDocument | null;
   ownerTitle?: string;
@@ -293,14 +294,13 @@ export function SideDraftPanel(props: Props) {
           const last = tabBook.last(targetKey);
           if (!last || last === initialExcerptTarget || last === affected.id) tabBook.remember(targetKey,affected.id);
           current.current.notice(`${action.ranges.length > 1 ? `${action.ranges.length} 段` : ""}选中文字已${action.moveText ? "剪切到" : "复制到"}《${affected.name}》`);
-        } else if (action.kind === "transfer") {
-          current.current.notice(`全文已移到侧稿《${affected.name}》，原正文已清空。可在「更多」里撤回`);
         } else if (action.kind === "rename") {
           if (tabBook.get(targetKey).active === affected.id) tabBook.remember(targetKey,affected.id);
         }
         else if (selectAffected) {
           tabBook.open(targetKey,affected.id);
           if ((action.kind === "create" || action.kind === "reopen") && isHere(target)) focusSide(affected.id);
+          if (action.kind === "transfer") current.current.onTransferred(target.documentId,affected.name);
         }
       }
       if (isHere(target)) {
@@ -629,7 +629,7 @@ export function SideDraftPanel(props: Props) {
       <div ref={more.ref} className="toolbar-menu side-draft-more" onKeyDown={e => {
         if (e.key === "Escape" && !e.defaultPrevented) more.ref.current?.querySelector("button")?.focus();
       }}>
-        <button type="button" className="icon-button quick-tools-trigger" aria-label="侧稿更多" title="更多"
+        <button type="button" className="icon-button quick-tools-trigger" aria-label="侧稿更多" title="侧稿的更多操作"
           aria-haspopup="menu" aria-expanded={more.open} onClick={() => more.setOpen(!more.open)}><Icon name="more" size={18} /></button>
         <div role={more.open ? "menu" : undefined} hidden={!more.open} className="toolbar-menu__popover side-draft-more__commands" aria-label="侧稿更多选项">
           <button type="button" role="menuitem" disabled={!side || busy} onClick={()=>{

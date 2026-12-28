@@ -42,14 +42,13 @@ async function mount(open = true, replace = true, bodies?: string[]) {
 }
 
 describe("FlowSearchPanel in the shared floating shell", () => {
-  it("preserves explicit range/safety text and portals outside the scroll container without a modal", async () => {
+  it("preserves explicit range text and portals outside the scroll container without a modal", async () => {
     await mount();
     const panel = document.querySelector(".floating-search-panel")!;
     expect(panel.parentElement?.className).toBe("app-shell");
     expect(document.querySelector(".flow-scroll .floating-search-panel")).toBeNull();
     expect(panel.textContent).toContain("仅选中文档（1）");
     expect(panel.textContent).toContain("当前一图流全部（3）");
-    expect(panel.textContent).toContain("整批失败时不会保留部分修改");
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.querySelectorAll(".floating-search-panel")).toHaveLength(1);
   });
@@ -88,6 +87,7 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     const button = [...document.querySelectorAll("button")].find(el => el.textContent === "全部替换")!;
     await click(button); expect(view.replaceAll).not.toHaveBeenCalled();
     expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("替换 2 处，影响 1 篇"));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("整批失败时不会保留部分修改"));
     confirm.mockReturnValue(true); await click(button);
     expect(view.replaceAll).toHaveBeenCalledExactlyOnceWith([{
       documentId: view.documents[0].id, expectedBody: "中文 needle 0 needle", newBody: "中文 $& 0 $&", matchCount: 2
@@ -100,6 +100,22 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     expect(view.reveal).not.toHaveBeenCalled();
     await act(async () => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
     expect(view.reveal).toHaveBeenCalledWith(expect.objectContaining({ documentId: view.documents[0].id }));
+  });
+  it("starts at the first match, and starts over when the range changes", async () => {
+    const view = await mount(); await type("搜索当前一图流", "needle");
+    const count = () => document.querySelector(".flow-search-panel__count")!.textContent;
+    const button = (name: string) => [...document.querySelectorAll("button")].find(el => el.textContent === name)!;
+    expect(count()).toBe("共 2 处 · 1 篇");
+    await click(button("下一个"));
+    expect(view.reveal.mock.lastCall![0]).toMatchObject({ documentId: view.documents[0].id, anchor: 3 });
+    expect(count()).toBe("1 / 2 处 · 1 篇");
+    await click(button("下一个"));
+    expect(view.reveal.mock.lastCall![0]).toMatchObject({ documentId: view.documents[0].id, anchor: 12 });
+    await click([...document.querySelectorAll("label")].find(label => label.textContent?.includes("当前一图流全部"))!.querySelector("input")!);
+    expect(count()).toBe("共 6 处 · 3 篇");
+    await click(button("上一个"));
+    expect(view.reveal.mock.lastCall![0]).toMatchObject({ documentId: view.documents[2].id, anchor: 12 });
+    expect(count()).toBe("6 / 6 处 · 3 篇");
   });
   it("counts matches across documents but reports only the submitted replacement plan", async () => {
     const view = await mount(true, true, ["needle needle", "NEEDLE NEEDLE", "needle needle"]);

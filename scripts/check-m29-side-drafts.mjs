@@ -80,6 +80,16 @@ try {
   const reopened=await page.evaluate(()=>window.sideFixture.status("side"));
   assert.equal(reopened.undo,0); assert.equal(reopened.redo,0); assert.equal(reopened.text,"新写正式稿增补");
   assert((await page.evaluate(()=>window.sideFixture.status("main").text)).startsWith("版本乙"));
+  // With another side draft on screen, the text that just moved is still what opens.
+  const openTab=page.getByRole("tab",{selected:true});
+  const previousTab=await openTab.innerText();
+  await page.getByRole("button",{name:"正文转为新侧稿"}).click();
+  await page.waitForFunction(()=>!window.sideFixture.status("main").text && window.sideFixture.status("side").text.startsWith("版本乙"));
+  assert.notEqual(await openTab.innerText(),previousTab);
+  await page.locator("output").getByText(`全文已移到《${await openTab.innerText()}》`).waitFor();
+  await page.getByRole("button",{name:"撤回整稿转移"}).click();
+  await page.waitForFunction(()=>window.sideFixture.status("main").text.startsWith("版本乙") && window.sideFixture.status("side").text==="新写正式稿增补");
+  assert.equal(await openTab.innerText(),previousTab);
   const grip=page.getByRole("separator",{name:"调整侧稿宽度"});
   await grip.focus(); await page.keyboard.press("ArrowLeft");
   assert.equal(await grip.getAttribute("aria-valuenow"),"358");

@@ -657,7 +657,7 @@ export function MarkdownEditor({
       {replacementFeedback && <p className="search-feedback" role="status">{replacementFeedback}</p>}
       <label className="selection-search-option" title={selectionScope.range ? undefined : "先选中一段正文，再打开查找"}><input type="checkbox" checked={selectionScope.enabled}
         disabled={!selectionScope.enabled && !selectionScope.range}
-        onChange={event => viewRef.current?.dispatch({ effects: enableSelectionSearch.of(event.target.checked) })} />仅选区
+        onChange={event => viewRef.current?.dispatch({ effects: enableSelectionSearch.of(event.target.checked) })} />仅选区{!selectionScope.enabled && !selectionScope.range && "（先选文字）"}
         {selectionScope.enabled && !selectionScope.range && <span>选区已失效，请重新选择后打开查找</span>}
       </label>
     </FloatingSearchPanel>}

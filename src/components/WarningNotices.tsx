@@ -1,9 +1,12 @@
 import type { AppWarning } from "../hooks/useWarningDismissals";
 
+/** True for the one-sentence form below, where nothing is broken and only a choice is missing. */
+export const onlyModelsUnset = (problems: string | null) => /^请先为[^：\n]+选择模型。$/u.test(problems ?? "");
+
 /** Tasks missing the same thing read as one sentence instead of one line each. */
 export function summarizeAiProblems(problems: { label: string; reason: string }[]): string {
   const unset = problems.map(({ reason }) => /^请先为(.+)任务选择模型。?$/u.exec(reason)?.[1]);
-  if (problems.length > 1 && unset.every(Boolean)) return `${unset.join("、")}任务选好模型后才能使用。`;
+  if (problems.length > 1 && unset.every(Boolean)) return `请先为${unset.join("、")}选择模型。`;
   return [...new Set(problems.map(({ label, reason }) => `${label}：${reason}`))].join("\n");
 }
 

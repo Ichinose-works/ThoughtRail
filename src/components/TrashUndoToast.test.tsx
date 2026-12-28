@@ -4,7 +4,7 @@ import { TrashUndoToast, trashUndoMessage } from "./TrashUndoToast";
 
 describe("TrashUndoToast", () => {
   it("uses a concise title for one item and a count for a batch", () => {
-    expect(trashUndoMessage(["河流改道"])).toBe("「河流改道」已移入回收站");
+    expect(trashUndoMessage(["河流改道"])).toBe("《河流改道》已移入回收站");
     expect(trashUndoMessage(["甲", "乙"])).toBe("2 篇文档已移入回收站");
   });
 

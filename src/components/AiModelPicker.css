@@ -60,7 +60,7 @@
   cursor: pointer;
   font: inherit;
 }
-.ai-model-picker button:disabled { opacity: .55; cursor: default; }
+.ai-model-picker button:disabled { opacity: 0.5; cursor: default; }
 .ai-model-picker button:hover:not(:disabled), .ai-model-picker button:focus-visible,
 .ai-model-picker__row:has([aria-checked="true"]), .ai-batch-task .task-model-button:hover { background: var(--hover-background); }
 .ai-model-picker button:focus-visible, .ai-model-picker summary:focus-visible {

@@ -254,7 +254,7 @@ export function ToolbarMoreMenu({
         type="button"
         className="icon-button toolbar-menu__trigger quick-tools-trigger"
         aria-label="更多工具"
-        title="更多"
+        title="更多操作"
         aria-haspopup="menu"
         aria-expanded={menu.open}
         onClick={() => menu.setOpen((current) => !current)}
