@@ -8,10 +8,27 @@
 npm ci
 npm run build
 npm test -- --maxWorkers=4
+node scripts/check-m35-selection.mjs
 cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-acceptance
 ```
 
 新环境若未安装 Rust 的 MSVC 工具链，请先按 [Windows 依赖说明](https://v2.tauri.app/start/prerequisites/#windows)准备。Rust 测试中有明确标为忽略的实验和夹具生成器。不要批量运行所有被忽略的用例。
+
+## 按改动选择验证
+
+`npm ci` 会安装锁定版本的 Playwright。浏览器脚本使用本机 Edge。下面只有选区脚本和 Rust 资源测试会随 PR 自动运行。
+
+| 改动 | 从仓库根目录运行 | 看什么 |
+| --- | --- | --- |
+| 选区、输入法 | `node scripts/check-m35-selection.mjs` | 三种编辑视图中的多选、退格、模拟组字取消和重输。涉及系统输入法时还要跑下一项。 |
+| Windows 中文输入 | [微软拼音实测](WINDOWS_SANDBOX.md#微软拼音取消替换) | 真实候选窗、取消后原文和选区、重输上屏与保存重开。用独立桌面。 |
+| 行内格式、斜体、换行 | `node scripts/check-m23-syntax.mjs` | 格式记号、字形倾斜、滚动和撤销。 |
+| 中文粗体 | `node scripts/check-m12-fonts.mjs --simhei` | 需已安装黑体。核对实际字体和合成前后的中文字形像素。去掉参数只检查基础样例。 |
+| 侧稿 | `node scripts/check-m29-side-drafts.mjs` | 创建、切换、关闭重开、删除和窄窗布局。 |
+| 资源快照 | `cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-acceptance resource_maintenance::tests` | 批量释放后核对原件、未选快照、工作库和备份中的正文与修订。 |
+| 窗口还原 | [沙盒会话恢复](WINDOWS_SANDBOX.md#会话恢复) | 三窗叠放、进程重开、显示区域变化和备份。仅核对宿主窗口顺序可用下方脚本。 |
+
+浏览器模拟组字只覆盖编辑器事件。核对输入法问题时，先看系统候选窗有没有出现，再核对取消后选区和保存结果。准备环境失败要记录缺了哪一步。
 
 ## 人工验收库
 
@@ -26,7 +43,9 @@ M31 里用于比较工作区布局的两张图片来自独立 Windows 沙盒中�
 
 ## 宿主回归脚本
 
-`pwsh -File scripts/test-reusable-native.ps1` 用独立标识、构建目录和合成库跑桌面回归。浏览器自动化另需 Edge 与 Playwright，后者未列入产品的 npm 依赖。可以通过 `THOUGHTRAIL_PLAYWRIGHT_MODULE` 指向可信的本地 Playwright 包。带 `-Manual` 可保留窗口。脚本生成的截图及日志应留在本机。
+`pwsh -File scripts/test-reusable-native.ps1` 用独立标识、构建目录和合成库跑桌面回归。带 `-Manual` 可保留窗口。脚本生成的截图及日志应留在本机。
+
+核对整体退出后的窗口顺序时，先运行 `pwsh -File scripts/build-dev.ps1`。确认所有 ThoughtRail 进程都已退出，再运行 `pwsh -File scripts/check-window-order-native.ps1`。脚本临时替换开发版恢复记录，结束时放回。不要与其他开发版共用桌面并发运行。
 
 ## 后台还是沙盒
 
