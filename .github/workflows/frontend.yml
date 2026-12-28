@@ -22,6 +22,3 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm test -- --maxWorkers=4
-        env:
-          # Use jsdom's per-window storage rather than Node's process-wide API.
-          NODE_OPTIONS: --no-experimental-webstorage

@@ -2,12 +2,12 @@
 
 ## 自动检查
 
-从仓库根目录运行。PowerShell 7 示例中的 Node 参数只作用于测试，避免 Node 26 的存储接口覆盖 jsdom 的窗口存储。
+从仓库根目录运行。前端测试可直接运行 `npm test`，下面与 CI 一样限制为 4 个并行进程。
 
 ```powershell
 npm ci
 npm run build
-pwsh -NoProfile -Command { $env:NODE_OPTIONS='--no-experimental-webstorage'; npm.cmd test -- --maxWorkers=4; exit $LASTEXITCODE }
+npm test -- --maxWorkers=4
 cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-acceptance
 ```
 

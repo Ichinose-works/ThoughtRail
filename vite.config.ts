@@ -11,6 +11,7 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   test: {
+    setupFiles: ["./src/vitest.setup.ts"],
     exclude: [...configDefaults.exclude, "**/.local/**", "**/src-tauri/target/**"]
   },
   server: {
