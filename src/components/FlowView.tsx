@@ -772,7 +772,7 @@ export function FlowView({
                         compact
                         ariaLabel={`${title} 正文`}
                       />
-                      {wordCountVisible && <div className="flow-card__word-count">字数 {(documentWordCounts.get(document.id) ?? 0).toLocaleString()}</div>}
+                      {wordCountVisible && <div className="flow-card__word-count">{(documentWordCounts.get(document.id) ?? 0).toLocaleString()} 字</div>}
                     </article>
                   );
                 })}
@@ -882,7 +882,7 @@ export function FlowView({
             {sortError && <span className="flow-statusbar__note is-error" role="alert">{sortError}</span>}
           </div>
         )}
-        {wordCountVisible && <span className="flow-statusbar__summary editor-word-count">总字数 {totalWords.toLocaleString()} 字</span>}
+        {wordCountVisible && <span className="flow-statusbar__summary editor-word-count">共 {totalWords.toLocaleString()} 字</span>}
       </footer>
     </main>
   );

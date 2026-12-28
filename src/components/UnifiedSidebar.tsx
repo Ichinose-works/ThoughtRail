@@ -1560,7 +1560,7 @@ export function Sidebar({
             {proposal && <span className="document-ai-origin" title={`拟定标题 · 正式标题：${document.title}`}>拟</span>}
             {showAiTitleOrigin && document.titleOrigin === "ai" && <span className="document-ai-origin" title="当前标题由 AI 生成并已应用" aria-label="AI 标题来源">AI</span>}
           </span>
-          <DocumentModifiedTime className="document-row__date" document={document} />
+          <DocumentModifiedTime className="document-row__date" document={document} compact />
           {flatSearch && <span className="document-row__search-path" title={folderPath(document.folderId)}>
             <bdi>{documentFolderNames(document.folderId, folders).join(" › ")}</bdi></span>}
           {searchMatch && !titleHit && <SearchSnippet match={searchMatch} />}
@@ -1892,8 +1892,11 @@ export function Sidebar({
         {headerNavigation}
         </div>
         {searchExpanded ? (
+          <div className="sidebar-search-row">
           <div className="search-box sidebar-search-box" role="search">
-            <Icon name="search" />
+            <button type="button" className="search-box__leave" aria-label="收起搜索" title="返回目录"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => { if (query) clearQuery(); setSearchExpanded(false); }}><Icon name="chevronLeft" /></button>
             <input
               ref={searchInputRef}
               autoFocus
@@ -1910,16 +1913,11 @@ export function Sidebar({
               aria-label="搜索想法"
               aria-describedby={searchScopeId}
             />
-            <button
-              type="button"
-              className="search-box__clear"
-              aria-label={query ? "清除搜索" : "收起搜索"}
-              title={query ? "清除搜索（Esc）" : "收起搜索（Esc）"}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => query ? clearQuery() : setSearchExpanded(false)}
-            >
-              <Icon name="close" size={16} />
-            </button>
+            {query && <button type="button" className="search-box__clear" aria-label="清除搜索" title="清除搜索（Esc）"
+              onMouseDown={(event) => event.preventDefault()} onClick={clearQuery}><Icon name="close" size={14} /></button>}
+          </div>
+          <button type="button" className="sidebar-search-row__new" aria-label="新建空白想法"
+            title={`新建空白想法（${shortcutPreferences.newDocument}）`} onClick={onQuickCapture}><Icon name="plus" /></button>
           </div>
         ) : (
           <div className="sidebar-primary-actions" aria-label="常用操作">
@@ -1968,7 +1966,7 @@ export function Sidebar({
             {onConfigureFuzzySearch && <button className="sidebar-search-index" type="button"
               onClick={onConfigureFuzzySearch}>设置本机模型与索引</button>}
           </div>}
-          <div className="sidebar-search-scope" id={searchScopeId}>
+          <div className={`sidebar-search-scope${flatSearch ? " is-implied" : ""}`} id={searchScopeId}>
             <span>查找范围</span><strong title={searchScopeLabel}>{searchScopeLabel}</strong>
           </div>
           {!searchWholeLibrary && <div className="sidebar-search-feedback">
@@ -2001,7 +1999,7 @@ export function Sidebar({
           tagCounts.length > 0 || onManageTags ? "tags" : aggregateSnapshot ? "aggregate" : "library")}
       >
         {flatSearch && <section className="sidebar-search-results" aria-label="全库搜索结果">
-          <p className="sidebar-hint" role="status">{searchStatus ?? "关键词检索"} · {searchResults.length} 篇</p>
+          <p className="sidebar-hint" role="status">全库 · {searchStatus ?? "关键词检索"} · {searchResults.length} 篇</p>
           {searchResults.map(doc =>
             renderDocumentRow(doc, 0, false, `search:${doc.id}`, true))}
           {noSearchMatches && <p className="sidebar-hint">整个想法库中没有匹配文档</p>}

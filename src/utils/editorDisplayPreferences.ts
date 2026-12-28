@@ -134,7 +134,7 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   titleCustomFontName: "",
   titleFontSize: "auto",
   titleDividerVisible: true,
-  quickToolbarHidden: ["more", "pair"]
+  quickToolbarHidden: ["transfer", "more", "pair"]
 };
 
 function validFontScale(value: unknown): value is number {

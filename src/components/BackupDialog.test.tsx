@@ -36,7 +36,7 @@ describe("BackupDialog", () => {
       />
     );
 
-    expect(markup).toContain("库级灾难恢复");
+    expect(markup).toContain("整库副本，用于出错后找回");
     expect(markup).toContain("数据库备份");
     expect(markup).toContain("导出整个想法库");
     expect(markup).toContain("只按普通文件夹结构导出，每篇文档仅出现一次");

@@ -111,7 +111,6 @@ export function DocumentStatisticsPanel({
     >
       <header className="document-statistics-popover__header">
         <div className="document-statistics-drag" {...floating.dragProps} aria-label="移动详细统计面板" title="拖动移动；方向键微调位置">
-          <span>只读 · 不改变正文或选区</span>
           <h2 id={`${panelId}-title`}>文档详细统计</h2>
         </div>
         <button

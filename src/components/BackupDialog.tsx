@@ -90,23 +90,51 @@ export function BackupDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">库级灾难恢复：数据库副本，可在隔离环境中验证</span>
+            <span className="vault-dialog__eyebrow">整库副本，用于出错后找回</span>
             <h2 id="backup-dialog-title">数据库备份</h2>
           </div>
           <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭数据库备份"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
         <div className="vault-dialog__body backup-dialog__body">
           {notice}
-          <div className="backup-dialog__actions">
-            <div className="backup-dialog__latest">
-              <strong>{loading ? "正在检查今日备份…" : backups.length ? `最近备份：${backupTime(Math.max(...backups.map(item => item.createdAt)))}` : "尚无可用备份"}</strong>
-              <span>自动保留 14 个每日备份和 8 个每周备份；手动备份不自动删除。</span>
+          <SettingsGroup title="备份">
+            <div className="backup-dialog__actions">
+              <div className="backup-dialog__latest">
+                <strong>{loading ? "正在检查今日备份…" : backups.length ? `最近备份：${backupTime(Math.max(...backups.map(item => item.createdAt)))}` : "尚无可用备份"}</strong>
+                <span>自动保留 14 个每日备份和 8 个每周备份；手动备份不自动删除。</span>
+              </div>
+              <button type="button" className="primary-dialog-action" disabled={creating} onClick={onCreate}>
+                {creating ? "正在备份…" : "立即备份"}
+              </button>
+              <button type="button" className="secondary-dialog-action" onClick={onOpenDirectory}>打开备份位置</button>
             </div>
-            <button type="button" className="primary-dialog-action" disabled={creating} onClick={onCreate}>
-              {creating ? "正在备份…" : "立即备份"}
-            </button>
-            <button type="button" className="secondary-dialog-action" onClick={onOpenDirectory}>打开备份位置</button>
-          </div>
+            {backups.length > 0 && <div className="backup-list">
+              {!loading && backups.map((backup) => (
+                <article className="backup-row" key={backup.id}>
+                  <div className="backup-row__kind">{kindLabel(backup.kind)}</div>
+                  <div className="backup-row__details" title={`库格式 ${backup.schemaVersion} · SHA-256 ${backup.databaseSha256}`}>
+                    <strong>{backupTime(backup.createdAt)}</strong>
+                    <span>
+                      {backup.documentCount.toLocaleString()} 篇
+                      {backup.assetCount > 0 && ` · ${backup.assetCount.toLocaleString()} 个资源`}
+                      {` · ${sizeLabel(backup.sizeBytes + backup.assetSizeBytes)}`}
+                    </span>
+                    {Boolean(backup.missingAssets?.length) && <details className="backup-alert">
+                      <summary>不完整备份：{backup.missingAssets?.length} 项资源未备份</summary>
+                      <ul>{backup.missingAssets?.map((item) => <li key={item.relativePath}>{item.relativePath}：{item.reason}</li>)}</ul>
+                    </details>}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={verifyingId === backup.id}
+                    onClick={() => onVerify(backup.id)}
+                  >
+                    {verifyingId === backup.id ? "正在演练…" : "验证恢复"}
+                  </button>
+                </article>
+              ))}
+            </div>}
+          </SettingsGroup>
           {(warning || error) && (
             <div className="backup-alert" role="status">
               {error ?? `自动备份提醒：${warning}`}
@@ -121,33 +149,6 @@ export function BackupDialog({
               )}
             </div>
           )}
-          <div className="backup-list">
-            {!loading && backups.map((backup) => (
-              <article className="backup-row" key={backup.id}>
-                <div className="backup-row__kind">{kindLabel(backup.kind)}</div>
-                <div className="backup-row__details">
-                  <strong>{backupTime(backup.createdAt)}</strong>
-                  <span>
-                    {backup.documentCount.toLocaleString()} 篇
-                    {backup.assetCount > 0 && ` · ${backup.assetCount.toLocaleString()} 个资源`}
-                    {` · ${sizeLabel(backup.sizeBytes + backup.assetSizeBytes)} · schema ${backup.schemaVersion}`}
-                  </span>
-                  <code title={backup.databaseSha256}>SHA-256 {backup.databaseSha256.slice(0, 16)}…</code>
-                  {Boolean(backup.missingAssets?.length) && <details className="backup-alert">
-                    <summary>不完整备份：{backup.missingAssets?.length} 项资源未备份</summary>
-                    <ul>{backup.missingAssets?.map((item) => <li key={item.relativePath}>{item.relativePath}：{item.reason}</li>)}</ul>
-                  </details>}
-                </div>
-                <button
-                  type="button"
-                  disabled={verifyingId === backup.id}
-                  onClick={() => onVerify(backup.id)}
-                >
-                  {verifyingId === backup.id ? "正在演练…" : "验证恢复"}
-                </button>
-              </article>
-            ))}
-          </div>
           <SettingsGroup title="可阅读的副本">
             <section className="backup-readable-export" aria-labelledby="readable-export-title">
               <div>

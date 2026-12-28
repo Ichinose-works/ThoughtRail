@@ -26,7 +26,7 @@ try {
   await page.getByRole("button", { name: /资料目录 7/ }).waitFor();
   const after = await colours();
   for (const [id, color] of Object.entries(before)) assert.equal(after[id], color);
-  assert.equal((await page.locator(".document-row__date").allTextContents()).includes("25 分钟前"), true);
+  assert.equal((await page.locator(".document-row__date").allTextContents()).includes("25 分钟"), true);
   for (const index of [0, 1, 2]) {
     await page.evaluate(index => window.feedbackProbe.theme(index), index);
     assert.ok(await page.locator(".document-row__main").evaluateAll(rows => rows.every(row => {

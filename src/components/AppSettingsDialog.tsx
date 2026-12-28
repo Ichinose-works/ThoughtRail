@@ -97,6 +97,22 @@ export function AppSettingsDialog({
     if (!dialog.current?.contains(previous)) dialog.current?.focus({ preventScroll: true });
     return () => previous?.focus?.({ preventScroll: true });
   }, []);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    // Listen on the window: a button that disables itself drops the focus out of the dialog.
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      const focused = document.activeElement;
+      const nested = focused?.closest('[role="dialog"], [popover], [role="menu"]');
+      if (nested && nested !== dialog.current) return;
+      if ([...document.querySelectorAll('[role="dialog"]')].at(-1) !== dialog.current) return;
+      event.preventDefault();
+      closeRef.current();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
 
   const cancelLibraryRename = () => {
     if (libraryRenameBusy) return;
@@ -158,13 +174,6 @@ export function AppSettingsDialog({
         data-detail-open={activeSection !== null}
         ref={dialog}
         tabIndex={-1}
-        onKeyDown={event => {
-          // Nested dialogs and fields that use Esc themselves keep it.
-          if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
-            (event.target as Element).closest('[role="dialog"], [popover]') !== event.currentTarget) return;
-          event.preventDefault();
-          onClose();
-        }}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="vault-dialog__header app-settings-header">
@@ -311,7 +320,7 @@ export function AppSettingsDialog({
                 <div className="settings-other-body">
                   <SettingsGroup title="窗口与目录">
                     <ToggleRow titleId="window-preferences-title" label="单篇窗口标签" checked={editorPreferences.multiTabEnabled}
-                      hint={multiTabBusy ? "正在保存…" : `关闭后，${shortcuts.newDocument || "新建"} 会在新的完整窗口中创建想法。`}
+                      hint={multiTabBusy ? "正在保存…" : `关闭后只保留当前一篇，已固定的标签会收起；${shortcuts.newDocument || "新建"} 会在新的完整窗口中创建想法。`}
                       disabled={multiTabBusy} onToggle={onToggleMultiTab} />
                     <ToggleRow label="新窗口默认收起侧栏" checked={!!editorPreferences.newWindowSidebarHidden}
                       onToggle={() => onPreferenceToggle?.("newWindowSidebarHidden")} />

@@ -82,13 +82,13 @@ describe("TransferDialog", () => {
       />
     );
 
-    expect(markup).toContain("目标：故事片段");
+    expect(markup).toContain("导入到 <strong>故事片段</strong>");
     expect(markup).toContain("已导入 1");
     expect(markup).toContain("重复 1");
     expect(markup).toContain("雨.txt");
     expect(markup).toContain("UTF-8");
     expect(markup).toContain("创建/修改时间已保留");
-    expect(markup).toContain("默认建立在资料树根层");
+    expect(markup).toContain("建在目录最外层");
     expect(markup).toContain("已保留 1 个文件夹");
     expect(markup).toContain("批次 018f0000");
     expect(markup).toContain("总集：2026-08-31 集合 01");
@@ -229,13 +229,13 @@ describe("TransferDialog", () => {
       />
     );
 
-    expect(markup).toContain("迁移 Word DOCX");
+    expect(markup).toContain("导入 Word");
     expect(markup).toContain("DOCX 迁移报告");
     expect(markup).toContain("60,000 字符");
     expect(markup).toContain("2 张图片未导入");
     expect(markup).toContain("总集：2026-08-31 集合 02");
     expect(markup).toContain("批次 018f0000");
-    expect(markup).toContain("原件");
+    expect(markup).toContain("不改动原文件");
   });
 
   it("reports a successful export even when one filesystem time cannot be preserved", () => {

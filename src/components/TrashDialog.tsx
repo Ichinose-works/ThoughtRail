@@ -6,6 +6,7 @@ import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import { Icon } from "./Icon";
+import { readable } from "./SearchOccurrences";
 
 interface TrashDialogProps {
   documents: ThoughtDocument[];
@@ -123,8 +124,8 @@ export function TrashDialog({
                   checked={selectedIds.includes(document.id)} onChange={() => toggleSelection(document.id)} /></label>}
                 <div className="trash-row__content">
                   <strong>{displayTitle(document)}</strong>
-                  <span>{calculateTextStatistics(document.body).nonWhitespaceGraphemes.toLocaleString()} 字数 · <DocumentModifiedTime document={document} /></span>
-                  <p>{document.body.trim() ? document.body : "（空白正文）"}</p>
+                  <span>{calculateTextStatistics(document.body).nonWhitespaceGraphemes.toLocaleString()} 字 · <DocumentModifiedTime document={document} /></span>
+                  <p>{document.body.trim() ? readable(document.body) : "（空白正文）"}</p>
                 </div>
                   <div className="trash-row__actions">
                     <button

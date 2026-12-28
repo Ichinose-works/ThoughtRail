@@ -121,43 +121,43 @@ export function TransferDialog({
           <button type="button" className="dialog-close" aria-label="关闭导入与导出" onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
 
+        <div className="transfer-destination">
+          <span><Icon name="folder" size={16} />导入到 <strong>{targetFolderName}</strong></span>
+          <label className="transfer-duplicate-option">
+            <input
+              type="checkbox"
+              checked={allowDuplicates}
+              disabled={busy}
+              onChange={(event) => onAllowDuplicatesChange(event.target.checked)}
+            />
+            导入时允许重复内容
+          </label>
+        </div>
         <div className="transfer-section">
           <div className="transfer-section__heading">
             <div>
               <strong>导入 TXT / Markdown</strong>
-              <span>目标：{targetFolderName}</span>
+              <span>编码自动识别，单个文件不超过 16 MB。</span>
             </div>
-            <label className="transfer-duplicate-option">
-              <input
-                type="checkbox"
-                checked={allowDuplicates}
-                disabled={busy}
-                onChange={(event) => onAllowDuplicatesChange(event.target.checked)}
-              />
-              允许导入重复内容（所有导入）
-            </label>
           </div>
           <div className="transfer-actions">
             <button type="button" className="primary-dialog-action" disabled={busy} onClick={onImportFiles}>
               选择文件…
             </button>
             <button type="button" className="secondary-dialog-action" disabled={busy} onClick={onImportFolder}>
-              递归导入文件夹…
+              导入文件夹…
             </button>
           </div>
           <p>
-            支持 UTF-8、UTF-16 以及自动识别的 GBK、Shift_JIS 等常见编码；单文件上限 16 MB。
-            文件夹导入会保留 TXT、Markdown、DOCX、子目录和空目录，所选顶层
-            {folderImportParentName ? `建立在“${folderImportParentName}”内` : "默认建立在资料树根层"}；其他格式会列入报告。
-            可读取的创建与修改时间会一并保留，无法读取时在逐文件报告中说明回退。
+            导入文件夹会保留子目录，所选文件夹{folderImportParentName ? `建在“${folderImportParentName}”内` : "建在目录最外层"}。原有的创建和修改时间会一并带入。
           </p>
         </div>
 
         <div className="transfer-section">
           <div className="transfer-section__heading">
             <div>
-              <strong>迁移 Word DOCX</strong>
-              <span>提取正文与标题层级 · 目标：{targetFolderName}</span>
+              <strong>导入 Word</strong>
+              <span>取出正文和标题层级；字体、页眉页脚和内嵌图片不会带入。</span>
             </div>
           </div>
           <div className="transfer-actions">
@@ -165,13 +165,12 @@ export function TransferDialog({
               选择 DOCX 文件…
             </button>
           </div>
-          <p>不还原字体、页眉页脚等 Word 版式；内嵌图片本阶段暂不导入，并会在报告中计数。一级标题会转为 ThoughtRail 中视觉最大的“######标题”；源文件创建与修改时间按同一规则保留。</p>
         </div>
 
         <div className="transfer-section">
           <div className="transfer-section__heading">
             <div>
-              <strong>导出 UTF-8 Markdown</strong>
+              <strong>导出 Markdown</strong>
               <span>{exportDocumentTitle ?? "当前没有可导出的文档"}</span>
             </div>
           </div>
@@ -198,8 +197,8 @@ export function TransferDialog({
         </div>
 
         {onInsertFileReference && <div className="transfer-section">
-          <div className="transfer-section__heading"><strong>文件引用与完整快照</strong></div>
-          <p>在当前文档光标处插入文件卡片，保留来源路径和完整快照；可通过 Windows 默认程序打开。</p>
+          <div className="transfer-section__heading"><strong>插入文件引用</strong></div>
+          <p>在光标处放一张文件卡片，点开用 Windows 默认程序打开。不超过快照上限的文件在库内留一份副本，更大的只链接原文件。</p>
           <button type="button" className="secondary-dialog-action" disabled={busy || !exportDocumentTitle} onClick={onInsertFileReference}>插入文件引用…</button>
         </div>}
 
@@ -357,7 +356,7 @@ export function TransferDialog({
         <OperationNotice notice={aiQueueNotice} />
 
         <footer className="vault-dialog__footer">
-          导入只读取源文件并创建新的 UUID；取消文件选择不会修改想法库或原件。
+          导入会新建文档，不改动原文件；中途取消什么都不会变。
         </footer>
       </section>
     </div>

@@ -21,7 +21,7 @@ beforeEach(async () => {
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 it("loads the library threshold and explicitly restores its default without cleaning existing files",async()=>{
   expect(host.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe("64");
-  await act(async()=>button("恢复默认（64 MiB）").click());
+  await act(async()=>button("恢复默认").click());
   expect(setResourcePreferences).toHaveBeenCalledWith(67108864);
   expect(cleanResources).not.toHaveBeenCalled();
   expect(host.textContent).toContain("仅影响以后引用的文件");

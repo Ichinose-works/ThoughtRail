@@ -191,52 +191,18 @@ export function AiSettingsDialog({
         <header className="vault-dialog__header">
           <div>
             <span className="vault-dialog__eyebrow">每项任务可以用不同的提供器和模型</span>
-            <h2 id="ai-settings-title">AI 提供器与模型</h2>
+            <h2 id="ai-settings-title">AI 与提示词</h2>
           </div>
           <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭 AI 设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
         <div className="vault-dialog__body ai-settings-body">
           {notice}
-          <section className="ai-provider-section" aria-labelledby="ollama-provider-title">
-            <div className="semantic-index-heading">
-              <div>
-                <strong id="ollama-provider-title">本机 Ollama</strong>
-                <span>正文只在本机处理；语义检索始终使用这里的向量模型。</span>
-              </div>
-              <span className={`ai-connection-state is-${connectionState}`}>
-                {checking
-                  ? "正在检查…"
-                  : connectionState === "connected"
-                    ? `已连接 · ${models.length} 个模型`
-                    : connectionState === "error"
-                      ? "连接失败"
-                      : "尚未检查"}
-              </span>
-            </div>
-            <label className="ai-setting-field">
-              <span>服务地址</span>
-              <input
-                id="ai-interface-ollama"
-                value={settings.baseUrl}
-                disabled={checking}
-                spellCheck={false}
-                onChange={(event) => onBaseUrlChange(event.target.value)}
-                placeholder="http://127.0.0.1:11434"
-              />
-            </label>
-            <div className="ai-connection-row">
-              <span className="ai-setting-help">只接受你填写的 Ollama 根地址。</span>
-              <button type="button" disabled={checking} onClick={onRefresh}>
-                {checking ? "检查中" : "检查连接"}
-              </button>
-            </div>
-          </section>
           {error && <div className="ai-inline-error" role="alert">{error}</div>}
           <section className="ai-provider-section" aria-labelledby="task-models-title">
             <div className="semantic-index-heading">
               <div>
-                <strong id="task-models-title">按任务设置 AI</strong>
-                <span>提供器、模型和任务指令彼此独立；正文润色的程度与术语保护也集中在对应任务中。</span>
+                <strong id="task-models-title">任务与模型</strong>
+                <span>为每项任务选择提供器和模型，可以混用本机与云端。</span>
               </div>
             </div>
             <div className="ai-task-model-grid">
@@ -354,7 +320,8 @@ export function AiSettingsDialog({
                         </select>
                       </label>
                     )}
-                    <div className="ai-task-instruction ai-task-full-row">
+                    <details className="ai-task-instruction ai-task-full-row">
+                      <summary>任务指令{settings.taskInstructions[task.kind] !== AI_PROMPT_SPECS[task.kind].defaultInstruction && " · 已自定义"}</summary>
                       <label className="ai-setting-field ai-polish-prompt-field">
                         <span>
                           自定义任务指令
@@ -373,7 +340,7 @@ export function AiSettingsDialog({
                       </label>
                       <div className="ai-prompt-actions">
                         <span className="ai-setting-help">
-                          核心格式与安全契约由应用在内部维护；入队时会保存核心版本和此处内容的快照。
+                          输出格式由应用固定。已经排队的任务沿用当时的指令。
                         </span>
                         <button
                           type="button"
@@ -389,9 +356,10 @@ export function AiSettingsDialog({
                           恢复默认
                         </button>
                       </div>
-                    </div>
+                    </details>
                     {task.kind === "polish" && (
-                      <div className="ai-task-protected-terms ai-task-full-row">
+                      <details className="ai-task-protected-terms ai-task-full-row" open={Boolean(protectedTermsError) || undefined}>
+                        <summary>受保护的专有名词 · {protectedTerms.length} 个</summary>
                         <label className="ai-setting-field ai-polish-prompt-field">
                           <span>
                             受保护专有名词
@@ -410,11 +378,45 @@ export function AiSettingsDialog({
                         <div className={protectedTermsError ? "ai-inline-error" : "ai-setting-help"}>
                           {protectedTermsError ?? `每行一个，区分大小写；最多 ${PROTECTED_TERM_COUNT_LIMIT} 项、每项最多 ${PROTECTED_TERM_CHARACTER_LIMIT} 字。词表只留在本机，模型返回后若有增删或改名，整份候选会被拒绝。`}
                         </div>
-                      </div>
+                      </details>
                     )}
                   </div>
                 );
               })}
+            </div>
+          </section>
+          <section className="ai-provider-section" aria-labelledby="ollama-provider-title">
+            <div className="semantic-index-heading">
+              <div>
+                <strong id="ollama-provider-title">本机 Ollama</strong>
+                <span>正文只在本机处理；语义检索始终使用这里的向量模型。</span>
+              </div>
+              <span className={`ai-connection-state is-${connectionState}`}>
+                {checking
+                  ? "正在检查…"
+                  : connectionState === "connected"
+                    ? `已连接 · ${models.length} 个模型`
+                    : connectionState === "error"
+                      ? "连接失败"
+                      : "尚未检查"}
+              </span>
+            </div>
+            <label className="ai-setting-field">
+              <span>服务地址</span>
+              <input
+                id="ai-interface-ollama"
+                value={settings.baseUrl}
+                disabled={checking}
+                spellCheck={false}
+                onChange={(event) => onBaseUrlChange(event.target.value)}
+                placeholder="http://127.0.0.1:11434"
+              />
+            </label>
+            <div className="ai-connection-row">
+              <span className="ai-setting-help">只接受你填写的 Ollama 根地址。</span>
+              <button type="button" disabled={checking} onClick={onRefresh}>
+                {checking ? "检查中" : "检查连接"}
+              </button>
             </div>
           </section>
           <section className="ai-provider-section" aria-labelledby="cloud-credentials-title">
@@ -601,10 +603,8 @@ export function AiSettingsDialog({
               </button>
             </div>
           </section>
+          <p className="settings-note">设置只保存在这台电脑，云端密钥存于 Windows 凭据管理器。AI 不可用时，写作、保存和关键词搜索照常使用。</p>
         </div>
-        <footer className="vault-dialog__footer">
-          非密钥设置、任务指令和向量缓存只保存在当前电脑；云端密钥只存于 Windows 凭据管理器。任何 AI 不可用时，编辑、保存和关键词搜索仍可正常使用。
-        </footer>
       </section>
     </DialogPresentation>
   );

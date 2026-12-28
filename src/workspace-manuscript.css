@@ -31,7 +31,7 @@
 .manuscript-title-setting .manuscript-title-preview {
   min-width: 0;
   color: var(--body-color);
-  font-family: var(--manuscript-title-family, "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "TR Title Latin", "SimSun", serif);
+  font-family: var(--manuscript-title-family, var(--manuscript-title-default));
   font-size: var(--manuscript-title-size, clamp(26px, 2.6vw, 34px));
   font-synthesis-weight: auto;
   font-weight: 600;
@@ -68,6 +68,10 @@
 .manuscript-title-divider input { margin: 0; }
 .manuscript-title-setting > .editor-custom-font { grid-column: 1 / -1; }
 
+.side-draft-content.single-view:not(.single-view--quick) {
+  --page-inset: 22px;
+}
+
 .side-draft-content .single-document:not(.single-document--quick) .document-title-row :is(h1, .inline-title-editor input) {
   /* The narrow column needs a smaller heading unless the author chose a size. */
   font-size: var(--manuscript-title-size, 24px);
@@ -92,7 +96,7 @@
 
 .single-view .saved-state {
   flex: 0 0 auto;
-  color: var(--accent);
+  color: var(--accent-strong);
   white-space: nowrap;
 }
 
@@ -103,7 +107,7 @@
 .single-view .saved-state:is(.saved-state--error, .saved-state--conflict) {
   flex: 0 1 auto;
   min-width: 6em;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .single-view .saved-state--error {
@@ -150,22 +154,23 @@
 }
 
 .tab.is-active .tab__title {
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .tab__activate { gap: 7px; font-size: 13px; }
 .tab__preview-label { color: var(--text-faint); font-size: 12px; font-weight: 400; }
 
 .tab__pin {
+  margin-inline-start: 2px;
   display: inline-flex;
   align-items: center;
   gap: 3px;
   height: 24px;
   padding: 0 6px;
-  border: 0;
+  border: 1px solid var(--border-strong);
   border-radius: 5px;
-  color: var(--text-secondary);
-  background: transparent;
+  color: var(--text-primary);
+  background: var(--surface-raised);
   font-size: 12px;
   white-space: nowrap;
 }

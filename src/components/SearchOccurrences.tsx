@@ -3,7 +3,7 @@ import type { DocumentSearchMatch, DocumentSearchOccurrences } from "../utils/li
 import { Icon } from "./Icon";
 
 /** Shows an embedded picture by its description; the stored address means nothing to a reader. */
-function readable(text: string, before = false) {
+export function readable(text: string, before = false) {
   const plain = text.replace(/!\[([^\]]*)\]\(thoughtrail-asset:[^)]*\)?/gu, "图片 $1");
   return before ? plain.replace(/!\[([^\]]*)$/u, "图片 $1") : plain.replace(/^([^\[\]]*)\]\(thoughtrail-asset:[^)]*\)?/u, "$1");
 }

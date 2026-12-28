@@ -23,6 +23,7 @@
 .flow-view--quick-pair .flow-card__tags,
 .flow-view--quick-pair .flow-statusbar__controls { display: none; }
 .flow-view--quick-pair .flow-canvas { width: 100%; }
+.flow-view--quick-pair .flow-scroll { padding-inline-end: 0; }
 .flow-view--quick-pair .flow-card, .flow-view--quick-pair .flow-card.is-active {
   padding: 10px clamp(12px, 3vw, 28px);
   border: 0;

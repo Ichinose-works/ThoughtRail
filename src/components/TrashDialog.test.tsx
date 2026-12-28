@@ -60,7 +60,7 @@ describe("TrashDialog", () => {
       />
     );
 
-    expect(markup).toContain("2 字数");
+    expect(markup).toContain("2 字 · ");
     expect(markup).not.toContain("字符");
   });
 });

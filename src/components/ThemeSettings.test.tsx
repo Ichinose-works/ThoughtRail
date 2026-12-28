@@ -23,7 +23,7 @@ describe("ThemeSettings", () => {
     expect(markup).toContain("历史　AI　设置");
     expect(markup).toContain("确认应用这项修改？");
     expect(markup).toContain("文字对比度最低要求 4.5:1");
-    expect(markup).toContain("完整角色色表");
+    expect(markup).toContain("其余颜色会自动配好");
     expect(markup).toContain("当前文件夹");
     expect(markup).toContain("活动文档");
     expect(markup).toContain("多选文档");

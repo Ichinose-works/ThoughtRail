@@ -620,7 +620,7 @@ export function SideDraftPanel(props: Props) {
       aria-label="侧稿工具栏">
       <button type="button" className={`single-view-toggle${quick ? " single-view-toggle--return" : ""}`}
         aria-label={quick ? "返回标准视图" : "快速记录模式"} title={quick ? "返回标准视图" : "侧稿使用快速记录模式"}
-        aria-pressed={quick} onClick={() => setQuickMode(!quick)}><Icon name={quick ? "exitQuick" : "quick"} />{quick ? "返回标准视图" : "快速记录"}</button>
+        aria-pressed={quick} onClick={() => setQuickMode(!quick)}><Icon name={quick ? "exitQuick" : "quick"} />{quick ? "返回标准视图" : "快速记录模式"}</button>
       <SideDraftArchiveMenu key={key} ready={!!state && !busy} current={side ?? null} archived={state?.archived ?? []}
         onCloseCurrent={closeTab} onDelete={requestDelete}
         onReopen={draft=>run({kind:"reopen",sideId:draft.id,expectedRevision:draft.revision})}/>

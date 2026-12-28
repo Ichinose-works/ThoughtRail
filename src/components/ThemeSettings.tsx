@@ -44,7 +44,7 @@ export function ThemeSettings({ preferences, onChange }: ThemeSettingsProps) {
       <div className="theme-settings__heading">
         <div>
           <strong id="theme-settings-title">主题颜色</strong>
-          <span>内置主题使用固定的完整角色色表；自定义颜色会保守派生工具栏、表面与状态色，错误、冲突和红绿差异继续使用固定安全色。</span>
+          <span>选一套内置主题，或只改下面五种颜色，其余颜色会自动配好。错误、冲突和红绿差异的颜色固定不变。</span>
         </div>
         <span>{presetId ? THEME_PRESETS.find((preset) => preset.id === presetId)?.label : "自定义"}</span>
       </div>

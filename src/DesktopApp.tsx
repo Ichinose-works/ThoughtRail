@@ -376,6 +376,8 @@ export function DesktopApp({
   const lastSettingsSection = useRef<AppSettingsSection>("editor");
   if (settingsSection) lastSettingsSection.current = settingsSection;
   const [settingsVisit, setSettingsVisit] = useState(0);
+  const unsavedShortcuts = useRef(false);
+  const maySettingsLeave = () => !unsavedShortcuts.current || window.confirm("快捷键的更改还没有保存。放弃这些更改？");
   useEffect(() => {
     if (!openSemanticSettingsRef.current || !settingsOpen || settingsSection !== "ai") return;
     const section = document.getElementById("semantic-index-title")?.closest("section");
@@ -5298,7 +5300,7 @@ export function DesktopApp({
   const quickCommands: QuickToolbarCommands = {
     pair: [{ label: "临时拼接两篇…", run: () => setPairPickerOpen(true), disabled: pairCandidates.length < 2 }],
     sidebar: [{ label: sidebarHidden ? "显示目录" : "隐藏目录", run: toggleDirectory }],
-    view: [{ label: "单篇", run: () => void changeViewMode("single") }, { label: "一图流", run: () => void changeViewMode("flow") }],
+    view: [{ label: "单篇", icon: "page", run: () => void changeViewMode("single") }, { label: "一图流", icon: "stack", run: () => void changeViewMode("flow") }],
     transfer: [{ label: "导入／导出", run: openToolbarTransfer, icon: "transfer" }],
     history: [{ label: "历史", icon: "history", run: () => void openHistory(activeDocument?.id), disabled: documentActionsDisabled }],
     organize: [{ label: "整理", icon: "tag", run: openToolbarOrganize, disabled: documentActionsDisabled }],
@@ -5593,7 +5595,7 @@ export function DesktopApp({
                 title={quickIdeaMode ? "返回标准视图" : "快速记录模式：收起标签和大标题，只留正文"}
                 onClick={toggleQuickIdeaMode}
               >
-                <Icon name={quickIdeaMode ? "exitQuick" : "quick"} />{quickIdeaMode ? "返回标准视图" : "快速记录"}
+                <Icon name={quickIdeaMode ? "exitQuick" : "quick"} />{quickIdeaMode ? "返回标准视图" : "快速记录模式"}
               </button>
             </div>
           )}
@@ -5601,7 +5603,8 @@ export function DesktopApp({
             onClick={() => void dissolveQuickPair()}>解散组合</button>}
           {viewMode === "flow" && !quickPair ? (
             <FlowRangeTitle
-              name={selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName}
+              name={searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索“${searchQuery.trim()}”`
+                : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName}
               position={windowVisibleFlowDocuments.findIndex(doc => doc.id === activeDocumentId) + 1}
               count={windowVisibleFlowDocuments.length}
             />
@@ -5611,7 +5614,7 @@ export function DesktopApp({
           <button
             type="button"
             data-toolbar-tool="transfer" className="text-action"
-            hidden={!quickIdeaMode || quickToolbarHidden("transfer")}
+            hidden={quickToolbarHidden("transfer")}
             onClick={openToolbarTransfer}
           >
             <Icon name="transfer" />导入 / 导出
@@ -5705,8 +5708,7 @@ export function DesktopApp({
           <div className="quick-toolbar-end">
           {!quickIdeaMode && <ToolbarMoreMenu commands={[
             ...toolbar.overflow.flatMap(id => id in quickCommands ? quickCommands[id as keyof QuickToolbarCommands] : []),
-            ...extraOverflowCommands, ...sideTransferCommands,
-            { ...quickCommands.transfer[0], group: "files" }, ...quickCommands.more
+            ...extraOverflowCommands, ...sideTransferCommands, ...quickCommands.more
           ]} />}
           {quickIdeaMode && <QuickToolbarMenu commands={quickCommands} hidden={editorDisplayPreferences.quickToolbarHidden ?? []}
             overflow={toolbar.overflow} extra={[...extraOverflowCommands, ...sideTransferCommands]}
@@ -5716,12 +5718,12 @@ export function DesktopApp({
             })} />}
           <button
             type="button"
-            className="icon-button settings-action"
+            className="text-action settings-action"
             aria-label={settingsWarnings.length > 0 ? "设置，有提示" : "设置"}
             title={settingsWarnings.length > 0 ? `设置 · ${settingsWarnings[0].message}` : "设置"}
             onClick={openSettings}
           >
-            <Icon name="settings" size={18} />
+            <Icon name="settings" />设置
             {settingsWarnings.length > 0 && <span className="warning-dot warning-indicator" aria-hidden="true" />}
           </button>
           </div>
@@ -6008,7 +6010,7 @@ export function DesktopApp({
           libraryRenameError={libraryRenameError}
           libraryRenameNotice={libraryRenameNotice}
           multiTabBusy={singleViewPreferenceBusy}
-          onSectionChange={setSettingsSection}
+          onSectionChange={section => { if (section === settingsSection || maySettingsLeave()) setSettingsSection(section); }}
           onToggleMultiTab={() => void toggleMultiTabMode()}
           onPreferenceToggle={key => setEditorDisplayPreferences(current => ({ ...current, [key]: !current[key] }))}
           onToggleSidebarSingleClick={() => setEditorDisplayPreferences(current => ({
@@ -6035,6 +6037,7 @@ export function DesktopApp({
           onCreateLibrary={openLibraryCreatorFromSettings}
           onRenameLibrary={(name) => void renameCurrentLibrary(name)}
           onClose={() => {
+            if (!maySettingsLeave()) return;
             setSettingsOpen(false);
             setSettingsSection(null);
           }}
@@ -6061,6 +6064,7 @@ export function DesktopApp({
               libraryId={windowLibraryContext?.libraryId}
               folderMoveTargets={folderMoveTargets}
               folderMoveBindings={folderMoveBindings}
+              onDirtyChange={dirty => { unsavedShortcuts.current = dirty; }}
               onSaveFolderMoveBindings={(bindings) => {
                 if (!windowLibraryContext) return;
                 setFolderMoveBindings(bindings);

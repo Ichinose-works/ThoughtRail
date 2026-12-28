@@ -36,7 +36,7 @@ describe("FlowView empty range", () => {
     );
 
     expect(markup).toContain("“故事”中还没有文档");
-    expect(markup).toContain("总字数 0 字");
+    expect(markup).toContain("共 0 字");
     expect(markup).not.toContain("flow-scroll");
     expect(markup).not.toContain("overview-rail");
     expect(markup).not.toContain("flow-header");
@@ -108,7 +108,7 @@ describe("FlowView empty range", () => {
 
     expect(titleMarkup).toContain("当前一图流范围：#时间错位");
     expect(titleMarkup).toContain("#时间错位");
-    expect(viewMarkup).toContain(`总字数 ${totalWords.toLocaleString()} 字`);
+    expect(viewMarkup).toContain(`共 ${totalWords.toLocaleString()} 字`);
     expect(viewMarkup).toContain('aria-label="一图流排序方式"');
     expect(viewMarkup).toContain('<option value="title" selected="">标题</option>');
     expect(viewMarkup).toContain("调整顺序");

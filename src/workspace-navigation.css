@@ -19,7 +19,7 @@
   border-color: transparent;
   color: var(--sidebar-text);
   background: color-mix(in srgb, var(--sidebar-text) 16%, var(--sidebar));
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .sidebar .sidebar-primary-actions > .sidebar-primary-actions__new:hover {
@@ -38,6 +38,7 @@
 .sidebar-search-options {
   flex-wrap: wrap;
   gap: 6px;
+  margin-inline: 4px;
   padding: 8px 0 7px;
   color: var(--sidebar-text);
 }
@@ -47,7 +48,7 @@
   min-height: 26px;
   padding: 0 9px;
   border: 1px solid var(--sidebar-border);
-  border-radius: 13px;
+  border-radius: 6px;
   background: transparent;
   font-size: 12px;
 }
@@ -90,8 +91,23 @@
   line-height: 1.5;
 }
 
+.sidebar-search-scope,
+.sidebar-search-feedback,
+.sidebar-search-index-status {
+  margin-inline: 4px;
+}
+
+/* The result line below already says "whole library". */
+.sidebar-search-scope.is-implied {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .sidebar-search-scope strong {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .sidebar-search-feedback {
@@ -111,7 +127,7 @@
 
 .sidebar .folder-row > span:nth-child(2) {
   overflow: hidden;
-  font-weight: 600;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -121,7 +137,7 @@
   color: color-mix(in srgb, var(--sidebar-text) 86%, var(--sidebar));
 }
 
-.sidebar .document-row:not(.is-active, :hover) .document-row__date,
+.sidebar .document-row:not(.is-active, :hover) .document-row__date:not(.is-recent),
 .sidebar .folder-row:not(.is-active, :hover) .folder-row__count {
   color: color-mix(in srgb, var(--sidebar-muted) 80%, var(--sidebar));
 }
@@ -141,12 +157,29 @@
   color: var(--sidebar-muted);
 }
 
+/* Counts, times and both highlights end on the same edge. */
+.sidebar .folder-row,
+.sidebar .sidebar-tree__folder .folder-row {
+  padding-right: 8px;
+  border-radius: 6px;
+}
+
+.sidebar .document-row {
+  padding-right: 0;
+}
+
+.sidebar .document-row__main {
+  font-size: 12px;
+  padding-right: 8px;
+  border-radius: 6px;
+}
+
 .sidebar .document-row.is-active .document-row__main {
   background: color-mix(in srgb, var(--active-document-background) 94%, var(--sidebar-text));
 }
 
 .sidebar .document-row.is-active .document-row__title {
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .sidebar .document-row.is-selecting.is-selected .document-row__main {
@@ -166,14 +199,15 @@
 }
 
 .sidebar-search-results {
-  padding: 0 12px 12px;
+  padding: 0 14px 12px;
 }
 
 .sidebar-search-results > .sidebar-hint {
-  min-height: 30px;
-  margin: 6px 0 0;
-  padding: 4px 6px;
+  min-height: 0;
+  margin: 9px 0 5px;
+  padding: 0 4px;
   border: 0;
+  font-size: 12px;
 }
 
 .sidebar-search-results .document-row + .document-row {
@@ -192,6 +226,11 @@
   grid-template-rows: none;
   row-gap: 3px;
   padding-block: 7px;
+}
+
+.sidebar .document-row.has-search-hit .document-row__title {
+  color: var(--sidebar-text);
+  font-weight: 700;
 }
 
 .sidebar .document-row__search-path {
@@ -242,14 +281,16 @@
 }
 
 .sidebar .document-row__search-hit {
-  color: var(--sidebar-text);
+  color: var(--sidebar-muted);
   font-size: 12px;
 }
 
 .sidebar .document-row__search-hit small {
-  border-color: var(--sidebar-border);
+  padding: 1px 5px;
+  border: 0;
   color: var(--sidebar-muted);
-  font-size: 10px;
+  background: color-mix(in srgb, var(--sidebar-text) 9%, var(--sidebar));
+  font-size: 11px;
 }
 
 .sidebar mark {
@@ -257,5 +298,5 @@
   border-radius: 2px;
   color: var(--sidebar-accent);
   background: color-mix(in srgb, var(--sidebar-accent) 18%, var(--sidebar));
-  font-weight: 600;
+  font-weight: 700;
 }

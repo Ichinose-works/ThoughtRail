@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { TaskModelButton, type TaskModelMenu } from "./AiModelPicker";
 import type { AiJobKind } from "../types";
 import { Icon, type IconName } from "./Icon";
@@ -12,6 +12,17 @@ export interface ToolbarCommand {
   group?: string;
 }
 
+/** ↑ and ↓ walk through the enabled items of an open menu, wrapping at the ends. */
+export function moveMenuFocus(event: KeyboardEvent<HTMLElement>, menu: HTMLElement | null | undefined) {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp" || event.defaultPrevented) return;
+  const items = [...menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? []];
+  if (!items.length) return;
+  event.preventDefault();
+  const index = items.indexOf(document.activeElement as HTMLElement);
+  items[index < 0 ? (event.key === "ArrowDown" ? 0 : items.length - 1)
+    : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+}
+
 export function useDismissibleToolbarMenu(initiallyOpen = false) {
   const [open, setOpen] = useState(initiallyOpen);
   const ref = useRef<HTMLDivElement>(null);
@@ -21,7 +32,7 @@ export function useDismissibleToolbarMenu(initiallyOpen = false) {
       if ((event.target as Element | null)?.closest?.("[data-ai-model-picker]")) return;
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     };
-    const dismissOnEscape = (event: KeyboardEvent) => {
+    const dismissOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("[data-ai-model-picker]")) setOpen(false);
     };
     window.addEventListener("pointerdown", dismiss);
@@ -167,12 +178,7 @@ export function AiToolbarMenu({
                 : menu.ref.current?.querySelector<HTMLElement>(".toolbar-menu__trigger");
               trigger?.focus({ preventScroll:true }); return;
             }
-            if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-            const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
-            if (!items.length) return;
-            event.preventDefault();
-            const index = items.indexOf(document.activeElement as HTMLElement);
-            items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+            moveMenuFocus(event, event.currentTarget);
           }}>
           {warningNotices}
           <div className="ai-task-menu__tasks">
@@ -219,13 +225,28 @@ export function ToolbarMoreMenu({
   commands
 }: ToolbarMoreMenuProps) {
   const menu = useDismissibleToolbarMenu(initiallyOpen);
+  const [position, setPosition] = useState<CSSProperties>();
+  useLayoutEffect(() => {
+    if (!menu.open) return;
+    const update = () => {
+      const rect = menu.ref.current?.getBoundingClientRect();
+      const width = menu.ref.current?.querySelector<HTMLElement>('[role="menu"]')?.offsetWidth ?? 0;
+      if (rect) setPosition({ position: "fixed", top: rect.bottom + 6,
+        right: Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - width - 8)) });
+    };
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [menu.open, menu.ref]);
   const run = (action: () => void) => {
     menu.setOpen(false);
     action();
   };
   return (
     <div className="toolbar-menu toolbar-more-menu" ref={menu.ref} onKeyDown={event => {
-      if (event.key === "Escape" && menu.open) menu.ref.current?.querySelector("button")?.focus();
+      if (!menu.open) return;
+      if (event.key === "Escape") menu.ref.current?.querySelector("button")?.focus();
+      moveMenuFocus(event, menu.ref.current?.querySelector<HTMLElement>('[role="menu"]'));
     }}>
       <button
         type="button"
@@ -239,7 +260,7 @@ export function ToolbarMoreMenu({
         <Icon name="more" size={18} />
       </button>
       {menu.open && (
-        <div className="toolbar-menu__popover" role="menu" aria-label="更多工具">
+        <div className="toolbar-menu__popover" role="menu" aria-label="更多工具" style={position}>
           {commands.map((command, index) => <Fragment key={command.label}>
             {index > 0 && command.group !== commands[index - 1].group && <span className="toolbar-menu__separator" />}
             <button type="button" role="menuitem" disabled={command.disabled} onClick={() => run(command.run)}>

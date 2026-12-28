@@ -121,9 +121,9 @@ describe("AiSettingsDialog", () => {
     expect(markup).toContain("保留短句节奏");
     expect(markup).toContain("优先复用既有标签");
     expect(markup).toContain("7/1000");
-    expect(markup).toContain("按任务设置 AI");
+    expect(markup).toContain("任务与模型");
     expect(markup).toContain("自定义任务指令");
-    expect(markup).toContain("核心格式与安全契约由应用在内部维护");
+    expect(markup).toContain("输出格式由应用固定");
     expect(markup).not.toContain("查看最终组合提示词");
     expect(markup).not.toContain("最终拼接");
     expect(markup).toContain("受保护专有名词");

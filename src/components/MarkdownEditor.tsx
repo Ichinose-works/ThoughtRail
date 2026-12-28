@@ -141,7 +141,7 @@ const proseTheme = EditorView.theme({
     color: "inherit",
     ...EDITOR_BOLD_STYLE
   },
-  ".tr-underline": { textDecoration: "underline", textUnderlineOffset: ".16em" },
+  ".tr-underline": { textDecoration: "underline", textDecorationThickness: "1px", textUnderlineOffset: ".2em" },
   ".tr-strike": {
     color: "inherit",
     textDecoration: "line-through",

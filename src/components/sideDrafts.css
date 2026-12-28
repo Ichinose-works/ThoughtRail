@@ -35,6 +35,8 @@
   min-width: 0;
   overflow: hidden;
 }
+
+.side-draft-toolbar .single-view-toggle > .tr-icon { display: none; }
 .side-draft-archive { flex: none; margin-inline-start: auto; }
 .side-draft-archive-empty { padding: 5px 9px; color: var(--text-secondary); font-size: 12px; }
 .side-draft-more { position: static; }

@@ -108,8 +108,7 @@ export function EditorDisplayDialog({
                 <span>单篇与一图流使用相同正文排版；注释与引号继承正文。</span>
               </div>
               <label className="editor-font-family-picker">
-                <span>字体方案</span>
-                <select
+                <select aria-label="正文字体方案"
                   value={preferences.fontFamily}
                   onChange={(event) => onChange({
                     ...preferences,
@@ -177,12 +176,12 @@ export function EditorDisplayDialog({
                     {TITLE_FONT_SIZES.map(size => <option key={size} value={size}>{size} px</option>)}
                   </select>
                 </label>
-                <label className="manuscript-title-divider"><input type="checkbox" checked={preferences.titleDividerVisible !== false}
-                  onChange={event => onChange({ ...preferences, titleDividerVisible: event.target.checked })} />显示题下线</label>
               </div>
               {preferences.titleFontFamily === "custom" && <LocalFontPicker scope="稿名" value={preferences.titleCustomFontName ?? ""}
                 onChange={titleCustomFontName => onChange({ ...preferences, titleCustomFontName })} />}
             </section>
+            <ToggleRow label="显示题下线" checked={preferences.titleDividerVisible !== false}
+              onToggle={() => onChange({ ...preferences, titleDividerVisible: preferences.titleDividerVisible === false })} />
           </SettingsGroup>
           <SettingsGroup title="主题与颜色">
             <ThemeSettings preferences={themePreferences} onChange={onThemeChange} />

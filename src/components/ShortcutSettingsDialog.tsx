@@ -25,6 +25,7 @@ interface ShortcutSettingsDialogProps {
   folderMoveTargets?: readonly FolderMoveShortcutTarget[];
   folderMoveBindings?: readonly FolderMoveShortcutBinding[];
   onSaveFolderMoveBindings?: (bindings: FolderMoveShortcutBinding[]) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const shortcutLabel = (shortcut: string) => shortcut.replace(/Arrow(Left|Right|Up|Down)/u,
@@ -34,7 +35,7 @@ type CapturedShortcut = { kind: "action"; id: ShortcutActionId } | { kind: "fold
 
 export function ShortcutSettingsDialog({
   preferences, onClose, onSave, embedded = false,
-  libraryId, folderMoveTargets = [], folderMoveBindings = [], onSaveFolderMoveBindings
+  libraryId, folderMoveTargets = [], folderMoveBindings = [], onSaveFolderMoveBindings, onDirtyChange
 }: ShortcutSettingsDialogProps) {
   const [draft, setDraft] = useState<ShortcutPreferences>(() => ({ ...preferences }));
   const [folderDraft, setFolderDraft] = useState<FolderMoveShortcutBinding[]>(() =>
@@ -69,6 +70,13 @@ export function ShortcutSettingsDialog({
       return [...merged.values()];
     });
   }, [folderMoveBindings, libraryId]);
+  const savedFolders = useMemo(() => folderMoveBindings.filter(item => item.libraryId === libraryId), [folderMoveBindings, libraryId]);
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(preferences) ||
+    JSON.stringify(folderDraft) !== JSON.stringify(savedFolders), [draft, preferences, folderDraft, savedFolders]);
+  const reportDirty = useRef(onDirtyChange);
+  reportDirty.current = onDirtyChange;
+  useEffect(() => { reportDirty.current?.(dirty); }, [dirty]);
+  useEffect(() => () => reportDirty.current?.(false), []);
   const [folderSearch, setFolderSearch] = useState("");
   const [capturing, setCapturing] = useState<CapturedShortcut | null>(null);
   const errors = useMemo(() => validateShortcutPreferences(draft), [draft]);
@@ -130,7 +138,7 @@ export function ShortcutSettingsDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">仅 ThoughtRail 获得焦点时生效</span>
+            <span className="vault-dialog__eyebrow">修改后需要保存；仅在 ThoughtRail 获得焦点时生效</span>
             <h2 id="shortcut-dialog-title">快捷键</h2>
           </div>
           <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭快捷键设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
@@ -209,9 +217,9 @@ export function ShortcutSettingsDialog({
         </div>
         <footer className="vault-dialog__footer shortcut-dialog__actions">
           <button type="button" className="secondary-dialog-action" onClick={() => { setDraft({ ...DEFAULT_SHORTCUT_PREFERENCES }); setFolderDraft([]); setCapturing(null); }}>恢复默认</button>
-          <span />
+          <span role="status">{dirty && "有未保存的更改"}</span>
           <button type="button" className="secondary-dialog-action" onClick={onClose}>取消</button>
-          <button type="button" className="primary-dialog-action" disabled={!valid || capturing !== null} onClick={() => {
+          <button type="button" className="primary-dialog-action" disabled={!valid || !dirty || capturing !== null} onClick={() => {
             onSaveFolderMoveBindings?.(folderDraft);
             onSave(draft);
           }}>保存</button>
