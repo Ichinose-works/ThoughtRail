@@ -6705,6 +6705,11 @@ kbd {
   background: transparent;
 }
 
+/* A picture may not widen the column: without this its width is the text's minimum width. */
+.markdown-editor .cm-content {
+  min-width: 0;
+}
+
 .markdown-editor .cm-scroller {
   overflow: visible;
   font-family: inherit;
