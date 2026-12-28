@@ -132,10 +132,11 @@ const proseTheme = EditorView.theme({
   ".tr-emphasis": {
     display: "inline",
     color: "inherit",
-    fontStyle: "oblique 18deg",
-    fontSynthesis: "style"
+    fontStyle: "italic",
+    fontSynthesisStyle: "auto"
   },
-  ".tr-emphasis-glyph": { display: "inline-block", fontStyle: "normal", transform: "skewX(-14deg)", textDecoration: "inherit" },
+  ".tr-emphasis-glyph": { display: "inline-block", transform: "skewX(-14deg)", textDecoration: "inherit" },
+  ".tr-emphasis-glyph, .tr-emphasis-glyph *": { fontStyle: "normal" },
   ".tr-strong": {
     color: "inherit",
     ...EDITOR_BOLD_STYLE
