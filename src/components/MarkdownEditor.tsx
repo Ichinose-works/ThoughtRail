@@ -80,6 +80,9 @@ interface MarkdownEditorProps {
   autoCompletion?: boolean;
 }
 
+// A fresh array on each render dispatches asset updates during IME composition.
+const EMPTY_IMAGE_ASSETS: readonly ImageAsset[] = [];
+
 const searchPhrases = EditorState.phrases.of({
   Find: "搜索",
   Replace: "替换为",
@@ -233,7 +236,7 @@ export function MarkdownEditor({
   selection,
   revealSelection,
   onSelectionChange,
-  imageAssets = [],
+  imageAssets = EMPTY_IMAGE_ASSETS,
   onImportImage,
   shortcuts = DEFAULT_SHORTCUT_PREFERENCES,
   onFontScaleStep,

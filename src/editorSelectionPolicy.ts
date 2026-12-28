@@ -4,11 +4,12 @@ import {
   EditorState,
   Prec,
   StateEffect,
+  Text,
   Transaction,
   type Extension,
   type TransactionSpec
 } from "@codemirror/state";
-import { EditorView, keymap, type MouseSelectionStyle } from "@codemirror/view";
+import { EditorView, keymap, ViewPlugin, type MouseSelectionStyle, type ViewUpdate } from "@codemirror/view";
 
 /*
  * ThoughtRail allows several selected passages, but never several carets.
@@ -87,6 +88,38 @@ export function keepMainSelectionOnly(view: EditorView): false {
   return false;
 }
 
+// Chromium replaces the selection with preedit text immediately. Clearing the
+// last letter leaves a deletion even though the IME committed nothing.
+const preserveCompositionSelection = ViewPlugin.fromClass(class {
+  start: EditorState | null = null;
+  update(update: ViewUpdate) {
+    if (this.start && update.transactions.some(tr => tr.docChanged && !tr.isUserEvent("input.type.compose"))) {
+      this.start = null;
+    }
+  }
+}, {
+  eventHandlers: {
+    compositionstart(_event, view) {
+      keepMainSelectionOnly(view);
+      this.start = view.state.selection.main.empty ? null : view.state;
+    },
+    compositionend(event, view) {
+      const start = this.start;
+      this.start = null;
+      if (!start || event.data !== "") return;
+      const { from, to } = start.selection.main;
+      // Never replace a partial commit or duplicate text restored by the IME.
+      if (!view.state.doc.eq(start.doc.replace(from, to, Text.empty))) return;
+      view.dispatch({
+        changes: { from, insert: start.doc.slice(from, to) },
+        selection: start.selection,
+        userEvent: "input.type.compose",
+        filter: false
+      });
+    }
+  }
+});
+
 const appendsRange = (event: MouseEvent) =>
   /Mac|iPhone|iPad/.test(navigator.platform) ? event.metaKey : event.ctrlKey;
 
@@ -143,12 +176,12 @@ export const thoughtRailSelectionPolicy: Extension = [
   selectionPolicyFilter,
   appendRangeByPointer,
   Prec.highest([
+    preserveCompositionSelection,
     EditorView.domEventHandlers({
       keydown(event, view) {
         // IME keys (keyCode 229) start a composition in the main passage only.
         return event.keyCode === 229 || event.key === "Process" ? keepMainSelectionOnly(view) : false;
       },
-      compositionstart: (_event, view) => keepMainSelectionOnly(view),
       beforeinput(event, view) {
         return event.inputType.startsWith("insert") ? keepMainSelectionOnly(view) : false;
       },
