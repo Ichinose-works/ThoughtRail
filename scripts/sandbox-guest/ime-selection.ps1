@@ -111,7 +111,7 @@ function Select-Passage {
     Type-Shortcut '^{HOME}{RIGHT 6}+({LEFT}{LEFT})'
     Need ((Read-Editor).selected -eq '渡船') 'Could not make backward selection'
 }
-function Cancel-Selection($mode) {
+function Cancel-Selection($mode, [switch]$Closing) {
     Select-Passage
     $before=Observe 'selected'
     Need ($before.hits -eq 0 -and $before.body.StartsWith('第一段：渡船的汽笛')) 'Wrong sample or input panel already open'
@@ -128,15 +128,16 @@ function Cancel-Selection($mode) {
         $ni=Observe 'retry-ni'
     }
     Need ($ni.hits -gt 2) 'No ni candidate. Check Microsoft Pinyin and the desktop.'
-    Need ($ni.body -eq $before.body.Replace('渡船','ni')) 'Candidate not composing inline in the selected editor'
+    Expect ($ni.body -eq $before.body.Replace('渡船','ni')) 'Unexpected text while composing ni'
     Tap 8
     $n=Observe 'n'
-    Need ($n.hits -gt 2 -and $n.body -eq $before.body.Replace('渡船','n')) 'Expected intermediate n candidate'
+    Need ($n.hits -gt 2) 'Expected intermediate n candidate'
+    Expect ($n.body -eq $before.body.Replace('渡船','n')) 'Unexpected text after one backspace'
     Tap 8
     $end=Observe 'cancel'
     Need ($end.hits -eq 0) 'Input panel did not close'
     Expect ($end.body -eq $before.body -and $end.selected -eq '渡船') 'Cancellation lost text or selection'
-    if ($mode -ne 'quick') {
+    if (!$Closing -and $mode -ne 'quick') {
         Type-Shortcut '+{RIGHT}'
         Expect ((Read-Editor).selected -eq '船') 'Selection direction changed'
         Type-Shortcut '+{LEFT}'
@@ -164,17 +165,15 @@ function Test-Cancel($mode) {
     Tap 78
     Tap 73
     $retry=Observe 'again'
-    Need ($retry.hits -gt 2 -and $retry.body -eq $before.body.Replace('渡船','ni')) 'No inline candidate on retry'
+    Need ($retry.hits -gt 2) 'No candidate on retry'
+    Expect ($retry.body -eq $before.body.Replace('渡船','ni')) 'Retry changed surrounding text'
     Tap 49
     Start-Sleep -Milliseconds 420
     $committed=Observe 'commit'
     Need (!$committed.hits) 'Candidate not committed. Check first-run prompts.'
-    $prefix='第一段：'
-    Need ($committed.body.StartsWith($prefix) -and $committed.body.Length -gt $prefix.Length) 'Cannot identify selected candidate'
-    $word=$committed.body.Substring($prefix.Length,1)
-    Need ($word -match '^[一-鿿]$') 'Expected a single Chinese character from the first candidate'
-    Expect ($committed.body -eq $before.body.Replace('渡船',$word)) 'Commit changed surrounding text'
-    Wait-Saved ($source.body.Replace('渡船',$word))
+    # First candidate for ni in a fresh Microsoft Pinyin profile. See the "again" screenshot.
+    Expect ($committed.body -eq $before.body.Replace('渡船','你')) 'Expected only the selection to be replaced by 你'
+    Wait-Saved ($source.body.Replace('渡船','你'))
     Type-Shortcut '^z'
     Expect ((Read-Editor).body -eq $before.body) 'Undo after commit failed'
     Type-Shortcut '^y'
@@ -202,6 +201,14 @@ function Test-Cancel($mode) {
         Expect ((Read-Editor).body -eq $before.body) 'Could not undo previous edit'
         Wait-Saved $source.body
     }
+    # A later successful edit can hide a bad save on cancellation. Close with no intervening input.
+    $beforeClose=Cancel-Selection "$mode-close" -Closing
+    Stop-Sample
+    Expect ((Stored).body -eq $source.body) "$mode cancellation changed saved text on close"
+    $report.stage='reopen'
+    Start-Sample
+    Focus-Editor
+    Expect ((Stored).body -eq $source.body -and (Read-Editor).body -eq $beforeClose.body) "$mode cancellation changed reopened text"
     $report.completed+=$mode
 }
 function Start-Sample {
@@ -303,18 +310,13 @@ public static class ImeProbe {
     $env:WEBVIEW2_USER_DATA_FOLDER="$dir\webview"
     Start-Sample
     Test-Cancel 'single'
-    foreach($switch in @(@('快速记录模式','quick'),@('返回标准视图','single'),@('一图流','flow'))) {
+    foreach($switch in @(@('快速记录模式','quick'),@('一图流','flow'))) {
         $button=Find-Control $switch[0]
         Need $button "Missing view switch $($switch[0])"
         Click-Control $button
         Start-Sleep -Milliseconds 650
-        if($switch[1] -ne 'single'){Test-Cancel $switch[1]}
+        Test-Cancel $switch[1]
     }
-    Stop-Sample
-    $report.stage='reopen'
-    Start-Sample
-    Focus-Editor
-    Expect ((Stored).body -eq $source.body -and (Read-Editor).body -eq $report.checks[0].body) 'Reopened text changed'
     Stop-Sample
     Need (($report.completed -join ',') -eq 'single,quick,flow') 'Incomplete coverage'
     $report.status='passed'
