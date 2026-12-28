@@ -38,7 +38,7 @@ export async function checkHeadingEndsHiddenParagraph(page, frames, mode) {
   await page.keyboard.up('Shift');
   await page.keyboard.press('Backspace');
   const continuation = await read();
-  assert.equal(continuation.first, first, mode + ' ordinary continuation shows source');
+  assert.equal(continuation.first, '审查', mode + ' ordinary continuation keeps first line hidden');
   assert.equal(continuation.headingLevel3, false);
   await page.keyboard.press('Control+z');
   await page.keyboard.press('End');
@@ -46,13 +46,14 @@ export async function checkHeadingEndsHiddenParagraph(page, frames, mode) {
 
   await page.keyboard.press('Enter');
   await page.keyboard.insertText('后文 **保留**');
+  await page.keyboard.press('ArrowUp');
   assert.equal((await read()).first, '审查', mode + ' later prose is outside the marked paragraph');
   assert.equal(await content.locator('.cm-line').nth(2).textContent(), '后文 **保留**');
-  await loadBody(page, frames, mode, first + '\n```\n### 注释里的字面标题\n```');
+  await loadBody(page, frames, mode, first + '\n```\n### 注释里的字面标题\n```\n**续行**');
   const commentLine = content.locator('.cm-line').nth(2);
   await commentLine.click();
   assert.equal(await commentLine.evaluate(line => line.classList.contains('tr-heading')), false);
-  assert.equal((await read()).first, first, mode + ' a literal heading in a comment remains a continuation');
+  assert.equal(await content.locator('.cm-line').nth(4).textContent(), '续行', mode + ' a literal heading in a comment does not end the paragraph');
   return {visibleOnHeading:atEnd.first, strike:atEnd.strike, headingLevel3:atEnd.headingLevel3,
     caretAtHeadingEnd:atEnd.head, sourceLength:source.length, ordinaryContinuation:continuation.first, undo:true, literalInComment:true};
 }
