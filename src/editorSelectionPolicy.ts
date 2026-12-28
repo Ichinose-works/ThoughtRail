@@ -92,6 +92,7 @@ export function keepMainSelectionOnly(view: EditorView): false {
 // last letter leaves a deletion even though the IME committed nothing.
 const preserveCompositionSelection = ViewPlugin.fromClass(class {
   start: EditorState | null = null;
+  destroy() { this.start = null; }
   update(update: ViewUpdate) {
     if (this.start && update.transactions.some(tr => tr.docChanged && !tr.isUserEvent("input.type.compose"))) {
       this.start = null;
@@ -104,17 +105,22 @@ const preserveCompositionSelection = ViewPlugin.fromClass(class {
       this.start = view.state.selection.main.empty ? null : view.state;
     },
     compositionend(event, view) {
+      if (event.data !== "") this.start = null;
       const start = this.start;
-      this.start = null;
-      if (!start || event.data !== "") return;
-      const { from, to } = start.selection.main;
-      // Never replace a partial commit or duplicate text restored by the IME.
-      if (!view.state.doc.eq(start.doc.replace(from, to, Text.empty))) return;
-      view.dispatch({
-        changes: { from, insert: start.doc.slice(from, to) },
-        selection: start.selection,
-        userEvent: "input.type.compose",
-        filter: false
+      if (!start) return;
+      // CodeMirror may have queued the final DOM change in its compositionend observer.
+      queueMicrotask(() => {
+        if (this.start !== start || view.compositionStarted) return;
+        this.start = null;
+        const { from, to } = start.selection.main;
+        // Never replace a partial commit or duplicate text restored by the IME.
+        if (!view.state.doc.eq(start.doc.replace(from, to, Text.empty))) return;
+        view.dispatch({
+          changes: { from, insert: start.doc.slice(from, to) },
+          selection: start.selection,
+          userEvent: "input.type.compose",
+          filter: false
+        });
       });
     }
   }

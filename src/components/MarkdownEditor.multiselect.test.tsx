@@ -172,6 +172,20 @@ it("types, composes and completes only in the main passage and drops the others"
   expect(body()).toBe("替 乙乙乙 替 丁丁丁");
 });
 
+it("restores the selection when compositionend precedes CodeMirror's final DOM flush", async () => {
+  const { view, body } = await mount("甲原文乙");
+  await select(view, [3, 1]);
+  await act(async () => {
+    view.contentDOM.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    view.dispatch(view.state.replaceSelection("n"), { userEvent: "input.type.compose.start" });
+    const { node, offset } = view.domAtPos(1);
+    (node as Text).deleteData(offset, 1);
+    view.contentDOM.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "" }));
+  });
+  expect(body()).toBe("甲原文乙");
+  expect(view.state.selection.main).toMatchObject({ anchor: 3, head: 1 });
+});
+
 it("collapses to the main passage before keyboard, IME, paste and drop input reaches the editor", async () => {
   const { view, body } = await mount();
   const events: [string, () => Event][] = [
