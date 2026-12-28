@@ -37,6 +37,15 @@ function Focus-Editor {
         Start-Sleep -Milliseconds 800
         Click-Control (Find-Control "$title 正文")
     }
+    # A fresh guest can keep its login layout even after the default TIP changes.
+    if (![ImeProbe]::IsChinese($hwnd)) {
+        Need ([SessionWindow]::GetForegroundWindow() -eq $hwnd -and
+            [Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq "$title 正文") 'Cannot switch layout outside the editor'
+        [ImeProbe]::SwitchLayout()
+        Start-Sleep -Milliseconds 1250
+        if (![ImeProbe]::IsChinese($hwnd)) { Save-Screen 'layout' }
+        Check-Focus
+    }
 }
 function Click-Control($control) {
     $pt=New-Object 'SessionWindow+Point'
@@ -234,13 +243,35 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 public static class ImeProbe {
     [DllImport("user32")] public static extern void keybd_event(byte v,byte s,uint f,UIntPtr x);
+    public static void SwitchLayout() {
+        // The dedicated guest has two layouts. Win+Space selects the other one.
+        keybd_event(0x5B, 0x5B, 1, UIntPtr.Zero);
+        try {
+            System.Threading.Thread.Sleep(120);
+            keybd_event(0x20, 0x39, 0, UIntPtr.Zero);
+            System.Threading.Thread.Sleep(100);
+            keybd_event(0x20, 0x39, 2, UIntPtr.Zero);
+            System.Threading.Thread.Sleep(300);
+        } finally { keybd_event(0x5B, 0x5B, 3, UIntPtr.Zero); }
+    }
     [DllImport("user32")] public static extern uint MapVirtualKey(uint v,uint m);
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h,out int pid);
     [DllImport("user32")] static extern IntPtr WindowFromPoint(Point p);
     [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint tid);
+    [StructLayout(LayoutKind.Sequential)]
+    struct GuiThreadInfo {
+        public int size, flags;
+        public IntPtr active, focus, capture, menu, move, caret;
+        public Rectangle caretRect;
+    }
+    [DllImport("user32")] static extern bool GetGUIThreadInfo(uint tid, ref GuiThreadInfo info);
     public static bool IsChinese(IntPtr h) {
+        // WebView2 can own the keyboard focus on a different thread from the host window.
+        var info = new GuiThreadInfo { size = Marshal.SizeOf(typeof(GuiThreadInfo)) };
+        if (!GetGUIThreadInfo(0, ref info) || info.active != h || info.focus == IntPtr.Zero)
+            throw new InvalidOperationException("Cannot locate the focused keyboard target");
         int pid;
-        return (GetKeyboardLayout(GetWindowThreadProcessId(h,out pid)).ToInt64() & 65535)==0x0804;
+        return (GetKeyboardLayout(GetWindowThreadProcessId(info.focus,out pid)).ToInt64() & 65535)==0x0804;
     }
     // TextInputHost spans the desktop even when hidden. Count only hit-testable points.
     public static int Hits(int[] ids,Rectangle r) {
