@@ -25,7 +25,7 @@ try {
   await page.locator(".cm-content").waitFor();
   const snapshots = () => page.evaluate(() => window.maintenanceProbe.snapshot());
   const setText = async text => { await page.evaluate(text => window.maintenanceProbe.setText(text), text); await page.waitForFunction(text => window.maintenanceProbe.snapshot().some(item => item.body === text), text); };
-  for (const text of ["```注释\n续行```\n普通正文", "```注释``` 普通正文", "```一```间隔```二```\n正文", "```未闭合\n**文字**", "“正文” 与「文字」"]) {
+  for (const text of ["```注释\n续行```\n普通正文", "```注释``` 普通正文", "```一```间隔```二```\n正文", "```未闭合\n文字", "“正文” 与「文字」", "`123测试`\n`测试文本`"]) {
     await setText(text);
     const styles = await page.locator(".cm-content").evaluate(el => {
       const font = node => { const style = getComputedStyle(node); return [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle]; };

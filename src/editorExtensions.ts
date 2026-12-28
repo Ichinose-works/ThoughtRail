@@ -28,7 +28,7 @@ import {
   type ViewUpdate,
   WidgetType
 } from "@codemirror/view";
-import { tags } from "@lezer/highlight";
+import { styleTags, tags } from "@lezer/highlight";
 import {
   buildThoughtRailFootnoteInsertion,
   findThoughtRailFootnoteAt,
@@ -51,7 +51,13 @@ import { resourceSourceVisible, resourceSelectionLayoutChanged } from "./resourc
 import { bindResourceObject } from "./resourceObject";
 import { applyLinePrefix } from "./linePrefixExtensions";
 
-const ordinaryMarkdownParser = markdown({ extensions: { remove: ["SetextHeading"] } }).language.parser;
+const ordinaryMarkdownParser = markdown({
+  extensions: {
+    remove: ["SetextHeading"],
+    // Inline code follows the body font. Keep monospace for code blocks.
+    props: [styleTags({ InlineCode: [] })]
+  }
+}).language.parser;
 export const thoughtRailMarkdownLanguage = markdown({
   addKeymap: false,
   extensions: {
