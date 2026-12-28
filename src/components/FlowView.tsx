@@ -257,6 +257,9 @@ export function FlowView({
         imageHeightLimit: sameImageHeightLimit(previous.imageHeightLimit, limit) ? previous.imageHeightLimit : limit };
       if (previous.imageHeightLimit !== textGeometry.current.imageHeightLimit || previous.width !== textGeometry.current.width || previousEndSpace !== endSpaceHeight.current) {
         virtualizer.measure();
+        // Recompute from estimates first. Otherwise a card whose height did not change
+        // looks up to date, keeps the estimate and is overlapped by the next one.
+        virtualizer.getTotalSize();
         for (const card of element.querySelectorAll<HTMLElement>("[data-index]")) virtualizer.measureElement(card);
       }
     };

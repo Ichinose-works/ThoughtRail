@@ -293,6 +293,8 @@ export function SideDraftPanel(props: Props) {
           const last = tabBook.last(targetKey);
           if (!last || last === initialExcerptTarget || last === affected.id) tabBook.remember(targetKey,affected.id);
           current.current.notice(`${action.ranges.length > 1 ? `${action.ranges.length} 段` : ""}选中文字已${action.moveText ? "剪切到" : "复制到"}《${affected.name}》`);
+        } else if (action.kind === "transfer") {
+          current.current.notice(`全文已移到侧稿《${affected.name}》，原正文已清空。可在「更多」里撤回`);
         } else if (action.kind === "rename") {
           if (tabBook.get(targetKey).active === affected.id) tabBook.remember(targetKey,affected.id);
         }

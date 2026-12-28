@@ -110,10 +110,10 @@ export function HistoryRestorePreview({
     [currentBody, revision.body]
   );
   const metadataChanges = [
-    currentTitle !== revision.title ? `标题将恢复为“${revision.title}”` : null,
-    currentKind !== revision.kind ? `类型将恢复为“${revision.kind}”` : null,
+    currentTitle !== revision.title ? `标题将恢复为「${revision.title}」` : null,
+    currentKind !== revision.kind ? `类型将恢复为「${revision.kind}」` : null,
     currentFolderId !== revision.folderId
-      ? "普通文件夹归属将恢复到当时位置；原文件夹不存在时进入“未整理”"
+      ? "普通文件夹归属将恢复到当时位置；原文件夹不存在时进入「未整理」"
       : null
   ].filter((change): change is string => Boolean(change));
   const hasChanges = diff.changeCount > 0 || metadataChanges.length > 0;
@@ -210,7 +210,7 @@ export function HistoryDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">正文与标题历史</span>
+            <span className="vault-dialog__eyebrow">文档历史</span>
             <h2 id="history-dialog-title">{documentTitle}</h2>
           </div>
           <button type="button" className="dialog-close" aria-label="关闭历史版本" onClick={onClose} disabled={loading}><Icon name="close" size={18} /></button>
@@ -301,23 +301,21 @@ export function HistoryDialog({
             );
           })}
           {section === "title" && !loading && !error && titleRevisions.length === 0 && (
-            <div className="dialog-message">尚无标题历史。AI 或人工修改标题后会在这里保留旧标题。</div>
+            <div className="dialog-empty"><Icon name="history" size={28} /><strong>尚无标题历史</strong><span>AI 或人工修改标题后会在这里保留旧标题。</span></div>
           )}
           {section === "title" && !loading && !error && titleRevisions.map((revision) => (
             <article className="revision-card title-revision-card" key={revision.id}>
               <header>
                 <div>
-                  <strong>{revisionTime(revision.createdAt)}</strong>
-                  <span>{titleRevisionReason(revision.reason)}</span>
+                  <strong>{revision.title}</strong>
+                  <span>{revisionTime(revision.createdAt)} · {titleRevisionReason(revision.reason)}</span>
                 </div>
                 <button type="button" onClick={() => onRestoreTitle(revision.id)}>恢复此标题</button>
               </header>
-              <p>{revision.title}</p>
-              <footer>只恢复标题；正文、文件夹和标签保持不变。</footer>
             </article>
           ))}
           {section === "organization" && !loading && !error && organizationRevisions.length === 0 && (
-            <div className="dialog-message">尚无整理历史。人工整理、AI 整理和标签融合前都会保留快照。</div>
+            <div className="dialog-empty"><Icon name="tag" size={28} /><strong>尚无整理历史</strong><span>人工整理、AI 整理和标签融合前都会保留快照。</span></div>
           )}
           {section === "organization" && !loading && !error && organizationRevisions.map((revision) => (
             <article className="revision-card organization-revision-card" key={revision.id}>
@@ -341,7 +339,9 @@ export function HistoryDialog({
           ))}
         </div>
         <footer className="vault-dialog__footer">
-          正文恢复先确认红绿差异；正式恢复前会保存当前版本，因此可以再次撤回。
+          {section === "body" ? "恢复正文前先看红绿差异；当前版本会先存入历史，可以再换回来。"
+            : section === "title" ? "只恢复标题；正文、文件夹和标签保持不变。"
+              : "只恢复类型、系列和标签；标题和正文保持不变。"}
         </footer>
       </section>
     </div>

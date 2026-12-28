@@ -24,6 +24,10 @@ try{
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.flowProbe);
  const frames=()=>page.evaluate(async()=>{for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);});await frames();
  const state=()=>page.evaluate(()=>{const s=document.querySelector('.flow-scroll'),r=s.getBoundingClientRect();return{top:s.scrollTop,height:s.scrollHeight,viewport:s.clientHeight,width:s.clientWidth,x:r.right-7,y:r.top,left:r.left,bottom:r.bottom,cards:document.querySelectorAll('.flow-card').length,visible:[...document.querySelectorAll('.flow-card')].filter(c=>{const q=c.getBoundingClientRect();return q.bottom>r.top&&q.top<r.bottom}).map(c=>c.dataset.reorderDocumentId)};});
+ // Narrowing the window re-lays out every card, including those whose height stays the same.
+ for(const width of [900,1300,980,1100]){await page.setViewportSize({width,height:820});await frames();await frames();
+  const gaps=await page.evaluate(()=>{const r=[...document.querySelectorAll('.flow-card')].map(e=>e.getBoundingClientRect()).sort((a,b)=>a.top-b.top);return r.slice(1).map((x,i)=>x.top-r[i].bottom);});
+  assert.ok(gaps.every(gap=>gap>=11),`cards overlap at ${width}px: ${gaps}`);}
  for(const phase of ['cold','warm']){
   if(phase==='cold')await page.evaluate(()=>window.flowProbe.delay());
   const start=await state();

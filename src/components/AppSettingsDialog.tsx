@@ -337,7 +337,7 @@ export function AppSettingsDialog({
                     <ToggleRow label="自动删除首次关闭时仍为空白的草稿" checked={editorPreferences.autoDiscardClearedDrafts}
                       hint="只清理没有正文、没有改过标题也没整理过的新稿，连同历史一起删除，不进回收站。最后一个窗口或标签关闭时判断；留下来的草稿永久退出自动删除资格。"
                       onToggle={onToggleAutoDiscardDrafts} />
-                    <ToggleRow label="在“已解决”内新建时使用母文件夹" checked={!!editorPreferences.createOutsideResolved}
+                    <ToggleRow label="在「已解决」内新建时使用母文件夹" checked={!!editorPreferences.createOutsideResolved}
                       onToggle={() => onPreferenceToggle?.("createOutsideResolved")} />
                   </SettingsGroup>
                   <SettingsGroup title="拟定标题">

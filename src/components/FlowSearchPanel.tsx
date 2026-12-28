@@ -98,7 +98,7 @@ export function FlowSearchPanel({
   useEffect(() => {
     if (!open || !focusRequest) return;
     const frame = requestAnimationFrame(() => {
-      const target = focusRequest.action === "replace"
+      const target = focusRequest.action === "replace" && searchInputRef.current?.value
         ? replaceInputRef.current
         : searchInputRef.current;
       target?.focus();
@@ -147,7 +147,7 @@ export function FlowSearchPanel({
     <FloatingSearchPanel open={open} title="一图流搜索替换" replaceExpanded={replaceExpanded}
       onReplaceExpandedChange={onReplaceExpandedChange} onClose={onClose}
       onReady={() => {
-        const field = focusRequest?.action === "replace" ? replaceInputRef.current : searchInputRef.current;
+        const field = focusRequest?.action === "replace" && searchInputRef.current?.value ? replaceInputRef.current : searchInputRef.current;
         field?.focus(); field?.select();
       }}>
     <section
@@ -155,6 +155,7 @@ export function FlowSearchPanel({
       aria-label="一图流搜索替换"
     >
       <div className="flow-search-panel__query">
+        <span className="search-field-label" aria-hidden="true">查找</span>
         <input
           ref={searchInputRef}
           type="search"
@@ -182,10 +183,31 @@ export function FlowSearchPanel({
         <span className="flow-search-panel__count" aria-live="polite">
           {!query ? "请输入查找内容" : scope === "text" && !selectionScope?.range ? "选区已失效" : preview.matches.length === 0
             ? "没有匹配"
-            : `${Math.max(0, currentMatchIndex) + 1} / ${preview.matchCount} 处`}
+            : `${Math.max(0, currentMatchIndex) + 1} / ${preview.matchCount} 处 · ${new Set(preview.matches.map(match => match.documentId)).size} 篇`}
         </span>
       </div>
 
+      {replaceExpanded && (
+        <div className="flow-search-panel__replace">
+          <span className="search-field-label" aria-hidden="true">替换</span>
+          <input
+            ref={replaceInputRef}
+            autoComplete="off"
+            value={replacement}
+            aria-label="替换为"
+            placeholder="替换为"
+            onChange={(event) => setReplacement(event.target.value)}
+          />
+          <button
+            type="button"
+            disabled={preview.replacements.length === 0 || busy}
+            onClick={requestReplaceAll}
+          >
+            {busy ? "正在安全替换…" : "全部替换"}
+          </button>
+          <span className="flow-search-panel__safety">执行前确认；整批失败时不会保留部分修改</span>
+        </div>
+      )}
       <div className="flow-search-panel__options">
         <label><input type="radio" name="flow-search-scope" checked={scope === "text"}
           disabled={scope !== "text" && !selectionScope?.range} onChange={() => setScope("text")} />仅选区（当前卡片）</label>
@@ -216,31 +238,9 @@ export function FlowSearchPanel({
           />
           区分大小写
         </label>
-        <span>{query && preview.matchCount ? `${preview.matchCount} 处 · ${new Set(preview.matches.map(match => match.documentId)).size} 篇` : ""}</span>
         {scope === "text" && !selectionScope?.range && <span role="status">选区已失效，请重新选择后打开查找</span>}
       </div>
 
-      {replaceExpanded && (
-        <div className="flow-search-panel__replace">
-          <input
-            ref={replaceInputRef}
-            autoComplete="off"
-            value={replacement}
-            aria-label="替换为"
-            placeholder="替换为"
-            onChange={(event) => setReplacement(event.target.value)}
-          />
-          <button
-            type="button"
-            className="is-primary"
-            disabled={preview.replacements.length === 0 || busy}
-            onClick={requestReplaceAll}
-          >
-            {busy ? "正在安全替换…" : "全部替换"}
-          </button>
-          <span className="flow-search-panel__safety">执行前确认；整批失败时不会保留部分修改</span>
-        </div>
-      )}
       {error ? <div className="flow-search-panel__message is-error" role="alert">{error}</div>
         : <OperationNotice notice={notice} className="flow-search-panel__message" />}
     </section>

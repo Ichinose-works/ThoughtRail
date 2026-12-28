@@ -64,7 +64,7 @@ export function TagManagerDialog({
   const confirmMerge = () => {
     if (!source || !target || source.id === target.id) return;
     const confirmed = window.confirm(
-      `将“#${source.name}”融合进“#${target.name}”？\n\n旧名称会成为别名，${source.documentCount} 篇文档会改用目标规范标签。可以在下方历史中撤回，但融合后又修改过的文档不会被强行覆盖。`
+      `将「#${source.name}」融合进「#${target.name}」？\n\n旧名称会成为别名，${source.documentCount} 篇文档会改用目标规范标签。可以在下方历史中撤回，但融合后又修改过的文档不会被强行覆盖。`
     );
     if (confirmed) onMerge(source.id, target.id);
   };
@@ -140,7 +140,7 @@ export function TagManagerDialog({
                         <button
                           type="button"
                           aria-label={`移除别名 ${alias}`}
-                          title={`移除别名“${alias}”`}
+                          title={`移除别名「${alias}」`}
                           disabled={busy}
                           onClick={() => onRemoveAlias(managedTag.id, alias)}
                         >

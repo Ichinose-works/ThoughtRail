@@ -53,9 +53,14 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.querySelectorAll(".floating-search-panel")).toHaveLength(1);
   });
-  it("renders no panel while closed and focuses replacement text instead of a scope radio", async () => {
+  it("renders no panel while closed and focuses the text field to fill next instead of a scope radio", async () => {
     await mount(false);
     expect(document.querySelector(".floating-search-panel")).toBeNull();
+    await click(document.querySelector("button")!); await frames();
+    // Nothing to look for yet, so the replacement field would be the wrong place to type.
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("搜索当前一图流");
+    await type("搜索当前一图流", "needle");
+    await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     await click(document.querySelector("button")!); await frames();
     expect(document.activeElement?.getAttribute("aria-label")).toBe("替换为");
   });

@@ -190,7 +190,7 @@ export function AiSettingsDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">每项任务可以用不同的提供器和模型</span>
+            <span className="vault-dialog__eyebrow">每项任务可以用不同的提供器和模型，本机与云端可以混用</span>
             <h2 id="ai-settings-title">AI 与提示词</h2>
           </div>
           <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭 AI 设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
@@ -198,14 +198,9 @@ export function AiSettingsDialog({
         <div className="vault-dialog__body ai-settings-body">
           {notice}
           {error && <div className="ai-inline-error" role="alert">{error}</div>}
-          <section className="ai-provider-section" aria-labelledby="task-models-title">
-            <div className="semantic-index-heading">
-              <div>
-                <strong id="task-models-title">任务与模型</strong>
-                <span>为每项任务选择提供器和模型，可以混用本机与云端。</span>
-              </div>
-            </div>
-            <div className="ai-task-model-grid">
+          <section className="settings-group" aria-labelledby="task-models-title">
+            <h4 id="task-models-title">任务与模型</h4>
+            <div className="settings-rows ai-task-model-grid">
               {taskRows.map((task) => {
                 const localModels = models.map((model) => ({
                   name: model.name,
@@ -233,21 +228,21 @@ export function AiSettingsDialog({
                       </select>
                     </label>
                     <div className="ai-settings-model-field">
+                      <label htmlFor={`ai-default-model-${task.kind}`}>模型</label>
                       <div>
-                        <label htmlFor={`ai-default-model-${task.kind}`}>模型</label>
-                        {onPickModel && <button type="button" aria-haspopup="menu" aria-expanded="false"
+                        <input
+                          id={`ai-default-model-${task.kind}`}
+                          value={task.model}
+                          list={listId}
+                          spellCheck={false}
+                          onChange={(event) => task.onModelChange(event.target.value)}
+                          placeholder={missingCredential ? "先在下方保存 API 密钥" : "输入或选择模型 ID"}
+                        />
+                        {onPickModel && <button type="button" aria-label={`为${TASK_LABELS[task.kind]}选择模型`} aria-haspopup="menu" aria-expanded="false"
                           onClick={event => onPickModel(task.kind, event.currentTarget)}>
-                          搜索并选择默认模型
+                          选择…
                         </button>}
                       </div>
-                      <input
-                        id={`ai-default-model-${task.kind}`}
-                        value={task.model}
-                        list={listId}
-                        spellCheck={false}
-                        onChange={(event) => task.onModelChange(event.target.value)}
-                        placeholder={missingCredential ? "先在下方保存 API 密钥" : "输入或选择模型 ID"}
-                      />
                       <datalist id={listId}>
                         {availableModels.map((model) => (
                           <option
@@ -385,10 +380,10 @@ export function AiSettingsDialog({
               })}
             </div>
           </section>
-          <section className="ai-provider-section" aria-labelledby="ollama-provider-title">
+          <section className="settings-group" aria-labelledby="ollama-provider-title">
             <div className="semantic-index-heading">
               <div>
-                <strong id="ollama-provider-title">本机 Ollama</strong>
+                <h4 id="ollama-provider-title">本机 Ollama</h4>
                 <span>正文只在本机处理；语义检索始终使用这里的向量模型。</span>
               </div>
               <span className={`ai-connection-state is-${connectionState}`}>
@@ -401,6 +396,7 @@ export function AiSettingsDialog({
                       : "尚未检查"}
               </span>
             </div>
+            <div className="ai-provider-section">
             <label className="ai-setting-field">
               <span>服务地址</span>
               <input
@@ -418,14 +414,16 @@ export function AiSettingsDialog({
                 {checking ? "检查中" : "检查连接"}
               </button>
             </div>
+            </div>
           </section>
-          <section className="ai-provider-section" aria-labelledby="cloud-credentials-title">
+          <section className="settings-group" aria-labelledby="cloud-credentials-title">
             <div className="semantic-index-heading">
               <div>
-                <strong id="cloud-credentials-title">云端 API 密钥</strong>
+                <h4 id="cloud-credentials-title">云端 API 密钥</h4>
                 <span>密钥写入 Windows 凭据管理器；保存后输入框立即清空，前端不能读取原值。</span>
               </div>
             </div>
+            <div className="ai-provider-section">
             <div className="ai-credential-list">
               {CLOUD_PROVIDERS.map((provider) => {
                 const busy = cloudBusyProvider === provider;
@@ -497,11 +495,12 @@ export function AiSettingsDialog({
             <div className="ai-setting-help">
               选择云端提供器并主动运行任务时，相应正文会发送给该提供器；自动保存、关键词搜索和本地向量检索不会外发正文。
             </div>
+            </div>
           </section>
-          <section className="semantic-index-settings" aria-labelledby="semantic-index-title">
+          <section className="settings-group" aria-labelledby="semantic-index-title">
             <div className="semantic-index-heading">
               <div>
-                <strong id="semantic-index-title">本地语义检索</strong>
+                <h4 id="semantic-index-title">本地语义检索</h4>
                 <span>可关闭、可删除重建的缓存；正文不存放在索引里作为唯一副本。</span>
               </div>
               <label className="semantic-index-toggle">
@@ -514,6 +513,7 @@ export function AiSettingsDialog({
                 默认启用混合检索
               </label>
             </div>
+            <div className="ai-provider-section">
             <label className="ai-setting-field">
               <span>向量模型</span>
               <input value={settings.embeddingModel} list="ai-embedding-models"
@@ -601,6 +601,7 @@ export function AiSettingsDialog({
               >
                 删除索引
               </button>
+            </div>
             </div>
           </section>
           <p className="settings-note">设置只保存在这台电脑，云端密钥存于 Windows 凭据管理器。AI 不可用时，写作、保存和关键词搜索照常使用。</p>

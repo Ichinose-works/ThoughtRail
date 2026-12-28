@@ -28,14 +28,14 @@ describe("FlowView empty range", () => {
         onChange={vi.fn()}
         emptyState={(
           <WorkspaceEmptyState
-            title="“故事”中还没有文档"
+            title="「故事」中还没有文档"
             description="可以导入已有文本。"
           />
         )}
       />
     );
 
-    expect(markup).toContain("“故事”中还没有文档");
+    expect(markup).toContain("「故事」中还没有文档");
     expect(markup).toContain("共 0 字");
     expect(markup).not.toContain("flow-scroll");
     expect(markup).not.toContain("overview-rail");

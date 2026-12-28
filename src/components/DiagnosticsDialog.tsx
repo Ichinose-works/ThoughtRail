@@ -23,7 +23,7 @@ function IncidentRows({ incidents, checked, busy, onCheck, onDetail }: {
       <td><input type="checkbox" aria-label={`选择 ${time(incident.firstMs)} 的记录`} checked={checked.has(incident.id)} disabled={busy}
         onChange={event => onCheck(incident.id, event.target.checked)} /></td>
       <td>{time(incident.firstMs)}{span >= 1000 && <small>持续 {formatDuration(span)}</small>}</td>
-      <td>{incidentHeadline(incident)}{incident.notes.map((note, i) => <small key={i}>“{note}”</small>)}{incident.operations.length > 0 && <small>{incident.operations.join(" · ")}</small>}</td>
+      <td>{incidentHeadline(incident)}{incident.notes.map((note, i) => <small key={i}>「{note}」</small>)}{incident.operations.length > 0 && <small>{incident.operations.join(" · ")}</small>}</td>
       <td>{incident.appVersion}{incident.build === "development" && <small>开发版</small>}</td>
       <td><button type="button" disabled={busy} onClick={() => onDetail(incident)}>详情</button></td>
     </tr>;

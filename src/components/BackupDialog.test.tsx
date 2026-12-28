@@ -39,8 +39,8 @@ describe("BackupDialog", () => {
     expect(markup).toContain("整库副本，用于出错后找回");
     expect(markup).toContain("数据库备份");
     expect(markup).toContain("导出整个想法库");
-    expect(markup).toContain("只按普通文件夹结构导出，每篇文档仅出现一次");
-    expect(markup).toContain("Markdown 导出不能替代数据库灾难恢复备份");
+    expect(markup).toContain("按普通文件夹导出为 Markdown，每篇只出现一次");
+    expect(markup).toContain("不能代替上面的备份");
     expect(markup).toContain("已导出 3/3 篇");
   });
 

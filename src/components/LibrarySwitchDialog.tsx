@@ -234,7 +234,7 @@ export function LibrarySwitchDialog({
                   </span>
                 </button>
                 {onRelocate && canRelocateLibrary(library) && <button type="button" className="library-relocate-action" disabled={busy || loading}
-                  onClick={() => onRelocate(library)}>重新定位“{library.name ?? "该想法库"}”…</button>}
+                  onClick={() => onRelocate(library)}>重新定位「{library.name ?? "该想法库"}」…</button>}
                 </div>
               );
             })}

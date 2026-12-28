@@ -236,8 +236,8 @@ export function WorkspaceWindows({ overview, currentDocumentId, showDraftTitles 
       <header className="vault-dialog__header"><h2>窗口</h2>
         <div className="workspace-board-tools">
           <MenuButton label="置顶文档" disabled={!overview || busy} actions={pinActions}
-            search={pins.length > 8 ? "查找置顶文档" : undefined}>置顶文档</MenuButton>
-          <MenuButton label="更多窗口操作" disabled={!overview || busy} actions={moreActions}>更多</MenuButton>
+            search={pins.length > 8 ? "查找置顶文档" : undefined}>置顶文档<Icon name="chevronDown" size={12} /></MenuButton>
+          <MenuButton label="更多窗口操作" disabled={!overview || busy} actions={moreActions}><Icon name="more" size={18} /></MenuButton>
           <button className="dialog-close" type="button" aria-label="关闭窗口面板" onClick={dismiss}><Icon name="close" size={18} /></button>
         </div>
       </header>

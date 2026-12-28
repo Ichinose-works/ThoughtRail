@@ -71,7 +71,7 @@ describe("HistoryDialog", () => {
     expect(markup).toContain("当时正文");
     expect(markup).toContain("查看差异");
     expect(markup).toContain("相同正文共记录 2 次");
-    expect(markup).toContain("正文恢复先确认红绿差异");
+    expect(markup).toContain("恢复正文前先看红绿差异");
   });
 
   it("renders exact restore direction, metadata changes and a confirmation action", () => {
@@ -102,8 +102,8 @@ describe("HistoryDialog", () => {
     expect(markup).toContain("恢复前确认差异");
     expect(markup).toContain("<del>当前</del>");
     expect(markup).toContain("<ins>历史</ins>");
-    expect(markup).toContain("标题将恢复为“历史标题”");
-    expect(markup).toContain("类型将恢复为“二创”");
+    expect(markup).toContain("标题将恢复为「历史标题」");
+    expect(markup).toContain("类型将恢复为「二创」");
     expect(markup).toContain("普通文件夹归属将恢复到当时位置");
     expect(markup).toContain("标签、总集归属和整理历史不随正文历史恢复");
     expect(markup).toContain("确认恢复");

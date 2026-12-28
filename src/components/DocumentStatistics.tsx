@@ -44,22 +44,22 @@ function StatisticsGrid({ statistics }: { statistics: TextStatistics }) {
       <div>
         <dt>字数</dt>
         <dd>{statistics.nonWhitespaceGraphemes.toLocaleString()}</dd>
-        <small>不含空白，包含标点</small>
+        <small>不含空白</small>
       </div>
       <div>
         <dt>含空白</dt>
         <dd>{statistics.graphemes.toLocaleString()}</dd>
-        <small>空格、制表符和换行均计入</small>
+        <small>含空格和换行</small>
       </div>
       <div>
         <dt>行数</dt>
         <dd>{statistics.lineCount.toLocaleString()}</dd>
-        <small>Windows 换行按一次计算</small>
+        <small>按换行计</small>
       </div>
       <div>
         <dt>段落</dt>
         <dd>{statistics.paragraphCount.toLocaleString()}</dd>
-        <small>连续非空行视为同一段</small>
+        <small>连续非空行</small>
       </div>
       <div>
         <dt>UTF-8 大小</dt>
@@ -148,7 +148,7 @@ export function DocumentStatisticsPanel({
           <div><span>修改时间</span><strong>{formatTimestamp(document.updatedAt)}</strong></div>
         </section>
         <p className="document-statistics-note">
-          字数按 Unicode 字素簇计算：组合字符、日文假名组合和 emoji 尽量按一个可见字计数；默认字数排除空白但保留标点。
+          字数按看到的字来数，包含标点；组合字符、假名组合和 emoji 各算一个。Windows 换行算一次，相连的非空行算一段。
         </p>
       </div>
     </section>

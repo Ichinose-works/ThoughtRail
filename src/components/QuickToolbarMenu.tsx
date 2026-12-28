@@ -71,7 +71,7 @@ export function QuickToolbarMenu({ commands, hidden, overflow, extra, onTogglePi
       {row(pair)}
       {hiddenTools.map(row)}
       {extra.map(command => <button role="menuitem" type="button" key={command.label}
-        disabled={command.disabled} onClick={() => run(command)}>{command.label}</button>)}
+        disabled={command.disabled} title={command.hint} onClick={() => run(command)}>{command.label}</button>)}
       {pinned.length > 0 && <>
         <span className="toolbar-menu__separator" />
         <button type="button" role="menuitem" aria-expanded={showPinned} onClick={() => setShowPinned(value => !value)}>

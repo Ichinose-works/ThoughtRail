@@ -122,7 +122,7 @@ export function TransferDialog({
         </header>
 
         <div className="transfer-destination">
-          <span><Icon name="folder" size={16} />导入到 <strong>{targetFolderName}</strong></span>
+          <span><Icon name="folder" size={16} />文件导入到 <strong>{targetFolderName}</strong></span>
           <label className="transfer-duplicate-option">
             <input
               type="checkbox"
@@ -137,7 +137,7 @@ export function TransferDialog({
           <div className="transfer-section__heading">
             <div>
               <strong>导入 TXT / Markdown</strong>
-              <span>编码自动识别，单个文件不超过 16 MB。</span>
+              <span>编码自动识别，单个文件不超过 16 MB，带入原有的创建和修改时间。</span>
             </div>
           </div>
           <div className="transfer-actions">
@@ -147,10 +147,8 @@ export function TransferDialog({
             <button type="button" className="secondary-dialog-action" disabled={busy} onClick={onImportFolder}>
               导入文件夹…
             </button>
+            <span>文件夹{folderImportParentName ? `建在「${folderImportParentName}」内` : "建在目录最外层"}，保留子目录</span>
           </div>
-          <p>
-            导入文件夹会保留子目录，所选文件夹{folderImportParentName ? `建在“${folderImportParentName}”内` : "建在目录最外层"}。原有的创建和修改时间会一并带入。
-          </p>
         </div>
 
         <div className="transfer-section">
@@ -355,9 +353,6 @@ export function TransferDialog({
 
         <OperationNotice notice={aiQueueNotice} />
 
-        <footer className="vault-dialog__footer">
-          导入会新建文档，不改动原文件；中途取消什么都不会变。
-        </footer>
       </section>
     </div>
   );

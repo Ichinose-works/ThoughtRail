@@ -107,7 +107,7 @@ export function TitleSuggestionDialog({
           </button>
         </div>
         <footer className="vault-dialog__footer">
-          确认后只修改标题，并先建立可从“历史”恢复的快照；
+          确认后只修改标题，并先建立可从「历史」恢复的快照；
           {usesCloud ? `本次任务所需正文会发送给 ${providerLabel}。` : "正文只发送到你配置的本机 Ollama 地址。"}
         </footer>
       </section>

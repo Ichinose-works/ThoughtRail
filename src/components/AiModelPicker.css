@@ -6,20 +6,17 @@
 
 .ai-settings-model-field > div {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 3px;
+  gap: 8px;
+}
+
+.ai-settings-model-field input {
+  min-width: 0;
+  flex: 1;
 }
 
 .ai-settings-model-field button {
-  padding: 2px 3px;
-  border: 0;
-  color: var(--accent-strong);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
+  flex: none;
+  min-height: 34px;
 }
 
 .ai-model-picker {
@@ -47,7 +44,7 @@
   padding: 4px 6px;
   border: 1px solid var(--border);
   border-radius: 4px;
-  background: var(--surface-raised);
+  background-color: var(--surface-raised);
   color: inherit;
   font: inherit;
 }

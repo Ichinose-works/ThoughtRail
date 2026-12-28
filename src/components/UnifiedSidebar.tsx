@@ -981,7 +981,7 @@ export function Sidebar({
   async function deleteFolder(folder: ThoughtFolder) {
     if (!onDeleteFolder) return;
     const confirmed = window.confirm(
-      `删除文件夹“${folder.name}”？\n\n其中的文档会移回${ROOT_FOLDER_LABEL}，子文件夹会提升一级，不会删除正文。`
+      `删除文件夹「${folder.name}」？\n\n其中的文档会移回${ROOT_FOLDER_LABEL}，子文件夹会提升一级，不会删除正文。`
     );
     if (!confirmed) return;
     try {
@@ -993,7 +993,7 @@ export function Sidebar({
 
   async function createChildFolder(folder: ThoughtFolder | null) {
     if (!onCreateFolder) return;
-    const name = window.prompt(folder ? `在“${folder.name}”下新建子文件夹` : "新建文件夹");
+    const name = window.prompt(folder ? `在「${folder.name}」下新建子文件夹` : "新建文件夹");
     if (!name?.trim()) return;
     try {
       await onCreateFolder(name, folder?.id ?? null);
@@ -1412,6 +1412,13 @@ export function Sidebar({
     const aggregateParentId = preservedViewId
       ? aggregateFolderIdFromViewId(preservedViewId)
       : null;
+    // The same document can be listed under its folder, 总集, a tag and 最近修改. Only the list
+    // being browsed shows the full highlight, so one place reads as "here".
+    const browsingAlias = activeFolderId === RECENT_FOLDER_ID || activeFolderId === AGGREGATE_ROOT_VIEW_ID ||
+      Boolean(activeFolderId && (aggregateFolderIdFromViewId(activeFolderId) || tagNameFromViewId(activeFolderId)));
+    const isScopeCopy = !flatSearch && (preservedViewId
+      ? preservedViewId !== activeFolderId && !(aggregateParentId && activeFolderId === AGGREGATE_ROOT_VIEW_ID)
+      : browsingAlias);
     const item: TreeReorderItem = {
       kind: "document",
       id: document.id,
@@ -1455,7 +1462,7 @@ export function Sidebar({
             ? aggregateParentId || document.folderId !== "inbox" ? "both" : "document"
             : "none"
         }
-        className={`document-row sidebar-tree__document${highlightedDocument === document.id ? " is-revealed" : ""}${aggregateParentId ? " sidebar-tree__document--aggregate" : ""}${searchMatch ? " has-search-hit" : ""}${selectionMode ? " is-selecting" : ""}${selected ? " is-selected" : ""}${activeDocumentId === document.id ? " is-active" : ""}${isDropTarget ? ` is-drop-${activeDropTarget?.placement}` : ""}${isDragging ? " is-dragging" : ""}`}
+        className={`document-row sidebar-tree__document${highlightedDocument === document.id ? " is-revealed" : ""}${aggregateParentId ? " sidebar-tree__document--aggregate" : ""}${searchMatch ? " has-search-hit" : ""}${selectionMode ? " is-selecting" : ""}${selected ? " is-selected" : ""}${activeDocumentId === document.id ? (isScopeCopy ? " is-active-copy" : " is-active") : ""}${isDropTarget ? ` is-drop-${activeDropTarget?.placement}` : ""}${isDragging ? " is-dragging" : ""}`}
         style={{ paddingLeft: `${depth * 14}px`, "--tree-indent": `${depth * 14}px` } as React.CSSProperties}
         onPointerDown={dragEnabled
           ? (event) => {
@@ -1846,7 +1853,7 @@ export function Sidebar({
       command(expanded ? "收起文件夹" : "展开文件夹", () => folder ? toggleAggregateFolder(folder.id) : setAggregateRootExpanded(current => !current)),
       !folder && onCreateAggregateFolder && command("新建默认子文件夹", () => onCreateAggregateFolder(null, null)),
       onCreateAggregateFolder && command(folder ? "新建子文件夹…" : "新建并命名…", () => {
-        const next = window.prompt(folder ? `在“${name}”下新建子文件夹` : "新建总集子文件夹")?.trim();
+        const next = window.prompt(folder ? `在「${name}」下新建子文件夹` : "新建总集子文件夹")?.trim();
         if (next) return onCreateAggregateFolder(next, id);
       }),
       folder && onRenameAggregateFolder && command("重命名…", () => startNameEditing(`aggregate:${folder.id}`, name)),
@@ -1866,7 +1873,7 @@ export function Sidebar({
         })
       ]),
       folder && onDeleteAggregateFolder && command("删除总集子树…", () => {
-        if (window.confirm(`删除总集子文件夹“${name}”及其子层？\n\n文档会自动转移到新建的总集子文件夹；原文件夹、正文、历史和标签均会保留。`)) return onDeleteAggregateFolder(folder.id);
+        if (window.confirm(`删除总集子文件夹「${name}」及其子层？\n\n文档会自动转移到新建的总集子文件夹；原文件夹、正文、历史和标签均会保留。`)) return onDeleteAggregateFolder(folder.id);
       }, { danger: true })
     ]);
   }
@@ -1999,7 +2006,7 @@ export function Sidebar({
           tagCounts.length > 0 || onManageTags ? "tags" : aggregateSnapshot ? "aggregate" : "library")}
       >
         {flatSearch && <section className="sidebar-search-results" aria-label="全库搜索结果">
-          <p className="sidebar-hint" role="status">全库 · {searchStatus ?? "关键词检索"} · {searchResults.length} 篇</p>
+          <p className="sidebar-hint" role="status">{searchStatus && searchStatus !== "关键词检索" && `${searchStatus} · `}{searchResults.length} 篇</p>
           {searchResults.map(doc =>
             renderDocumentRow(doc, 0, false, `search:${doc.id}`, true))}
           {noSearchMatches && <p className="sidebar-hint">整个想法库中没有匹配文档</p>}
@@ -2042,7 +2049,7 @@ export function Sidebar({
                   type="button"
                   className="sidebar-label__action"
                   aria-label="新建文件夹"
-                  title={activeStoredFolder ? `在“${activeStoredFolder.name}”下新建子文件夹` : "新建文件夹"}
+                  title={activeStoredFolder ? `在「${activeStoredFolder.name}」下新建子文件夹` : "新建文件夹"}
                   onClick={() => setCreatingFolder((current) => !current)}
                 >
                   <Icon name="folderPlus" size={17} />
@@ -2059,7 +2066,7 @@ export function Sidebar({
                 autoFocus
                 value={newFolderName}
                 onChange={(event) => setNewFolderName(event.target.value)}
-                placeholder={activeStoredFolder ? `“${activeStoredFolder.name}”的子文件夹` : "新文件夹名称"}
+                placeholder={activeStoredFolder ? `「${activeStoredFolder.name}」的子文件夹` : "新文件夹名称"}
                 aria-label="新文件夹名称"
               />
               <button type="submit" aria-label="创建文件夹">确定</button>
@@ -2205,7 +2212,7 @@ export function Sidebar({
                   {aggregateFolderTree.map(renderAggregateFolder)}
                   {aggregateFolderTree.length === 0 && (
                     <p className="sidebar-tree__empty sidebar-tree__empty--aggregate">
-                      右键“总集”可建立第一个子文件夹
+                      右键「总集」可建立第一个子文件夹
                     </p>
                   )}
                 </div>
@@ -2242,7 +2249,7 @@ export function Sidebar({
                         onFolderChange(viewId);
                       }
                     }}
-                    title={`选择标签“${tag}”并${expanded ? "收起" : "展开"}`}
+                    title={`选择标签「${tag}」并${expanded ? "收起" : "展开"}`}
                   >
                     <span className="folder-row__rail" />
                     <span>#{tag}</span>

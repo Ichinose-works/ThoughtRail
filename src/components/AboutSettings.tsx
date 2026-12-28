@@ -23,7 +23,7 @@ export function AboutSettings({ shortcuts, onBack }: { shortcuts: ShortcutPrefer
       <p>文档、历史和资源快照保存在当前想法库。AI 请求由当前提供器设置决定。</p>
       <SettingsGroup title="遇到问题">
       <div className="about-diagnostics">
-        <p>遇到卡顿或出错时，先按 {shortcuts.markDiagnosticMoment || "“记下刚才的问题”快捷键"} 或点下面的按钮记下时间，再从诊断记录导出给开发者。记录只存在本机，不含正文、输入法内容、密钥或文件路径，导出前可预览全部内容。</p>
+        <p>遇到卡顿或出错时，先按 {shortcuts.markDiagnosticMoment || "「记下刚才的问题」快捷键"} 或点下面的按钮记下时间，再从诊断记录导出给开发者。记录只存在本机，不含正文、输入法内容、密钥或文件路径，导出前可预览全部内容。</p>
         <div><button className="diagnostics-open-button" type="button" onClick={() => setMarking(true)}>记下刚才的问题…</button>
           <button className="diagnostics-open-button" type="button" onClick={() => setDiagnosticsOpen(true)}>查看诊断记录</button></div>
       </div>
@@ -38,7 +38,7 @@ export function AboutSettings({ shortcuts, onBack }: { shortcuts: ShortcutPrefer
         <li>{shortcuts.insertFold || "插入折叠块"} 包住选中行。</li>
         <li>段首写 <code>U**重点** 和 ~~旧稿~~</code>，阅读时隐藏整段的格式记号。段首先写普通文字时用 <code>U: 今天有 **重点**</code>。编辑时只显示光标或选区所在行的记号。遇到空行或标题时，隐藏范围结束。</li>
         <li>拖入文件可引用原件。{shortcuts.pasteTxt || "粘贴为 TXT"} 或 {shortcuts.pasteMarkdown || "粘贴为 Markdown"} 将剪贴板文字存为库内附件。</li>
-        <li>Ctrl+F 查找，Ctrl+H 替换。“仅选区”只处理选中的文字。</li>
+        <li>Ctrl+F 查找，Ctrl+H 替换。「仅选区」只处理选中的文字。</li>
         <li>启动参数 <code>--folder-path</code> 指定库内路径，配合 <code>--new-document</code> 在其中新建。</li>
       </ul></SettingsGroup>
       <details><summary>当前特殊快捷键</summary><dl className="about-shortcuts">{SHORTCUT_DEFINITIONS.map(item => <div key={item.id}><dt>{item.label}</dt><dd>{shortcuts[item.id] || "未绑定"}</dd></div>)}{shortcuts.linePrefixes?.map(item => <div key={item.id}><dt>行前缀 · {item.name}</dt><dd>{item.shortcut || "未绑定"}</dd></div>)}</dl></details>

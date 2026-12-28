@@ -1,6 +1,5 @@
 .sidebar__fixed-header {
   container: sidebar-heading / inline-size;
-  border-bottom-color: var(--sidebar-border);
 }
 
 .sidebar-header-row .document-navigation {
@@ -178,7 +177,8 @@
   background: color-mix(in srgb, var(--active-document-background) 94%, var(--sidebar-text));
 }
 
-.sidebar .document-row.is-active .document-row__title {
+.sidebar .document-row:is(.is-active, .is-active-copy) .document-row__title {
+  color: var(--sidebar-text);
   font-weight: 700;
 }
 
@@ -210,9 +210,18 @@
   font-size: 12px;
 }
 
-.sidebar-search-results .document-row + .document-row {
+.sidebar .sidebar-search-results :is(.document-row__main, .document-row__hit-fields) {
+  padding-left: 4px;
+}
+
+/* Dividers start where the text does. */
+.sidebar-search-results .document-row + .document-row::before {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  left: 4px;
   border-top: 1px solid var(--sidebar-border);
-  border-radius: 0;
+  content: "";
 }
 
 .sidebar .document-row.has-search-hit {

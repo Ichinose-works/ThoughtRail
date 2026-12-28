@@ -101,7 +101,7 @@ export function BackupDialog({
             <div className="backup-dialog__actions">
               <div className="backup-dialog__latest">
                 <strong>{loading ? "正在检查今日备份…" : backups.length ? `最近备份：${backupTime(Math.max(...backups.map(item => item.createdAt)))}` : "尚无可用备份"}</strong>
-                <span>自动保留 14 个每日备份和 8 个每周备份；手动备份不自动删除。</span>
+                <span>自动保留 14 个每日和 8 个每周备份，手动备份一直保留。恢复演练不会改动当前库。</span>
               </div>
               <button type="button" className="primary-dialog-action" disabled={creating} onClick={onCreate}>
                 {creating ? "正在备份…" : "立即备份"}
@@ -129,7 +129,7 @@ export function BackupDialog({
                     disabled={verifyingId === backup.id}
                     onClick={() => onVerify(backup.id)}
                   >
-                    {verifyingId === backup.id ? "正在演练…" : "验证恢复"}
+                    {verifyingId === backup.id ? "正在演练…" : "恢复演练"}
                   </button>
                 </article>
               ))}
@@ -153,7 +153,7 @@ export function BackupDialog({
             <section className="backup-readable-export" aria-labelledby="readable-export-title">
               <div>
                 <strong id="readable-export-title">导出整个想法库</strong>
-                <span>生成可直接阅读和迁移的 Markdown；只按普通文件夹结构导出，每篇文档仅出现一次。</span>
+                <span>按普通文件夹导出为 Markdown，每篇只出现一次。便于阅读和迁移，不能代替上面的备份。</span>
               </div>
               <button
                 type="button"
@@ -181,9 +181,6 @@ export function BackupDialog({
             <ResourceMaintenanceSettings libraryId={libraryId} />
           </SettingsGroup>
         </div>
-        <footer className="vault-dialog__footer">
-          “验证恢复”只在内存隔离库中读取备份，不会覆盖当前想法库；Markdown 导出不能替代数据库灾难恢复备份。
-        </footer>
       </section>
     </DialogPresentation>
   );

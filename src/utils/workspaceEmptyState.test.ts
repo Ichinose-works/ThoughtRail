@@ -63,7 +63,7 @@ describe("workspace empty-state context", () => {
     expect(resolveWorkspaceEmptyState({ ...defaults, activeFolderId: "inbox" }).title)
       .toBe("未整理还没有文档");
     expect(resolveWorkspaceEmptyState(defaults)).toMatchObject({
-      title: "“故事”中还没有文档",
+      title: "「故事」中还没有文档",
       primaryAction: { kind: "quickCapture" },
       secondaryAction: { kind: "import", label: "导入到故事" }
     });

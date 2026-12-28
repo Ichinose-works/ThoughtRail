@@ -81,7 +81,7 @@ export function resolveWorkspaceEmptyState({
   if (trimmedQuery) {
     return {
       title: "当前范围没有匹配结果",
-      description: `没有找到与“${displayedQuery}”匹配的文档，搜索范围没有被改变。`,
+      description: `没有找到与「${displayedQuery}」匹配的文档，搜索范围没有被改变。`,
       primaryAction: { kind: "clearSearch", label: "清除搜索" },
       secondaryAction: null
     };
@@ -97,24 +97,24 @@ export function resolveWorkspaceEmptyState({
   if (activeFolderId === RECENT_FOLDER_ID) {
     return {
       title: "最近 7 天没有修改过的文档",
-      description: `快速记录会在“${creationFolderName}”中新建，也可以导入已有文本。`,
+      description: `快速记录会在「${creationFolderName}」中新建，也可以导入已有文本。`,
       ...quickCaptureActions(importFolderName)
     };
   }
   if (totalDocumentCount === 0) {
     return {
       title: "还没有任何想法",
-      description: `快速记录会在“${creationFolderName}”中新建，也可以导入已有文本。`,
+      description: `快速记录会在「${creationFolderName}」中新建，也可以导入已有文本。`,
       ...quickCaptureActions(importFolderName)
     };
   }
   return {
     title: activeFolderId === ROOT_FOLDER_ID
       ? `${ROOT_FOLDER_LABEL}还没有文档`
-      : `“${activeFolderName}”中还没有文档`,
+      : `「${activeFolderName}」中还没有文档`,
     description: activeFolderId === ROOT_FOLDER_ID
       ? `可以快速记录一个新想法，或把已有文本导入${ROOT_FOLDER_LABEL}。`
-      : `快速记录会在“${creationFolderName}”中新建；也可以把已有文本导入到“${importFolderName}”。`,
+      : `快速记录会在「${creationFolderName}」中新建；也可以把已有文本导入到「${importFolderName}」。`,
     ...quickCaptureActions(importFolderName)
   };
 }

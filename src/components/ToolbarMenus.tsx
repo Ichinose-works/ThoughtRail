@@ -5,6 +5,8 @@ import { Icon, type IconName } from "./Icon";
 
 export interface ToolbarCommand {
   label: string;
+  /** What the command does to the draft, when the name alone does not say. */
+  hint?: string;
   run: () => void;
   disabled?: boolean;
   icon?: IconName;
@@ -264,7 +266,8 @@ export function ToolbarMoreMenu({
           {commands.map((command, index) => <Fragment key={command.label}>
             {index > 0 && command.group !== commands[index - 1].group && <span className="toolbar-menu__separator" />}
             <button type="button" role="menuitem" disabled={command.disabled} onClick={() => run(command.run)}>
-              {command.icon && <Icon name={command.icon} />}{command.label}</button>
+              {command.icon && <Icon name={command.icon} />}
+              {command.hint ? <span>{command.label}<small>{command.hint}</small></span> : command.label}</button>
           </Fragment>)}
         </div>
       )}

@@ -310,6 +310,7 @@ export function EditorDisplayDialog({
           >
             恢复显示默认
           </button>
+          <span />
           {!embedded && <button type="button" className="primary-dialog-action" onClick={onClose}>完成</button>}
         </footer>
       </section>

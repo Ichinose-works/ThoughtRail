@@ -590,13 +590,20 @@ export function MarkdownEditor({
 
   function focusSearchField() {
     if (!searchContainer?.isConnected || !viewRef.current || !searchPanelOpen(viewRef.current.state)) return;
-    const name = searchFocusActionRef.current === "replace" ? "replace" : "search";
+    // Nothing to replace yet: start with what to look for, or the replacement gets typed first.
+    const name = searchFocusActionRef.current === "replace" && getSearchQuery(viewRef.current.state).search ? "replace" : "search";
     for (const input of searchContainer.querySelectorAll<HTMLInputElement>("input")) input.autocomplete = "off";
     const field = searchContainer.querySelector<HTMLInputElement>(`input[name='${name}']`);
     field?.focus();
     field?.select();
   }
   useLayoutEffect(focusSearchField, [searchFocusRequest]);
+
+  useEffect(() => {
+    // Without a query none of these can do anything.
+    const empty = !viewRef.current || !getSearchQuery(viewRef.current.state).search;
+    for (const button of searchContainer?.querySelectorAll<HTMLButtonElement>(".cm-search button:not([name=close])") ?? []) button.disabled = empty;
+  }, [searchContainer, searchFeedback, searchOpen, replaceExpanded]);
 
   useEffect(
     () => () => {
@@ -644,12 +651,14 @@ export function MarkdownEditor({
         view.focus();
       }}
     >
+      <span className="search-field-label search-field-label--find" aria-hidden="true">查找</span>
+      <span className="search-field-label search-field-label--replace" aria-hidden="true">替换</span>
       <p className="search-feedback" role="status">{searchFeedback}</p>
       {replacementFeedback && <p className="search-feedback" role="status">{replacementFeedback}</p>}
-      <label className="selection-search-option"><input type="checkbox" checked={selectionScope.enabled}
+      <label className="selection-search-option" title={selectionScope.range ? undefined : "先选中一段正文，再打开查找"}><input type="checkbox" checked={selectionScope.enabled}
         disabled={!selectionScope.enabled && !selectionScope.range}
         onChange={event => viewRef.current?.dispatch({ effects: enableSelectionSearch.of(event.target.checked) })} />仅选区
-        <span>{selectionScope.enabled && !selectionScope.range ? "选区已失效，请重新选择后打开查找" : !selectionScope.range ? "请先选择一段正文" : ""}</span>
+        {selectionScope.enabled && !selectionScope.range && <span>选区已失效，请重新选择后打开查找</span>}
       </label>
     </FloatingSearchPanel>}
     </>

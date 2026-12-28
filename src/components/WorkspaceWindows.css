@@ -2,6 +2,7 @@
 .vault-dialog.workspace-windows { width: min(580px, 100%); max-height: min(720px, 100%); }
 
 .workspace-windows h2, .workspace-windows h3 { margin: 0; }
+.workspace-windows .workspace-board-tools button:not(.dialog-close) { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; white-space: nowrap; }
 .workspace-board-tools, .workspace-window-nav, .workspace-window-nav nav,
 .workspace-group-heading, .workspace-name-form, .workspace-window-line {
   display: flex;

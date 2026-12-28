@@ -235,7 +235,7 @@ describe("TransferDialog", () => {
     expect(markup).toContain("2 张图片未导入");
     expect(markup).toContain("总集：2026-08-31 集合 02");
     expect(markup).toContain("批次 018f0000");
-    expect(markup).toContain("不改动原文件");
+    expect(markup).toContain("导入不会改动原文件");
   });
 
   it("reports a successful export even when one filesystem time cannot be preserved", () => {

@@ -83,7 +83,7 @@ export function TrashDialog({
               onChange={event => setSelectedIds(event.target.checked ? documents.map(document => document.id) : [])} /> 全选</label>
             <span>已选 {selectedIds.length} 篇</span>
             <button type="button" disabled={busy || !!confirming || !selectedIds.length} onClick={() => confirmDelete(selectedIds)}>彻底删除所选…</button></>}
-            <button type="button" disabled={busy || !!confirming} onClick={() => confirmDelete(documents.map(document => document.id))}>清空回收站…</button>
+            <button type="button" className="is-danger-subtle trash-batch-actions__empty" disabled={busy || !!confirming} onClick={() => confirmDelete(documents.map(document => document.id))}>清空回收站…</button>
           </div>}
           {confirming && <div className="trash-delete-confirmation" role="alert">
             <strong>确认彻底删除 {confirming.length} 篇文档？</strong>

@@ -394,7 +394,7 @@ export function DesktopApp({
   const [singleViewPreferenceBusy, setSingleViewPreferenceBusy] = useState(false);
   const [windowActionError, setWindowActionError] = useState<string | null>(null);
   const [recoveryNotice, setRecoveryNotice] = useState(initialSession?.recoveredBodyCount
-    ? `已在“未整理”保留 ${initialSession.recoveredBodyCount} 篇未保存正文的恢复副本，原文档保持原样。` : null);
+    ? `已在「未整理」保留 ${initialSession.recoveredBodyCount} 篇未保存正文的恢复副本，原文档保持原样。` : null);
   const windowTransitionRef = useRef(false);
   const [windowClosing, setWindowClosing] = useState(false);
   const openDocumentIdsRef = useRef<string[]>([]);
@@ -829,7 +829,7 @@ export function DesktopApp({
       before.titleOrigin !== updated.titleOrigin || before.titleLocked !== updated.titleLocked)) {
       pushSidebarUndo({
         id: crypto.randomUUID(), kind: "documentTitle",
-        label: `修改“${updated.title}”的标题`,
+        label: `修改「${updated.title}」的标题`,
         input: {
           documentId: updated.id,
           expectedTitle: updated.title,
@@ -1007,7 +1007,7 @@ export function DesktopApp({
       const raw = String(error).replace(/^Error:\s*/, "");
       const conflict = raw.includes("TREE_UNDO_CONFLICT:");
       const detail = raw.replace("TREE_UNDO_CONFLICT:", "");
-      setWindowActionError(`无法撤销“${entry.label}”：${detail}`);
+      setWindowActionError(`无法撤销「${entry.label}」：${detail}`);
       if (conflict) {
         setSidebarUndoEntries([]);
         setSidebarRedoEntries([]);
@@ -1035,7 +1035,7 @@ export function DesktopApp({
       const raw = String(error).replace(/^Error:\s*/, "");
       const conflict = raw.includes("TREE_UNDO_CONFLICT:");
       const detail = raw.replace("TREE_UNDO_CONFLICT:", "");
-      setWindowActionError(`无法重做“${entry.label}”：${detail}`);
+      setWindowActionError(`无法重做「${entry.label}」：${detail}`);
       if (conflict) {
         setSidebarUndoEntries([]);
         setSidebarRedoEntries([]);
@@ -1409,7 +1409,7 @@ export function DesktopApp({
         setLibraryRenameNotice(`名称已修改；${receipt.warnings.join("；")}`, true);
       } else {
         setLibraryRenameNotice(
-          receipt.renamed ? `已将当前想法库改名为“${receipt.name}”。` : "想法库名称没有变化。"
+          receipt.renamed ? `已将当前想法库改名为「${receipt.name}」。` : "想法库名称没有变化。"
         );
       }
     } catch (error) {
@@ -3030,7 +3030,7 @@ export function DesktopApp({
       setSortError(null);
       if (activeSortMode !== "manual") {
         const confirmed = window.confirm(
-          `当前正在按“${SORT_MODE_LABELS[activeSortMode]}”显示。\n\n` +
+          `当前正在按「${SORT_MODE_LABELS[activeSortMode]}」显示。\n\n` +
           `开启手动调整会用现在看到的顺序覆盖“${activeStoredCollection?.name ?? activeStoredFolder?.name ?? activeAggregateFolder?.name}”原有的手动顺序。` +
           "自动排序规则本身不会改变。是否继续？"
         );
@@ -3191,7 +3191,7 @@ export function DesktopApp({
         dragged.documentIds ?? [dragged.id], target, dragged.documentOrder);
       if (!plan) return;
       if (plan.input.orderedItems && plan.targetSortMode !== "manual" && !window.confirm(
-        `目标当前按“${SORT_MODE_LABELS[plan.targetSortMode]}”显示。\n\n` +
+        `目标当前按「${SORT_MODE_LABELS[plan.targetSortMode]}」显示。\n\n` +
         "此次拖动会以当前展示顺序建立新的手动顺序。原有手动顺序会被覆盖，是否继续？"
       )) return;
       await commitDocumentMove(plan.input);
@@ -3217,7 +3217,7 @@ export function DesktopApp({
           ? ROOT_FOLDER_LABEL
           : targetFolder?.name ?? "想法库根层";
         const confirmed = window.confirm(
-          `“${label}”当前按“${SORT_MODE_LABELS[plan.targetSortMode]}”显示。\n\n` +
+          `「${label}」当前按「${SORT_MODE_LABELS[plan.targetSortMode]}」显示。\n\n` +
           "此次拖动会以当前展示顺序建立新的手动顺序。原有手动顺序会被覆盖，是否继续？"
         );
         if (!confirmed) return;
@@ -3237,7 +3237,7 @@ export function DesktopApp({
         pushSidebarUndo({
           id: crypto.randomUUID(),
           kind: "tree",
-          label: `移动“${itemLabel}”`,
+          label: `移动「${itemLabel}」`,
           input: undoInput
         });
       } catch (error) {
@@ -3272,7 +3272,7 @@ export function DesktopApp({
           ? aggregateSnapshot.folders.find(({ id }) => id === plan.targetParentId)
           : null;
         const confirmed = window.confirm(
-          `“${targetFolder?.name ?? aggregateSnapshot.rootName}”当前按“${SORT_MODE_LABELS[plan.targetSortMode]}”显示。\n\n` +
+          `「${targetFolder?.name ?? aggregateSnapshot.rootName}」当前按「${SORT_MODE_LABELS[plan.targetSortMode]}」显示。\n\n` +
           "此次拖动会以当前展示顺序建立新的手动顺序。原有手动顺序会被覆盖，是否继续？"
         );
         if (!confirmed) return;
@@ -3523,12 +3523,12 @@ export function DesktopApp({
     if (!document) return;
     setWindowActionError(null);
     const result = await trashDocument(document.id);
-    if (!result.trashed) { setWindowActionError(`“${displayTitle(document)}”未能移入回收站，请检查保存异常。`); return; }
+    if (!result.trashed) { setWindowActionError(`「${displayTitle(document)}」未能移入回收站，请检查保存异常。`); return; }
     if (!document.isDraft && result.document?.updatedAt !== undefined) {
       pushSidebarUndo({
         id: crypto.randomUUID(),
         kind: "trash",
-        label: `将“${displayTitle(document)}”移入回收站`,
+        label: `将「${displayTitle(document)}」移入回收站`,
         direction: "restore",
         versions: [{ documentId: document.id, expectedUpdatedAt: result.document.updatedAt }],
         previousActiveDocumentId: activeDocumentId
@@ -3936,7 +3936,7 @@ export function DesktopApp({
         pushSidebarUndo({
           id: crypto.randomUUID(),
           kind: "createdFolder",
-          label: `新建文件夹“${created.name}”`,
+          label: `新建文件夹「${created.name}」`,
           input: undoCreatedFolderInput(created),
           folder: recreateFolderSnapshot(created)
         });
@@ -3953,7 +3953,7 @@ export function DesktopApp({
         pushSidebarUndo({
           id: crypto.randomUUID(),
           kind: "folderRename",
-          label: `重命名文件夹“${renamed.name}”`,
+          label: `重命名文件夹「${renamed.name}」`,
           input: {
             folderId,
             expectedName: renamed.name,
@@ -4221,7 +4221,7 @@ export function DesktopApp({
         id: crypto.randomUUID(),
         kind: "trash",
         label: reversibleDocuments.length === 1
-          ? `将“${displayTitle(reversibleDocuments[0].document)}”移入回收站`
+          ? `将「${displayTitle(reversibleDocuments[0].document)}」移入回收站`
           : `将 ${reversibleDocuments.length} 篇文档移入回收站`,
         direction: "restore",
         versions: reversibleDocuments.map(({ version }) => version),
@@ -4391,7 +4391,7 @@ export function DesktopApp({
       const id = crypto.randomUUID();
       reviewAdoptionUndo.current = id;
       pushSidebarUndo({ id, kind: "folderTitles",
-        label: changes.length === 1 ? `采纳拟定标题“${changes[0].expectedTitle}”` : `采纳 ${changes.length} 个拟定标题`, changes });
+        label: changes.length === 1 ? `采纳拟定标题「${changes[0].expectedTitle}」` : `采纳 ${changes.length} 个拟定标题`, changes });
       await broadcastVaultChange(null, "title");
     }
     await syncFromVault();
@@ -5044,7 +5044,7 @@ export function DesktopApp({
       } else if (shortcutMatchesEvent(shortcutPreferences.trashDocument, event)) {
         event.preventDefault(); event.stopPropagation();
         const title = displayTitle(documentMap.get(id), id);
-        if (window.confirm(`将“${title}”移入回收站？\n可通过资料树撤销或回收站恢复。`)) {
+        if (window.confirm(`将「${title}」移入回收站？\n可通过资料树撤销或回收站恢复。`)) {
           void (async () => {
             try { if (await flushTitleDrafts()) await moveLibraryDocumentToTrash(id); }
             catch (error) { setWindowActionError(`删除失败：${String(error)}`); }
@@ -5263,7 +5263,8 @@ export function DesktopApp({
     : null;
   const warningScope = windowLibraryContext?.libraryId ?? "loading";
   const appWarnings: AppWarning[] = [
-    ...(configurationProblems || ai.connectionError ? [{ id: "ai-configuration", title: "AI 配置与连接", message: [...new Set([configurationProblems, ai.connectionError].filter(Boolean))].join("\n"), section: "ai" as const }] : []),
+    ...(configurationProblems || ai.connectionError ? [{ id: "ai-configuration", title: configurationProblems?.endsWith("任务选好模型后才能使用。") && !ai.connectionError ? "还没有选择模型" : "AI 配置与连接",
+      message: [...new Set([configurationProblems, ai.connectionError].filter(Boolean))].join("\n"), section: "ai" as const }] : []),
     ...(ai.error ? [{id:"ai-action",title:"AI 操作",message:ai.error,section:"ai" as const}] : []),
     ...aiQueue.jobs.filter(job => job.status === "failed" && unreadJobIds.includes(job.id)).map(job => ({
       id: `ai-job:${warningScope}:${job.id}:${job.attemptCount}`, title: `${AI_JOB_KIND_LABELS[job.kind]}失败 · ${job.documentTitle}`,
@@ -5318,9 +5319,9 @@ export function DesktopApp({
     }));
   };
   const sideTransferCommands = [
-    {label: "正文转为新侧稿", icon: "panelRight" as const, group: "draft", disabled: documentActionsDisabled || !documentLeases.ready || !activeDocument?.body,
+    {label: "将全文移到新侧稿", hint: "原正文会清空，可撤回", icon: "panelRight" as const, group: "draft", disabled: documentActionsDisabled || !documentLeases.ready || !activeDocument?.body,
       run: () => requestSideTransfer(false)},
-    ...(sideTransferUndoAvailable ? [{label: "撤回整稿转移", icon: "history" as const, group: "draft", run: () => requestSideTransfer(true)}] : [])
+    ...(sideTransferUndoAvailable ? [{label: "撤回全文转移", icon: "history" as const, group: "draft", run: () => requestSideTransfer(true)}] : [])
   ];
   const extraOverflowCommands = [
     ...(toolbar.overflow.includes("mode") ? [{label: quickIdeaMode ? "返回标准视图" : "快速记录模式", run: toggleQuickIdeaMode}] : []),
@@ -5603,7 +5604,7 @@ export function DesktopApp({
             onClick={() => void dissolveQuickPair()}>解散组合</button>}
           {viewMode === "flow" && !quickPair ? (
             <FlowRangeTitle
-              name={searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索“${searchQuery.trim()}”`
+              name={searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
                 : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName}
               position={windowVisibleFlowDocuments.findIndex(doc => doc.id === activeDocumentId) + 1}
               count={windowVisibleFlowDocuments.length}
@@ -5793,11 +5794,12 @@ export function DesktopApp({
           <TrashUndoToast
             message={sidebarToastAction === "undo"
               ? sidebarToastEntry.kind === "documentMove" && sidebarToastEntry.notice
-                ? `${sidebarToastEntry.notice} · Ctrl+Alt+Z 撤销` : `已${sidebarToastEntry.label} · Ctrl+Alt+Z 撤销`
+                ? sidebarToastEntry.notice : `已${sidebarToastEntry.label}`
               : `已撤销：${sidebarToastEntry.label} · 侧栏 Ctrl+Y / Ctrl+Shift+Z 可重做`}
             busy={sidebarUndoBusy}
             busyMessage={sidebarToastAction === "undo" ? "正在撤销…" : "正在重做…"}
             actionLabel={sidebarToastAction === "undo" ? "撤销" : "重做"}
+            shortcut={sidebarToastAction === "undo" ? "Ctrl+Alt+Z" : undefined}
             onUndo={() => void (sidebarToastAction === "undo"
               ? undoLatestSidebarOperation()
               : redoLatestSidebarOperation())}
