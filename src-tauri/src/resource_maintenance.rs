@@ -1058,7 +1058,8 @@ mod tests {
         fn contents(db: &Connection) -> Vec<(String, String, String, String)> {
             db.prepare(
                 "SELECT 'doc', id, title, body FROM documents
-                 UNION ALL SELECT document_id, id, title, body FROM revisions ORDER BY 1, 2",
+                 UNION ALL SELECT document_id, id, title, body FROM revisions
+                 UNION ALL SELECT 'file', id, source_path, relative_path FROM file_snapshots ORDER BY 1, 2",
             )
             .unwrap()
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
