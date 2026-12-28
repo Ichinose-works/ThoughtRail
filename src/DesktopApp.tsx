@@ -898,7 +898,7 @@ export function DesktopApp({
     }
     if (entry.kind === "tree") {
       const receipt = await undoLibraryTreeScopes(entry.input);
-      if (!receipt) throw new Error("仍有正文未能安全保存，资料树操作没有执行。");
+      if (!receipt) throw new Error("仍有正文未能安全保存，目录操作没有执行。");
       return { ...entry, input: reverseLibraryTreeUndoInput(entry.input) };
     }
     if (entry.kind === "folderRename") {
@@ -3256,7 +3256,7 @@ export function DesktopApp({
           plan.targetParentId,
           plan.orderedItems
         );
-        if (!receipt) throw new Error("仍有正文未能安全保存，资料树没有写入磁盘");
+        if (!receipt) throw new Error("仍有正文未能安全保存，目录改动没有写入磁盘");
         const itemLabel = folders.find((folder) => folder.id === dragged.id)?.name ?? "文件夹";
         pushSidebarUndo({
           id: crypto.randomUUID(),
@@ -3265,7 +3265,7 @@ export function DesktopApp({
           input: undoInput
         });
       } catch (error) {
-        const message = `资料树移动失败：${String(error)}`;
+        const message = `目录移动失败：${String(error)}`;
         setSortError(message);
         window.alert(message);
       } finally {
@@ -3311,9 +3311,9 @@ export function DesktopApp({
           plan.targetParentId,
           plan.orderedItems
         );
-        if (!receipt) throw new Error("仍有正文未能安全保存，总集资料树没有写入磁盘");
+        if (!receipt) throw new Error("仍有正文未能安全保存，总集目录改动没有写入磁盘");
       } catch (error) {
-        const message = `总集资料树移动失败：${String(error)}`;
+        const message = `总集目录移动失败：${String(error)}`;
         setSortError(message);
         window.alert(message);
       } finally {

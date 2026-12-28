@@ -592,7 +592,8 @@ export function FlowView({
     const document = documents[index];
     if (!document) return;
     const focusBeforeJump = scrollRef.current?.ownerDocument.activeElement;
-    if (!reveal || !isSearchTarget(reveal)) abandonSearchJump();
+    const searching = reveal !== undefined && isSearchTarget(reveal);
+    if (!searching) abandonSearchJump();
     cancelAnimationFrame(imageRestoreFrame.current);
     cancelAnimationFrame(navigationFrame.current);
     restoringAnchorRef.current = false;
@@ -603,6 +604,8 @@ export function FlowView({
     const settle = () => {
       const element = scrollRef.current;
       if (!element || explicitTargetRef.current !== document.id) { abandonSearchJump(); return; }
+      // The query or range changed, or the panel closed, while this card was being laid out.
+      if (searching && !isSearchTarget(reveal)) { explicitTargetRef.current = null; setNavigationIndex(-1); return; }
       const currentIndex = documents.findIndex(doc => doc.id === document.id);
       if (currentIndex < 0) { abandonSearchJump(); return; }
       virtualizer.scrollToIndex(currentIndex, { align: "start" });

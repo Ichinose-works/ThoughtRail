@@ -61,13 +61,13 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
     if (!strip || hidden) return;
     const active = strip.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     const reveal = () => {
-      markOverflow(strip);
-      if (!active) return;
+      if (!active) { markOverflow(strip); return; }
       const viewport = strip.getBoundingClientRect(), tab = active.parentElement!.getBoundingClientRect();
       // Clear of the fades at both ends.
       const left = viewport.left + 24, right = viewport.right - 24;
       if (tab.right > right) strip.scrollLeft += tab.right - right;
       else if (tab.left < left) strip.scrollLeft += tab.left - left;
+      markOverflow(strip);
     };
     reveal();
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(reveal) : null;
@@ -78,7 +78,12 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
   return (
     <div ref={tabsRef} className="tabs" role="tablist" aria-label={label} hidden={hidden}
       onScroll={event => markOverflow(event.currentTarget)}
-      onWheel={event => { if (!event.deltaX && !event.shiftKey && !event.ctrlKey) event.currentTarget.scrollLeft += event.deltaY; }}>
+      onWheel={event => {
+        if (event.deltaX || event.shiftKey || event.ctrlKey) return;
+        // The side draft's bar also scrolls its tabs, for the space beside them.
+        event.stopPropagation();
+        event.currentTarget.scrollLeft += event.deltaY;
+      }}>
       {tabs.map(({ id: documentId, title, temporary }) => {
         const preview = documentId === previewId;
         return (

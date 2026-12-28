@@ -138,6 +138,19 @@ try {
   assert((await total.textContent()).startsWith("1 / ")); assert.equal(await hits.count(), 1);
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).press("Enter"); await settle(); await page.waitForTimeout(250);
   assert((await total.textContent()).startsWith("2 / ")); assert.equal(await hits.count(), 1);
+  // Changing the query while a jump is under way calls it off: the selection may not move afterwards.
+  const selected = () => page.locator(".flow-card .cm-selectionLayer").evaluateAll(layers => layers.flatMap(layer =>
+    [...layer.children].map(mark => [mark.style.left, mark.style.top, mark.style.width].map(value => Math.round(parseFloat(value))).join())).join("|"));
+  const before = await selected();
+  await page.evaluate(async () => {
+    const field = document.querySelector("input[aria-label='搜索当前一图流']");
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "needl");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(); await page.waitForTimeout(300);
+  assert((await total.textContent()).startsWith("共 ")); assert.equal(await selected(), before);
   // The mark belongs to the current search only.
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("need"); await settle();
   assert.equal(await hits.count(), 0);

@@ -114,7 +114,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "moveWordRight", label: "向后移动一个词", description: "使用本机中英文词边界", group: "编辑器", editorOnly: true },
   { id: "selectWordLeft", label: "向前按词选择", description: "保留选区起点，按相同词边界移动", group: "编辑器", editorOnly: true },
   { id: "selectWordRight", label: "向后按词选择", description: "保留选区起点，按相同词边界移动", group: "编辑器", editorOnly: true },
-  { id: "redo", label: "重做", description: "正文焦点重做正文；侧栏焦点重做资料树", group: "编辑器", editorOnly: true },
+  { id: "redo", label: "重做", description: "正文焦点重做正文；侧栏焦点重做目录操作", group: "编辑器", editorOnly: true },
   { id: "alternateRedo", label: "重做（备用）", description: "与重做调用相同，并按当前焦点选择历史", group: "编辑器", editorOnly: true },
   { id: "comment", label: "注释化文本", description: "切换选区或当前行的注释化", group: "编辑器", editorOnly: true },
   { id: "paragraphNote", label: "在侧稿中备注", description: "引用选中文字并打开本篇的段落备注侧稿", group: "编辑器", editorOnly: true },
