@@ -2247,7 +2247,7 @@ kbd {
   height: 26px;
   padding: 0 11px;
   border-radius: 6px;
-  color: var(--toolbar-text);
+  color: color-mix(in srgb, var(--text-primary) 24%, var(--toolbar-text));
   font-size: 13px;
 }
 

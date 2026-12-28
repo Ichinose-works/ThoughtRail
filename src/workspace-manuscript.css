@@ -144,6 +144,10 @@
   font-style: normal;
 }
 
+.tab:not(.is-active) {
+  color: color-mix(in srgb, var(--text-primary) 24%, var(--text-secondary));
+}
+
 .tab:not(.is-active):hover {
   background: var(--hover-background);
 }
