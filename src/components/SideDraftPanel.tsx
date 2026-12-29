@@ -608,6 +608,11 @@ export function SideDraftPanel(props: Props) {
     });
   }
   const reading = history?.key === key;
+  // The menu it was opened from is gone by now, so the way back is named here.
+  function closeHistory() {
+    setHistory(null);
+    requestAnimationFrame(() => more.ref.current?.querySelector("button")?.focus({preventScroll:true}));
+  }
   return <aside className="side-draft-panel" aria-label="侧稿" inert={props.covered} onKeyDownCapture={event => {
     const keyEvent = event.nativeEvent;
     if (event.defaultPrevented || keyEvent.isComposing || event.key === "Process" ||
@@ -732,7 +737,7 @@ export function SideDraftPanel(props: Props) {
       : !error && (state ? <button type="button" className="side-draft-empty--create" disabled={busy} onClick={() => run({ kind: "create" })}>在旁边写一份侧稿</button>
         : <p className="side-draft-empty">正在读取侧稿…</p>)}
     </div>
-    {reading && <SideDraftHistoryDialog scope={scope} sideId={history.sideId} onClose={()=>setHistory(null)}
+    {reading && <SideDraftHistoryDialog scope={scope} sideId={history.sideId} onClose={closeHistory}
       onRestored={()=>setRefresh(value=>value+1)}/>}
   </aside>;
 }

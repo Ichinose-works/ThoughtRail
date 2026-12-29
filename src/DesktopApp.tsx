@@ -3474,6 +3474,8 @@ export function DesktopApp({
     if (!trashOpen) { trashOpenedAt.current = trashPlace; return; }
     if (trashOpenedAt.current !== trashPlace) setTrashOpen(false);
   }, [trashOpen, trashPlace]);
+  // One page over the text at a time: the trash takes the place of a history, which could otherwise still be worked from behind it.
+  useEffect(() => { if (trashOpen) closeHistory(); }, [trashOpen, closeHistory]);
   // History replaces the page of the document it belongs to; opening another one leaves it, even while it is being read.
   useEffect(() => {
     if (historyDocumentId && activeDocumentId !== historyDocumentId) closeHistory();
@@ -3485,6 +3487,7 @@ export function DesktopApp({
     if (!document || document.isDraft) return;
     if (activeDocumentId !== document.id &&
         !(await navigateDocumentSafely(document.id, () => commitDocumentPreview(document.id)))) return;
+    setTrashOpen(false);
     setHistoryDocumentId(document.id);
     const request = ++historyRequestRef.current;
     setHistoryLoading(true);
@@ -5258,6 +5261,9 @@ export function DesktopApp({
       if (event.repeat || event.isComposing || event.key === "Process") return;
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (event.key === "Escape" && document.querySelector('.floating-search-panel, [role="menu"]')) return;
+      // A side draft's history closes itself first.
+      if (event.key === "Escape" && document.querySelector(".side-draft-panel .history-view") &&
+        (event.target === document.body || (event.target as Element | null)?.closest?.(".side-draft-panel"))) return;
       if (event.key === "Escape" && peekOriginRef.current) { event.preventDefault(); endPeek(); return; }
       if (event.key === "Escape" && quickPage && !documentSelectionMode) { event.preventDefault(); void leaveFocus(); return; }
       if (event.key === "Escape" && documentSelectionMode) {

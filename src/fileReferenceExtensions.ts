@@ -127,7 +127,8 @@ export function pasteTextAttachment(view: EditorView, extension: "txt" | "md") {
 
 export function insertFileReference(documentId: string): boolean {
   const view = editorWithin(document.body, documentId);
-  if (!view) return false;
+  // Not into a text that a history or the trash covers.
+  if (!view || view.dom.closest("[inert]")) return false;
   showFileReference(view, null); return true;
 }
 
