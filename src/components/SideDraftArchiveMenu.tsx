@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileReferenceMenu } from "./FileReferenceMenu";
+import { Icon } from "./Icon";
 import type { ArchivedSideDraft, SideDraftEntry } from "../services/sideDrafts";
 
 interface ArchiveMenuProps {
@@ -22,11 +23,11 @@ export function SideDraftArchiveMenu({ archived, ready, current, onCloseCurrent,
     setPoint({ x: rect.left, y: rect.bottom + 2 });
   }
   return <div className="side-draft-archive">
-    <button ref={trigger} type="button" className="text-action" aria-label="归档" title="归档" aria-haspopup="menu"
+    <button ref={trigger} type="button" className="icon-button" aria-label="归档" title="归档" aria-haspopup="menu"
       disabled={!ready} aria-expanded={!!point}
       onPointerDown={event => { if (point) event.stopPropagation(); }}
       onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); openAt(event.currentTarget); } }}
-      onClick={event => point ? dismiss() : openAt(event.currentTarget)}>归档</button>
+      onClick={event => point ? dismiss() : openAt(event.currentTarget)}><Icon name="archive" size={17} /></button>
     {point && <FileReferenceMenu label="侧稿归档" position={point} className="context-action-menu" busy={false} onClose={dismiss} closeOnBlur>
       <button type="button" role="menuitem" disabled={!current} onClick={() => {
         dismiss(); if (current) onCloseCurrent(current.id);

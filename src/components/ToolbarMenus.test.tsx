@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { AiToolbarMenu, ToolbarMoreMenu } from "./ToolbarMenus";
+import { AiToolbarMenu, WorkspaceMenu } from "./ToolbarMenus";
 
 describe("toolbar menus", () => {
   it("separates the window unread badge from the queue's real pending count", () => {
@@ -101,19 +101,22 @@ describe("toolbar menus", () => {
     expect(markup).toContain('class="ai-task-menu__library-titles" title="可随时暂停"');
   });
 
-  it("moves only low-frequency document actions into the compact more menu", () => {
+  it("groups document actions and marks the ones kept on the toolbar", () => {
     const markup = renderToStaticMarkup(
-      <ToolbarMoreMenu
+      <WorkspaceMenu
         initiallyOpen
-        commands={["导入／导出", "历史", "整理", "关系"].map(label => ({label, run: vi.fn()}))}
+        hidden={["history", "transfer"]}
+        onTogglePin={vi.fn()}
+        groups={[[false],
+          [{ tool: "history", label: "历史", run: vi.fn() }, { tool: "organize", label: "整理", run: vi.fn() }],
+          [{ label: "快速记录", checked: true, run: vi.fn() }]]}
       />
     );
 
-    expect(markup).toContain('aria-label="更多工具"');
-    expect(markup).toContain("导入／导出");
-    expect(markup).toContain(">历史<");
-    expect(markup).toContain(">整理<");
-    expect(markup).toContain(">关系<");
+    expect(markup).toContain('aria-label="放到工具栏：历史"');
+    expect(markup).toContain('aria-label="从工具栏移除：整理"');
+    expect(markup).toContain('role="menuitemcheckbox" aria-checked="true"');
+    expect(markup.match(/toolbar-menu__separator/g)).toHaveLength(1);
     expect(markup).not.toContain("生成标题");
   });
 });

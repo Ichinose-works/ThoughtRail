@@ -15,14 +15,13 @@
   padding: clamp(20px, 4.5vh, 36px) 0 36px;
 }
 
-.single-document .document-meta,
-.single-document .document-tags {
+.single-document .document-meta {
   color: var(--text-secondary);
   font-size: 12px;
 }
 
 .single-document:not(.single-document--quick) .document-title-row {
-  margin: 10px 0 0;
+  margin: 8px 0 22px;
   padding-bottom: clamp(12px, 2vh, 18px);
   border-bottom: var(--manuscript-title-rule, 1px) solid var(--border);
 }
@@ -77,16 +76,6 @@
   font-size: var(--manuscript-title-size, 24px);
 }
 
-.single-document .document-tags {
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 10px 0 18px;
-}
-
-.single-document .document-tags:empty {
-  margin: 0 0 24px;
-}
-
 .single-view > .statusbar:not(.statusbar--quick) {
   gap: 12px;
   align-items: center;
@@ -123,105 +112,86 @@
 }
 
 .tabs {
-  flex-shrink: 0;
-  align-items: flex-end;
+  display: flex;
+  min-width: 0;
+  align-items: center;
   gap: 2px;
-  min-height: 41px;
-  padding: 6px 12px 0;
-  background: color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background));
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.tabs::-webkit-scrollbar { display: none; }
 
-/* Tabs that do not fit scroll. The bar gets its own 12px below the line, so the tabs still sit
-   level with the side draft's, and the page gives those 12px back from its empty top margin. */
-.tabs[data-overflow]:not(.side-draft-tabbar > .tabs) {
-  height: 53px;
-  padding-bottom: 1px;
-  border-bottom: 0;
-  background:
-    linear-gradient(var(--border), var(--border)) 0 40px / 100% 1px no-repeat,
-    linear-gradient(color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background)) 0 0) 0 0 / 100% 40px no-repeat,
-    var(--editor-background);
-}
-
-/* Tabs cut off at either end fade into the strip, so two strips side by side never read as one.
-   The fades stand in for the strip's side padding; inside it they could not reach the edge. */
-.tabs[data-overflow] { padding-inline: 0; }
-
-.tabs[data-overflow]::before,
-.tabs[data-overflow]::after {
-  position: sticky;
-  z-index: 1;
-  flex: 0 0 24px;
-  align-self: stretch;
-  background: linear-gradient(to right, color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background)) 25%, transparent);
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-}
-
-.tabs[data-overflow~="start"]::before,
-.tabs[data-overflow~="end"]::after { opacity: 1; }
-
-.tabs[data-overflow]::before { left: 0; margin-inline-end: -14px; }
-.tabs[data-overflow]::after { right: 0; margin-inline-start: -14px; transform: scaleX(-1); }
-
-.tabs[data-overflow] + .single-view > .single-document:not(.single-document--quick) { margin-top: -12px; }
+/* Tabs cut off at either end fade out, so a half tab never reads as a short name. */
+.tabs[data-overflow~="start"] { mask-image: linear-gradient(to right, transparent, #000 28px); }
+.tabs[data-overflow~="end"] { mask-image: linear-gradient(to left, transparent, #000 28px); }
+.tabs[data-overflow="start end"] { mask-image: linear-gradient(to right, transparent, #000 28px calc(100% - 28px), transparent); }
 
 .tab {
-  flex: 0 0 auto;
-  gap: 4px;
-  min-width: 104px;
-  height: 34px;
-  padding: 0 5px 0 13px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 7px 7px 0 0;
-  font-size: 13px;
-  font-style: normal;
-}
-
-.tab:not(.is-active) {
-  color: color-mix(in srgb, var(--text-primary) 24%, var(--text-secondary));
-}
-
-.tab:not(.is-active):hover {
-  background: var(--hover-background);
-}
-
-.tab.is-active {
-  border-color: var(--accent);
-  background: var(--editor-background);
-}
-
-.tab.is-active .tab__title {
-  font-weight: 700;
-}
-
-.tab__activate { gap: 7px; font-size: 13px; }
-.tab__preview-label { color: var(--text-faint); font-size: 12px; font-weight: 400; }
-
-.tab__pin {
-  margin-inline-start: 2px;
-  display: inline-flex;
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 84px;
+  max-width: 240px;
+  height: 32px;
   align-items: center;
-  gap: 3px;
-  height: 24px;
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  color: var(--text-primary);
-  background: var(--surface-raised);
-  font-size: 12px;
+  overflow: hidden;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  font-size: 13px;
   white-space: nowrap;
 }
 
-.tab__pin:hover { color: var(--accent-strong); background: var(--control-active-background); }
-.tab__close { width: 24px; height: 24px; margin-left: 2px; border-radius: 5px; color: var(--text-faint); }
+.tab:hover { background: var(--hover-background); }
+.tab.is-active { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, var(--editor-background)); }
+
+.tab button {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tab__activate {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  gap: 6px;
+  padding: 0 32px 0 14px;
+  font-size: 13px;
+}
+.tab--preview .tab__activate { padding-inline-end: 56px; }
+
+.tab__title { overflow: hidden; text-overflow: ellipsis; }
+/* The next document opened replaces a slanted tab; a pinned one stays. */
+.tab--preview .tab__title { padding-inline-end: 2px; font-style: italic; font-synthesis: style; }
+.tab__preview-label { color: var(--text-faint); font-size: 12px; }
+
+/* Pin and close have their own place at the end, so tabs keep their width under the pointer. */
+.tab__tools {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  padding-inline-end: 4px;
+}
+.tab:not(:hover, :focus-within) .tab__tools { opacity: 0; }
+.tab__tools button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--text-secondary);
+}
+.tab__tools button:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 10%, transparent); }
 .tab button:focus-visible { outline: 2px solid var(--keyboard-focus); outline-offset: -2px; }
 
 /* A stacked side draft leaves the manuscript only the upper part of the window. */
 @container side-draft-shell (max-width: 640px) {
   .single-document:not(.single-document--quick) { padding-top: 14px; }
   .single-document:not(.single-document--quick) .document-title-row { margin-top: 6px; padding-bottom: 8px; }
-  .single-document .document-tags:empty { margin-bottom: 14px; }
 }

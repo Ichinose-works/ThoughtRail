@@ -157,11 +157,13 @@ it("document retain/trash shortcuts respect composition, dialogs, input focus an
 });
 
 it.each([
-  ["quick", "show", false], ["quick", "hide", false], ["single", "show", true], ["single", "hide", true]
-] as const)("honors hidden quick navigation in %s mode with sidebar %s", async (mode, sidebar, visible) => {
+  ["quick", "show"], ["quick", "hide"], ["single", "show"], ["single", "hide"]
+] as const)("moves hidden navigation into the menu in %s mode with sidebar %s", async (mode, sidebar) => {
   persistEditorDisplayPreferences({ ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickToolbarHidden: ["navigation"] });
-  await navigationFixture({ startupOptions: { mode, sidebar } });
-  expect(Boolean(host.querySelector('nav[aria-label="文档导航"]'))).toBe(visible);
+  const p = await navigationFixture({ startupOptions: { mode, sidebar } });
+  expect(host.querySelector('nav[aria-label="文档导航"]')).toBeNull();
+  await p.event(host.querySelector('[aria-label="更多操作"]')!, "click");
+  expect(host.querySelector('.workspace-menu [role="menu"]')!.textContent).toContain("返回上一文档");
 });
 
 it("does not report a populated folder as empty when single-tab mode has no selected document", async () => {
@@ -173,7 +175,7 @@ it("does not report a populated folder as empty when single-tab mode has no sele
 
 it("combines two real documents from the quick menu and restores the prior active document and directory", async () => {
   const p = await navigationFixture({ initialDocumentId: "a", startupOptions: { mode: "quick", sidebar: "show" } });
-  await p.event(host.querySelector('[aria-label="更多工具选项"]')!, "click");
+  await p.event(host.querySelector('[aria-label="更多操作"]')!, "click");
   const button = (root: ParentNode, label: string) =>
     [...root.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent === label)!;
   await p.event(button(host, "临时拼接两篇…"), "click");
@@ -196,22 +198,20 @@ it("combines two real documents from the quick menu and restores the prior activ
   expect(host.querySelector(".workspace-toolbar--quick")).toBeTruthy();
 });
 
-it("separates pinning, direct execution and unpinning on the quick toolbar", async () => {
-  persistEditorDisplayPreferences({ ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickToolbarHidden: ["transfer"] });
-  const p = await navigationFixture({ startupOptions: { mode: "quick", sidebar: "show" } });
-  const trigger = host.querySelector('[aria-label="更多工具选项"]')!;
-  const transfer = [...host.querySelectorAll<HTMLButtonElement>(".workspace-toolbar button")].find(item => item.textContent === "导入 / 导出")!;
-  expect(transfer.hidden).toBe(true);
+it.each(["quick", "single"] as const)("separates pinning, direct execution and unpinning on the toolbar in %s mode", async mode => {
+  const p = await navigationFixture({ startupOptions: { mode, sidebar: "show" } });
+  const trigger = host.querySelector('[aria-label="更多操作"]')!;
+  const pinned = () => host.querySelector('.workspace-toolbar > [data-toolbar-tool="pair"]');
+  const picker = () => host.querySelector('[aria-labelledby="quick-pair-picker-title"]');
+  expect(pinned()).toBeNull();
   await p.event(trigger, "click");
-  await p.event(host.querySelector('[aria-label="固定导入／导出"]')!, "click");
-  expect(transfer.hidden).toBe(false);
-  expect(host.querySelector(".transfer-dialog")).toBeNull();
-  await p.event([...host.querySelectorAll("button")].find(item => item.textContent?.includes("已固定工具"))!, "click");
-  await p.event(host.querySelector('[aria-label="取消固定导入／导出"]')!, "click");
-  expect(transfer.hidden).toBe(true);
-  await p.event([...host.querySelectorAll(".quick-tool-row button")].find(item => item.textContent === "导入／导出")!, "click");
-  expect(host.querySelector(".transfer-dialog")).toBeTruthy();
-  expect(transfer.hidden).toBe(true);
+  await p.event(host.querySelector('[aria-label="放到工具栏：临时拼接两篇…"]')!, "click");
+  expect(pinned()).toBeTruthy();
+  expect(picker()).toBeNull();
+  await p.event(host.querySelector('[aria-label="从工具栏移除：临时拼接两篇…"]')!, "click");
+  expect(pinned()).toBeNull();
+  await p.event([...host.querySelectorAll(".workspace-menu__row button")].find(item => item.textContent === "临时拼接两篇…")!, "click");
+  expect(picker()).toBeTruthy();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
 
@@ -292,14 +292,16 @@ it("leases an Alt preview temporarily and releases it without a formal document 
   expect(fixture.seenTemporaryLeases.at(-1)).toEqual([]);
 });
 
+/** Tab names in order; the replaceable preview tab reads as "~name". */
+const tabNames = () => [...host.querySelectorAll('[role=tab]')].map(tab => (tab.closest(".tab--preview") ? "~" : "") + tab.textContent);
+
 it("pins an existing document before other fixed tabs while an already fixed tab is only activated", async () => {
   const p = await navigationFixture({ singleClick: true });
   await p.event(p.row("c"), "click");
   await p.event(p.row("b"), "dblclick");
-  const tabs = () => [...host.querySelectorAll('[role=tab]')].map(tab => tab.textContent);
-  expect(tabs()).toEqual(["c预览", "b", "a"]);
-  await p.event(p.row("a"), "dblclick"); expect(tabs()).toEqual(["c预览", "b", "a"]);
-  await p.event(p.row("c"), "dblclick"); expect(tabs()).toEqual(["c", "b", "a"]);
+  expect(tabNames()).toEqual(["~c", "b", "a"]);
+  await p.event(p.row("a"), "dblclick"); expect(tabNames()).toEqual(["~c", "b", "a"]);
+  await p.event(host.querySelector(".tab--preview [role=tab]")!, "dblclick"); expect(tabNames()).toEqual(["c", "b", "a"]);
 });
 
 it("appends ten concurrent creations in request order without replacing the preview or closing another draft", async () => {
@@ -321,8 +323,8 @@ it("appends ten concurrent creations in request order without replacing the prev
       pending[index](id);
     });
   }
-  expect([...host.querySelectorAll('[role=tab]')].map(tab => tab.textContent))
-    .toEqual(["c预览", "a", ...Array.from({ length: 10 }, (_, index) => `new-${index}临时`)]);
+  expect(tabNames())
+    .toEqual(["~c", "a", ...Array.from({ length: 10 }, (_, index) => `new-${index}临时`)]);
   expect(host.querySelector('[data-document]')?.getAttribute('data-document')).toBe('new-9');
   expect(fixture.seenLeases.at(-1)).toEqual(expect.arrayContaining(Array.from({ length: 10 }, (_, index) => `new-${index}`)));
   expect(closeDocumentTab).not.toHaveBeenCalled();
@@ -331,7 +333,7 @@ it("appends ten concurrent creations in request order without replacing the prev
 it("checks just the current non-tab blank before flow and preserves the page on save or delete failure", async () => {
   const p = await navigationFixture({ multiTab: false, draft: true });
   vi.mocked(closeDocumentTab).mockClear();
-  const flowButton = () => [...host.querySelectorAll("button")].find(button => button.textContent === "一图流")!;
+  const flowButton = () => host.querySelector('.view-switch [aria-label="一图流"]')!;
   p.values.flushDocument = async () => false;
   await p.render(); await p.event(flowButton(), "click");
   expect(closeDocumentTab).not.toHaveBeenCalled();
@@ -350,7 +352,7 @@ it("checks just the current non-tab blank before flow and preserves the page on 
 it("does not run draft-close checks when a multi-tab window enters flow", async () => {
   const p = await navigationFixture({ draft: true });
   vi.mocked(closeDocumentTab).mockClear();
-  await p.event([...host.querySelectorAll("button")].find(button => button.textContent === "一图流")!, "click");
+  await p.event(host.querySelector('.view-switch [aria-label="一图流"]')!, "click");
   expect(closeDocumentTab).not.toHaveBeenCalled();
   expect(host.querySelector("[data-flow]")).not.toBeNull();
 });

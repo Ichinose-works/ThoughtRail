@@ -13,7 +13,6 @@ import { HighlightedSnippet, SearchOccurrences, SearchSnippet } from "./SearchOc
 import { displayedProposal, documentDisplayTitle } from "../utils/documentDisplayTitle";
 import { PairSidebarRow } from "./QuickDocumentPair";
 import { InlineTitleEditor } from "./InlineTitleEditor";
-import { BrandMark } from "./BrandMark";
 import type { FolderActionInput } from "../services/folderActions";
 import type { TitleDraftController } from "../hooks/useTitleDrafts";
 import { FolderAccentSession } from "../utils/folderAccents";
@@ -85,7 +84,8 @@ export interface SidebarProps {
   onPairDocuments?: (ids: string[]) => void;
   pinnedDocumentIds?: readonly string[];
   onTogglePinnedDocument?: (id: string) => void;
-  headerNavigation?: React.ReactNode;
+  /** Library and window tools that stay in place under the tree. */
+  footerTools?: React.ReactNode;
   colorRevision?: number;
   nameEditing?: TitleDraftController;
   revealRequest?: SidebarRevealRequest | null;
@@ -166,6 +166,7 @@ export interface SidebarProps {
   onAssignDocumentToAggregate?: (documentId: string, folderId: string) => Promise<void> | void;
   onAutoAssignDocumentToAggregate?: (documentId: string) => Promise<void> | void;
   onImportFolder?: (folderId: string) => void;
+  onOpenImport?: () => void;
   onOpenDocumentHistory?: (documentId: string) => void;
   onEditDocumentTitle?: (documentId: string) => void;
   onMoveDocument?: (documentId: string, folderId: string) => void;
@@ -408,7 +409,7 @@ export function sidebarAutoExpandedAncestorIds(
 
 export function Sidebar({
   quickPairRow,
-  headerNavigation, showDraftTitles, onFolderDocumentAction, onPairDocuments, pinnedDocumentIds, onTogglePinnedDocument,
+  footerTools, onOpenImport, showDraftTitles, onFolderDocumentAction, onPairDocuments, pinnedDocumentIds, onTogglePinnedDocument,
   foldersFirst = false, onFoldersFirstChange, onFoldersFirstOnce,
   revealRequest: externalRevealRequest,
   libraryName = "想法库",
@@ -503,6 +504,7 @@ export function Sidebar({
   });
   const [searchExpanded, setSearchExpanded] = useState(Boolean(controlledQuery));
   const [creatingFolder, setCreatingFolder] = useState(false);
+  const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null);
   const [newFolderName, setNewFolderName] = useState("");
   const [localReveal, setLocalReveal] = useState<SidebarRevealRequest | null>(null);
   const [highlightedDocument, setHighlightedDocument] = useState<string | null>(null);
@@ -1891,13 +1893,6 @@ export function Sidebar({
       }}
     >
       <div className="sidebar__fixed-header" onContextMenu={(event) => openRegionContextMenu(event, "all")}>
-        <div className="sidebar-header-row">
-        <div className="brand">
-          <BrandMark />
-          <span>ThoughtRail</span>
-        </div>
-        {headerNavigation}
-        </div>
         {searchExpanded ? (
           <div className="sidebar-search-row">
           <div className="search-box sidebar-search-box" role="search">
@@ -1930,15 +1925,6 @@ export function Sidebar({
           <div className="sidebar-primary-actions" aria-label="常用操作">
             <button
               type="button"
-              className="sidebar-primary-actions__new"
-              aria-label="新建空白想法"
-              onClick={onQuickCapture}
-              title={`新建空白想法（${shortcutPreferences.newDocument}）`}
-            >
-              <Icon name="plus" />新建
-            </button>
-            <button
-              type="button"
               className="sidebar-primary-actions__search"
               aria-expanded="false"
               aria-label="搜索资料库"
@@ -1947,14 +1933,20 @@ export function Sidebar({
             >
               <Icon name="search" />搜索
             </button>
-            <button
-              type="button"
-              aria-label="打开回收站"
-              title="打开回收站"
-              onClick={onOpenTrash}
-            >
-              <Icon name="trash" />
-            </button>
+            <div className="sidebar-new">
+              <button type="button" className="sidebar-primary-actions__new" aria-label="新建空白想法"
+                title={`新建空白想法（${shortcutPreferences.newDocument}）`} onClick={onQuickCapture}><Icon name="plus" size={18} /></button>
+              <button type="button" className="sidebar-new__more" aria-label="新建文件夹或导入" title="新建文件夹或导入"
+                aria-haspopup="menu" aria-expanded={!!newMenu} onClick={event => {
+                  const bounds = event.currentTarget.parentElement!.getBoundingClientRect();
+                  setNewMenu({ x: bounds.left, y: bounds.bottom + 4 });
+                }}><Icon name="chevronDown" size={12} /></button>
+            </div>
+            {newMenu && createPortal(<ContextActionMenu label="新建" position={newMenu} onClose={() => setNewMenu(null)} actions={[
+              command("新建想法", () => onQuickCapture?.()),
+              onCreateFolder && command("新建文件夹", () => setCreatingFolder(true)),
+              onOpenImport && command("导入…", onOpenImport)
+            ]} />, sidebarBodyRef.current?.closest(".app-shell") ?? window.document.body)}
           </div>
         )}
         {searchExpanded && <>
@@ -2267,6 +2259,11 @@ export function Sidebar({
 
         </div>
       </div>
+
+      <footer className="sidebar__footer">
+        <button type="button" className="icon-button" aria-label="打开回收站" title="回收站" onClick={onOpenTrash}><Icon name="trash" size={17} /></button>
+        {footerTools}
+      </footer>
 
       {contextMenu && createPortal(renderContextMenu(contextMenu), sidebarBodyRef.current?.closest(".app-shell") ?? window.document.body)}
     </aside>

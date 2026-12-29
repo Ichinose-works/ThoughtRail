@@ -5,13 +5,16 @@ export type TitleFontFamily = "serif" | "system" | "body" | "custom";
 export const TITLE_FONT_SIZES = [20, 24, 28, 32, 36, 40] as const;
 type TitleFontSize = "auto" | typeof TITLE_FONT_SIZES[number];
 export type FlowOverviewMode = "compressed" | "proportional";
+/** Tools that can sit on the toolbar, in every view. */
 export const QUICK_TOOLBAR_ITEMS = [
   { id: "sidebar", label: "目录开关" }, { id: "view", label: "视图模式" },
-  { id: "transfer", label: "导入／导出" }, { id: "history", label: "历史" },
+  { id: "transfer", label: "导出" }, { id: "history", label: "历史" },
   { id: "organize", label: "整理" }, { id: "relations", label: "关系" },
-  { id: "navigation", label: "返回与前进" }, { id: "more", label: "批量关闭窗口" }, { id: "ai", label: "AI 菜单" },
+  { id: "navigation", label: "返回与前进" }, { id: "more", label: "关闭所有窗口" }, { id: "ai", label: "AI" },
   { id: "pair", label: "临时拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
 ] as const;
+/** The default while these tools only applied to quick notes. */
+const PREVIOUS_DEFAULT_HIDDEN = ["transfer", "more", "pair"];
 export type QuickToolbarItem = typeof QUICK_TOOLBAR_ITEMS[number]["id"];
 
 export interface EditorDisplayPreferences {
@@ -46,6 +49,8 @@ export interface EditorDisplayPreferences {
   titleFontSize?: TitleFontSize;
   titleDividerVisible?: boolean;
   quickToolbarHidden?: QuickToolbarItem[];
+  /** Set once the hidden tools were chosen for the toolbar all views share. */
+  sharedToolbar?: boolean;
 }
 
 interface PreferenceStorage {
@@ -134,8 +139,16 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   titleCustomFontName: "",
   titleFontSize: "auto",
   titleDividerVisible: true,
-  quickToolbarHidden: ["transfer", "more", "pair"]
+  quickToolbarHidden: ["transfer", "history", "organize", "relations", "more", "pair"],
+  sharedToolbar: true
 };
+
+function parseHiddenTools(value: unknown, shared: boolean): QuickToolbarItem[] | undefined {
+  if (!Array.isArray(value)) return DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden;
+  const hidden = QUICK_TOOLBAR_ITEMS.filter(({ id }) => value.includes(id)).map(({ id }) => id);
+  const untouched = !shared && hidden.length === PREVIOUS_DEFAULT_HIDDEN.length && PREVIOUS_DEFAULT_HIDDEN.every(id => value.includes(id));
+  return untouched ? DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden : hidden;
+}
 
 function validFontScale(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) &&
@@ -180,9 +193,8 @@ export function parseEditorDisplayPreferences(raw: string | null): EditorDisplay
       titleCustomFontName: validCustomFontName(candidate.titleCustomFontName),
       titleFontSize: TITLE_FONT_SIZES.find(size => size === candidate.titleFontSize) ?? "auto",
       titleDividerVisible: candidate.titleDividerVisible !== false,
-      quickToolbarHidden: Array.isArray(candidate.quickToolbarHidden)
-        ? QUICK_TOOLBAR_ITEMS.filter(({ id }) => candidate.quickToolbarHidden!.includes(id)).map(({ id }) => id)
-        : DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden,
+      quickToolbarHidden: parseHiddenTools(candidate.quickToolbarHidden, candidate.sharedToolbar === true),
+      sharedToolbar: true,
       quickIdeaMode:
         typeof candidate.quickIdeaMode === "boolean"
           ? candidate.quickIdeaMode

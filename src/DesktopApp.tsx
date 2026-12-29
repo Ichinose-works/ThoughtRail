@@ -59,7 +59,6 @@ import { FlowRangeTitle, FlowView, type FlowNavigationRequest } from "./componen
 import { Icon } from "./components/Icon";
 import { onlyModelsUnset, summarizeAiProblems } from "./components/WarningNotices";
 import { QuickPairPicker } from "./components/QuickDocumentPair";
-import { QuickToolbarMenu, type QuickToolbarCommands } from "./components/QuickToolbarMenu";
 import { useToolbarOverflow } from "./hooks/useToolbarOverflow";
 import { canPairDocument, type QuickDocumentPair } from "./utils/quickDocumentPair";
 import { FlowSearchPanel } from "./components/FlowSearchPanel";
@@ -78,14 +77,14 @@ import { SidebarResizeHandle } from "./components/SidebarResizeHandle";
 import { SingleDocumentView } from "./components/SingleDocumentView";
 import { documentDisplayTitle } from "./utils/documentDisplayTitle";
 import { DocumentTitleDisplayPreference } from "./hooks/useDocumentTitleDisplay";
-import { TransferDialog } from "./components/TransferDialog";
+import { exportSummary, TransferDialog } from "./components/TransferDialog";
 import { TrashDialog } from "./components/TrashDialog";
 import { TrashUndoToast } from "./components/TrashUndoToast";
 import { useFileOperationUndoShortcut } from "./hooks/useFileOperationUndoShortcut";
 import type { FolderActionInput } from "./services/folderActions";
 import { TitleSuggestionDialog } from "./components/TitleSuggestionDialog";
 import { TagManagerDialog } from "./components/TagManagerDialog";
-import { AiToolbarMenu, ToolbarMoreMenu } from "./components/ToolbarMenus";
+import { AiToolbarMenu, WorkspaceMenu, type WorkspaceMenuItem } from "./components/ToolbarMenus";
 import { WorkspaceEmptyState } from "./components/WorkspaceEmptyState";
 import { AI_PROVIDER_LABELS, useLocalAi } from "./hooks/useLocalAi";
 import { useAiJobQueue } from "./hooks/useAiJobQueue";
@@ -458,7 +457,7 @@ export function DesktopApp({
   const transferVisibility = useRef(0);
   const [importReport, setImportReport] = useState<ImportReport | null>(null);
   const [docxImportReport, setDocxImportReport] = useState<DocxImportReport | null>(null);
-  const [exportReport, setExportReport] = useState<ExportMarkdownReport | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [libraryExportBusy, setLibraryExportBusy] = useState(false);
   const [libraryExportReport, setLibraryExportReport] = useState<ExportMarkdownScopeReport | null>(null);
   const [libraryExportError, setLibraryExportError] = useState<string | null>(null);
@@ -1898,7 +1897,7 @@ export function DesktopApp({
   // Where the open document lives, without the library name every document shares.
   const documentTrail = activeDocument ? documentFolderNames(activeDocument.folderId, folders) : [];
   const quickToolbarHidden = (item: import("./utils/editorDisplayPreferences").QuickToolbarItem) =>
-    quickIdeaMode && Boolean(editorDisplayPreferences.quickToolbarHidden?.includes(item));
+    Boolean(editorDisplayPreferences.quickToolbarHidden?.includes(item));
   const toolbar = useToolbarOverflow();
   const temporaryDraftIndicator = editorDisplayPreferences.temporaryDraftIndicator !== false;
   const singleWindowTitle = stableMode === "single" && !quickPair;
@@ -3823,7 +3822,6 @@ export function DesktopApp({
       setTransferBusy(true);
       setTransferError(null);
       setDocxImportReport(null);
-      setExportReport(null);
       setImportAiPromptDismissed(false);
       setImportAiQueueNotice(null);
       try {
@@ -3871,7 +3869,6 @@ export function DesktopApp({
     setTransferBusy(true);
     setTransferError(null);
     setImportReport(null);
-    setExportReport(null);
     setImportAiPromptDismissed(false);
     setImportAiQueueNotice(null);
     try {
@@ -3903,12 +3900,17 @@ export function DesktopApp({
     }
   }, [allowDuplicateImports, flushAll, importFolderId, reloadDocuments, navigateDocumentSafely, commitDocumentPreview]);
 
+  useEffect(() => {
+    if (!exportNotice) return;
+    const timer = window.setTimeout(() => setExportNotice(null), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [exportNotice]);
+
   const openFolderImport = useCallback((folderId: string) => {
     setTransferTargetFolderId(folderId);
     setTransferError(null);
     setImportReport(null);
     setDocxImportReport(null);
-    setExportReport(null);
     setImportAiPromptDismissed(false);
     setImportAiQueueNotice(null);
     setTransferOpen(true);
@@ -3917,19 +3919,14 @@ export function DesktopApp({
   const exportActiveDocument = useCallback(async () => {
     if (!activeDocument || activeDocument.isDraft) return;
     const visibility = transferVisibility.current;
-    setTransferBusy(true);
-    setTransferError(null);
-    setImportReport(null);
-    setDocxImportReport(null);
+    setExportNotice(null);
     try {
       const saved = await flushDocument(activeDocument.id);
       if (!saved) throw new Error("当前文档尚未保存，暂不能导出。");
       const report = await exportDocumentMarkdown(activeDocument.id, editorDisplayPreferences.convertMarkdownExtensions !== false);
-      if (visibility === transferVisibility.current) setExportReport(report);
+      if (visibility === transferVisibility.current && !report.cancelled) setExportNotice(exportSummary(report));
     } catch (error) {
-      if (visibility === transferVisibility.current) setTransferError(String(error));
-    } finally {
-      setTransferBusy(false);
+      if (visibility === transferVisibility.current) setWindowActionError(`导出失败：${String(error)}`);
     }
   }, [activeDocument, flushDocument, editorDisplayPreferences.convertMarkdownExtensions]);
 
@@ -5329,20 +5326,6 @@ export function DesktopApp({
   };
   const closeToolbarWindows = () => { void closeAllWindows().catch(error => setWindowActionError(String(error))); };
   const documentActionsDisabled = !activeDocument || Boolean(activeDocument.isDraft);
-  const quickCommands: QuickToolbarCommands = {
-    pair: [{ label: "临时拼接两篇…", run: () => setPairPickerOpen(true), disabled: pairCandidates.length < 2 }],
-    sidebar: [{ label: sidebarHidden ? "显示目录" : "隐藏目录", run: toggleDirectory }],
-    view: [{ label: "单篇", icon: "page", run: () => void changeViewMode("single") }, { label: "一图流", icon: "stack", run: () => void changeViewMode("flow") }],
-    transfer: [{ label: "导入／导出", run: openToolbarTransfer, icon: "transfer" }],
-    history: [{ label: "历史", icon: "history", run: () => void openHistory(activeDocument?.id), disabled: documentActionsDisabled }],
-    organize: [{ label: "整理", icon: "tag", run: openToolbarOrganize, disabled: documentActionsDisabled }],
-    relations: [{ label: "关系", icon: "link", run: () => void openDocumentRelations(activeDocument?.id), disabled: documentActionsDisabled }],
-    sideDrafts: [{ label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready }],
-    navigation: ([-1, 1] as const).map(direction => ({ label: direction === -1 ? "返回上一文档" : "前进到下一文档",
-      run: () => void travelDocuments(direction), disabled: navigationHistory.current.target(direction, id => documentMap.has(id)) === null })),
-    ai: [{ label: "AI 菜单", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) }],
-    more: [{ label: "关闭所有窗口并保留会话", icon: "windows", group: "windows", run: closeToolbarWindows }]
-  };
   const requestSideTransfer = (undo: boolean) => {
     if (!activeDocument || !windowLibraryContext?.libraryId) return;
     window.dispatchEvent(new CustomEvent("thoughtrail:side-transfer", {
@@ -5350,16 +5333,47 @@ export function DesktopApp({
     }));
   };
   const sideTransferCommands = [
-    {label: "将全文移到新侧稿", hint: "原正文会清空，可撤回", icon: "panelRight" as const, group: "draft", disabled: documentActionsDisabled || !documentLeases.ready || !activeDocument?.body,
+    {label: "将全文移到新侧稿", hint: "原正文会清空，可撤回", icon: "panelRight" as const, disabled: documentActionsDisabled || !documentLeases.ready || !activeDocument?.body,
       run: () => requestSideTransfer(false)},
-    ...(sideTransferUndoAvailable ? [{label: "撤回全文转移", icon: "history" as const, group: "draft", run: () => requestSideTransfer(true)}] : [])
+    ...(sideTransferUndoAvailable ? [{label: "撤回全文转移", icon: "history" as const, run: () => requestSideTransfer(true)}] : [])
   ];
-  const extraOverflowCommands = [
-    ...(toolbar.overflow.includes("mode") ? [{label: quickIdeaMode ? "返回标准视图" : "快速记录模式", run: toggleQuickIdeaMode}] : []),
-    ...(toolbar.overflow.includes("dissolve") ? [{label: "解散组合", run: () => void dissolveQuickPair()}] : []),
-    ...(toolbar.overflow.includes("windows") ? [{label: "窗口", icon: "windows" as const, disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true)}] : []),
-    ...(toolbar.overflow.includes("notification") ? [{label: "AI 新通知", run: () => setAiQueueOpen(true)}] : [])
+  const insertReference = () => {
+    const side = lastSideEditor.current;
+    const target = sideVisible && side && side.ownerId === activeDocument?.id ? side.editorId : activeDocument?.id;
+    if (!target || !insertFileReference(target)) setWindowActionError("请先显示要插入文件的文档正文，再插入文件引用。");
+  };
+  const travelTarget = (direction: -1 | 1) => navigationHistory.current.target(direction, id => documentMap.has(id)) === null;
+  const documentCommands: WorkspaceMenuItem[] = [
+    { tool: "history", label: "历史", icon: "history", run: () => void openHistory(activeDocument?.id), disabled: documentActionsDisabled },
+    { tool: "organize", label: "整理", icon: "tag", run: openToolbarOrganize, disabled: documentActionsDisabled },
+    { tool: "relations", label: "关系", icon: "link", run: () => void openDocumentRelations(activeDocument?.id), disabled: documentActionsDisabled },
+    { tool: "transfer", label: "导出…", icon: "export", run: () => void exportActiveDocument(), disabled: documentActionsDisabled }
   ];
+  const pairCommand: WorkspaceMenuItem = { tool: "pair", label: "临时拼接两篇…", icon: "stack", run: () => setPairPickerOpen(true), disabled: pairCandidates.length < 2 };
+  const closeWindowsCommand: WorkspaceMenuItem = { tool: "more", label: "关闭所有窗口并保留会话", icon: "windows", run: closeToolbarWindows };
+  // Tools the user took off the toolbar, or that no longer fit, stay reachable from the menu.
+  const off = (id: Parameters<typeof quickToolbarHidden>[0]) => quickToolbarHidden(id) || toolbar.overflow.includes(id);
+  const foldedCommands: (WorkspaceMenuItem | false)[] = [
+    off("sidebar") && { tool: "sidebar", label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", run: toggleDirectory },
+    off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
+    off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
+    off("view") && { tool: "view", label: "单篇", icon: "page", run: () => void changeViewMode("single") },
+    off("view") && { label: "一图流", icon: "stack", run: () => void changeViewMode("flow") },
+    off("ai") && { tool: "ai", label: "AI", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) },
+    off("sideDrafts") && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
+    toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
+    toolbar.overflow.includes("notification") && { label: "AI 新通知", run: () => setAiQueueOpen(true) }
+  ];
+  const pinnedCommands = [...documentCommands, pairCommand, closeWindowsCommand].filter(item => item.tool && !quickToolbarHidden(item.tool));
+  const settingsTitle = settingsWarnings.length > 0 ? `设置 · ${settingsWarnings[0].message}` : "设置";
+  const libraryTools = <>
+    <button type="button" className="icon-button" data-library-tool="windows" disabled={!workspaceWindows.available}
+      aria-haspopup="dialog" aria-expanded={workspaceWindows.opened} aria-label="窗口" title="窗口"
+      onClick={() => workspaceWindows.setOpened(true)}><Icon name="windows" size={17} /></button>
+    <button type="button" className="icon-button settings-action" aria-label={settingsWarnings.length > 0 ? "设置，有提示" : "设置"}
+      title={settingsTitle} onClick={openSettings}><Icon name="settings" size={17} />
+      {settingsWarnings.length > 0 && <span className="warning-dot warning-indicator" aria-hidden="true" />}</button>
+  </>;
   const documentNavigation = !quickToolbarHidden("navigation") && <nav data-toolbar-tool="navigation" className="document-navigation" aria-label="文档导航">
     <button type="button" aria-label="返回上一文档" title={`返回（${shortcutPreferences.navigateBack}）`}
       disabled={windowClosing || navigationHistory.current.target(-1, id => documentMap.has(id)) === null}
@@ -5422,7 +5436,7 @@ export function DesktopApp({
             setQueueReviewJobId(null); setAiQueueOpen(false);
             ++tagManagerRequestRef.current; setManagedTags([]); setTagMergeRevisions([]); setTagManagerOpen(false);
             ++transferVisibility.current;
-            setImportReport(null); setDocxImportReport(null); setExportReport(null); setLibraryExportReport(null);
+            setImportReport(null); setDocxImportReport(null); setLibraryExportReport(null);
             setTransferError(null); setLibraryExportError(null); setImportAiQueueNotice(null);
             setSidebarUndoToastVisible(false);
             setSidebarUndoEntries(entries => entries.filter(entry => !JSON.stringify(entry).includes(id)));
@@ -5469,7 +5483,8 @@ export function DesktopApp({
           singleClickOpens={editorDisplayPreferences.sidebarSingleClickOpens !== false}
           showAiTitleOrigin={editorDisplayPreferences.showAiTitleOrigin === true}
           onFolderChange={changeFolder}
-          headerNavigation={documentNavigation}
+          footerTools={libraryTools}
+          onOpenImport={openToolbarTransfer}
           foldersFirst={organization.foldersFirst}
           onFoldersFirstChange={enabled => void organizeDirectory({ command: "setFoldersFirst", enabled })}
           onFoldersFirstOnce={(space, parentId, items) => void organizeDirectory({ command: "foldersFirstOnce", space, parentId, items })}
@@ -5580,7 +5595,6 @@ export function DesktopApp({
       <section className="workspace">
         {syncError && <div className="sync-error-banner" role="alert"><span>跨窗口同步暂停，当前文字仍保留。{syncError}</span><button onClick={() => void retrySync()}>重试同步</button></div>}
         <header ref={toolbar.ref} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
-          {sidebarHidden && documentNavigation}
           <button
             type="button"
             className="icon-button"
@@ -5593,46 +5607,13 @@ export function DesktopApp({
           >
             <Icon name="sidebar" size={18} />
           </button>
+          {documentNavigation}
           {sidebarHidden && !quickIdeaMode && <div className="toolbar-shortcuts">
             <button type="button" className="icon-button" aria-label="新建空白想法" title={`新建空白想法（${shortcutPreferences.newDocument}）`}
               onClick={() => void quickCapture()}><Icon name="plus" size={18} /></button>
             <button type="button" className="icon-button" aria-label="搜索资料库" title={`搜索资料库（${shortcutPreferences.focusSearch}）`}
               onClick={() => { setSidebarHidden(false); window.dispatchEvent(new Event("thoughtrail:focus-search")); }}><Icon name="search" size={17} /></button>
           </div>}
-          <div data-toolbar-tool="view" className="view-switch" role="group" aria-label="视图模式" hidden={quickToolbarHidden("view")}>
-            <button
-              type="button"
-              className={viewMode === "single" ? "is-active" : ""}
-              aria-pressed={viewMode === "single"}
-              onClick={() => void changeViewMode("single")}
-            >
-              <Icon name="page" />单篇
-            </button>
-            <button
-              type="button"
-              className={viewMode === "flow" ? "is-active" : ""}
-              aria-pressed={viewMode === "flow"}
-              onClick={() => void changeViewMode("flow")}
-            >
-              <Icon name="stack" />一图流
-            </button>
-          </div>
-          {viewMode === "single" && (
-            <div data-toolbar-tool="mode" className="single-mode-controls" role="group" aria-label="单篇显示设置">
-              <button
-                type="button"
-                className={`single-view-toggle${quickIdeaMode ? " is-active single-view-toggle--return" : ""}`}
-                aria-pressed={quickIdeaMode}
-                aria-label={quickIdeaMode ? "返回标准视图" : "快速记录模式"}
-                title={quickIdeaMode ? "返回标准视图" : "快速记录模式：收起标签和大标题，只留正文"}
-                onClick={toggleQuickIdeaMode}
-              >
-                <Icon name={quickIdeaMode ? "exitQuick" : "quick"} />{quickIdeaMode ? "返回标准视图" : "快速记录模式"}
-              </button>
-            </div>
-          )}
-          {quickPair && viewMode === "flow" && <button data-toolbar-tool="dissolve" type="button" className="text-action"
-            onClick={() => void dissolveQuickPair()}>解散组合</button>}
           {viewMode === "flow" && !quickPair ? (
             <FlowRangeTitle
               name={searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
@@ -5640,54 +5621,30 @@ export function DesktopApp({
               position={windowVisibleFlowDocuments.findIndex(doc => doc.id === activeDocumentId) + 1}
               count={windowVisibleFlowDocuments.length}
             />
-          ) : (
-            <div className="toolbar-spacer" />
-          )}
-          <button
-            type="button"
-            data-toolbar-tool="transfer" className="text-action"
-            hidden={quickToolbarHidden("transfer")}
-            onClick={openToolbarTransfer}
-          >
-            <Icon name="transfer" />导入 / 导出
-          </button>
-          <button
-            type="button"
-            data-toolbar-tool="history" className="text-action"
-            hidden={quickToolbarHidden("history")}
-            disabled={!activeDocument || activeDocument.isDraft}
-            onClick={() => void openHistory(activeDocument?.id)}
-          >
-            <Icon name="history" />历史
-          </button>
-          <button
-            type="button"
-            data-toolbar-tool="organize" className="text-action"
-            hidden={quickToolbarHidden("organize")}
-            disabled={!activeDocument || activeDocument.isDraft}
-            onClick={openToolbarOrganize}
-            title="手动设置标题、类型、系列和标签"
-          >
-            <Icon name="tag" />整理
-          </button>
-          <button
-            type="button"
-            data-toolbar-tool="relations" className="text-action"
-            hidden={quickToolbarHidden("relations")}
-            title="人工建立续作、衍生或相关关系"
-            disabled={!activeDocument || activeDocument.isDraft}
-            onClick={() => void openDocumentRelations(activeDocument?.id)}
-          >
-            <Icon name="link" />关系
-          </button>
-          <button type="button" data-toolbar-tool="sideDrafts" className="text-action" hidden={quickToolbarHidden("sideDrafts")}
-            aria-pressed={sideDraftsOpen} disabled={!activeDocument || activeDocument.isDraft || !documentLeases.ready}
-            title="在右侧并排写这篇的侧稿"
-            onClick={toggleSideDrafts}><Icon name="panelRight" />侧稿</button>
-          {quickIdeaMode && !quickToolbarHidden("pair") && <button data-toolbar-tool="pair" type="button" className="text-action"
-            disabled={pairCandidates.length < 2} onClick={() => setPairPickerOpen(true)}>拼接两篇</button>}
-          {quickIdeaMode && !quickToolbarHidden("more") && <button data-toolbar-tool="more" type="button" className="text-action"
-            title="关闭所有窗口并保留会话" onClick={closeToolbarWindows}>批量关闭</button>}
+          ) : <div className="toolbar-tabs">
+            {viewMode === "single" && <DocumentTabs
+              onPinPreview={keepPreviewTab}
+              documentMap={documentMap}
+              previewId={previewId}
+              pinnedIds={pinnedIds}
+              activeId={activeDocumentId}
+              hidden={quickIdeaMode || !editorDisplayPreferences.multiTabEnabled}
+              temporaryDraftIndicator={temporaryDraftIndicator}
+              onActivate={activateDocument}
+              onClosePinned={closePinnedDocument}
+            />}
+          </div>}
+          {quickPair && viewMode === "flow" && <button data-toolbar-tool="dissolve" type="button" className="text-action"
+            onClick={() => void dissolveQuickPair()}>解散组合</button>}
+          {quickIdeaMode && viewMode === "single" && <button type="button" data-toolbar-tool="mode" className="icon-button single-view-toggle--return"
+            aria-label="返回标准视图" title="返回标准视图" onClick={toggleQuickIdeaMode}><Icon name="exitQuick" size={18} /></button>}
+          {pinnedCommands.map(item => <button type="button" className="icon-button" key={item.tool} data-toolbar-tool={item.tool}
+            aria-label={item.label} title={item.label} disabled={item.disabled} onClick={item.run}><Icon name={item.icon!} size={18} /></button>)}
+          <div data-toolbar-tool="view" className="view-switch" role="group" aria-label="视图模式" hidden={quickToolbarHidden("view")}>
+            {([["single", "单篇", "page"], ["flow", "一图流", "stack"]] as const).map(([mode, label, icon]) =>
+              <button type="button" key={mode} className={viewMode === mode ? "is-active" : ""} aria-pressed={viewMode === mode}
+                aria-label={label} title={label} onClick={() => void changeViewMode(mode)}><Icon name={icon} size={17} /></button>)}
+          </div>
           <AiToolbarMenu
             openRequest={quickAiMenuRequest}
             hideTrigger={quickToolbarHidden("ai")}
@@ -5732,33 +5689,27 @@ export function DesktopApp({
             onOrganize={requestAiOrganization}
             onOpenQueue={() => setAiQueueOpen(true)}
           />
-          <button type="button" data-toolbar-tool="windows" className="text-action workspace-launch" disabled={!workspaceWindows.available}
-            aria-haspopup="dialog" aria-expanded={workspaceWindows.opened} title="置顶文档与窗口"
-            onClick={() => workspaceWindows.setOpened(true)}><Icon name="windows" />窗口</button>
           {quickToolbarHidden("ai") && aiQueueUnreadCount > 0 && <button data-toolbar-tool="notification" type="button" className="text-action has-warning"
             onClick={() => setAiQueueOpen(true)}>AI 新通知 {aiQueueUnreadCount}</button>}
-          <div className="quick-toolbar-end">
-          {!quickIdeaMode && <ToolbarMoreMenu commands={[
-            ...toolbar.overflow.flatMap(id => id in quickCommands ? quickCommands[id as keyof QuickToolbarCommands] : []),
-            ...extraOverflowCommands, ...sideTransferCommands, ...quickCommands.more
-          ]} />}
-          {quickIdeaMode && <QuickToolbarMenu commands={quickCommands} hidden={editorDisplayPreferences.quickToolbarHidden ?? []}
-            overflow={toolbar.overflow} extra={[...extraOverflowCommands, ...sideTransferCommands]}
+          <button type="button" data-toolbar-tool="sideDrafts" className="icon-button" hidden={quickToolbarHidden("sideDrafts")}
+            aria-pressed={sideDraftsOpen} disabled={!activeDocument || activeDocument.isDraft || !documentLeases.ready}
+            aria-label="侧稿" title="侧稿" onClick={toggleSideDrafts}><Icon name="panelRight" size={18} /></button>
+          <WorkspaceMenu hidden={editorDisplayPreferences.quickToolbarHidden ?? []} attention={sidebarHidden && settingsWarnings.length > 0}
+            groups={[
+              foldedCommands,
+              documentCommands,
+              [viewMode === "single" && { label: "快速记录", icon: "quick", checked: Boolean(quickIdeaMode), run: toggleQuickIdeaMode }, pairCommand, ...sideTransferCommands],
+              sidebarHidden ? [
+                { label: "回收站", icon: "trash", run: () => setTrashOpen(true) },
+                { label: "窗口", icon: "windows", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
+                { label: "设置", icon: "settings", run: openSettings }
+              ] : [],
+              [closeWindowsCommand]
+            ]}
             onTogglePin={id => setEditorDisplayPreferences(current => {
               const hidden = current.quickToolbarHidden ?? [];
               return { ...current, quickToolbarHidden: hidden.includes(id) ? hidden.filter(item => item !== id) : [...hidden, id] };
-            })} />}
-          <button
-            type="button"
-            className="text-action settings-action"
-            aria-label={settingsWarnings.length > 0 ? "设置，有提示" : "设置"}
-            title={settingsWarnings.length > 0 ? `设置 · ${settingsWarnings[0].message}` : "设置"}
-            onClick={openSettings}
-          >
-            <Icon name="settings" />设置
-            {settingsWarnings.length > 0 && <span className="warning-dot warning-indicator" aria-hidden="true" />}
-          </button>
-          </div>
+            })} />
         </header>
 
         <SaveConflictAlert
@@ -5847,6 +5798,8 @@ export function DesktopApp({
           />
         )}
 
+        {exportNotice && <TrashUndoToast message={exportNotice} busy={false} onDismiss={() => setExportNotice(null)} />}
+
         {imageAssetError && (
           <div className="asset-warning" role="alert">
             <span>{imageAssetError}</span>
@@ -5859,19 +5812,10 @@ export function DesktopApp({
         <div className="side-draft-workspace"><div className="side-draft-primary">
         {viewMode === "single" ? (
           <>
-            <DocumentTabs
-              onPinPreview={keepPreviewTab}
-              documentMap={documentMap}
-              previewId={previewId}
-              pinnedIds={pinnedIds}
-              activeId={activeDocumentId}
-              hidden={quickIdeaMode || !editorDisplayPreferences.multiTabEnabled}
-              temporaryDraftIndicator={temporaryDraftIndicator}
-              onActivate={activateDocument}
-              onClosePinned={closePinnedDocument}
-            />
             {activeDocument && documentLeases.ready ? (
               <SingleDocumentView
+                onOpenHistory={() => void openHistory(activeDocument.id)}
+                onOrganize={openToolbarOrganize}
                 document={activeDocument}
                 saveStatus={saveFeedbackStatus ?? (activeDocumentId ? statuses[activeDocumentId] : undefined)}
                 persistent
@@ -6220,10 +6164,6 @@ export function DesktopApp({
           error={transferError}
           importReport={importReport}
           docxImportReport={docxImportReport}
-          exportReport={exportReport}
-          exportDocumentTitle={
-            activeDocument && !activeDocument.isDraft ? activeDocument.title : null
-          }
           aiImportDocumentCount={importedAiDocumentIds.length}
           aiImportPromptVisible={!importAiPromptDismissed}
           aiQueueBusy={aiQueue.actionBusy}
@@ -6233,15 +6173,6 @@ export function DesktopApp({
           onImportFiles={() => void runImport("files")}
           onImportFolder={() => void runImport("folder")}
           onImportDocx={() => void runDocxImport()}
-          onInsertFileReference={() => {
-            setTransferOpen(false);
-            const side = lastSideEditor.current;
-            const target = sideVisible && side && side.ownerId === activeDocument?.id ? side.editorId : activeDocument?.id;
-            if (!target || !insertFileReference(target)) {
-              setWindowActionError("请先显示要插入文件的文档正文，再插入文件引用。");
-            }
-          }}
-          onExport={() => void exportActiveDocument()}
           onAiPreferencesChange={changeAiBatchPreferences}
           onEnqueueImported={() => void enqueueImportedDocuments()}
           onDeferImported={deferImportedAi}

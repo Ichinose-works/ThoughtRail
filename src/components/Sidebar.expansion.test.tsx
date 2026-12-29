@@ -678,7 +678,6 @@ describe("mounted sidebar interactions", () => {
 
   it.each([
     [".sidebar__fixed-header", "折叠侧栏全部列表"],
-    [".brand", "折叠侧栏全部列表"],
     [".sidebar-primary-actions", "折叠侧栏全部列表"],
     [".sidebar-recent", "折叠最近修改列表"],
     [".sidebar-recent .sidebar-filter-results", "折叠最近修改列表"],

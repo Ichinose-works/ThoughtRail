@@ -618,11 +618,19 @@ export function SideDraftPanel(props: Props) {
       window.dispatchEvent(new CustomEvent("thoughtrail:side-ai-shortcut", {detail:{scope,side,kind:title ? "title" : "polish"}}));
     }
   }}>
-    <header className={`side-draft-toolbar${quick && !props.displayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}
-      aria-label="侧稿工具栏">
-      <button type="button" className={`single-view-toggle${quick ? " single-view-toggle--return" : ""}`}
-        aria-label={quick ? "返回标准视图" : "快速记录模式"} title={quick ? "返回标准视图" : "侧稿使用快速记录模式"}
-        aria-pressed={quick} onClick={() => setQuickMode(!quick)}><Icon name={quick ? "exitQuick" : "quick"} />{quick ? "返回标准视图" : "快速记录模式"}</button>
+    <header className="side-draft-toolbar" aria-label="侧稿工具栏" onWheel={event => {
+      if (!event.ctrlKey && !event.shiftKey && !event.deltaX) event.currentTarget.querySelector(".tabs")?.scrollBy({left:event.deltaY});
+    }}>
+      <EditorTabs label="侧稿标签" tabs={drafts.map(d=>({id:d.id,title:d.name}))} previewId={null}
+        activeId={selected ?? null} onActivate={choose} onClose={closeTab} onTabMenu={(id, position, opener)=>{
+          const draft = drafts.find(row=>row.id===id);
+          if (draft && !busy) setTabMenu({draft,opener,...position});
+        }}/>
+      <button ref={addButton} className="icon-button side-draft-new" type="button" title="新建侧稿" aria-label="新建侧稿"
+        disabled={busy || !state} onClick={()=>run({kind:"create"})}><Icon name="plus" size={16} /></button>
+      <div className="toolbar-spacer" />
+      {quick && <button type="button" className="icon-button single-view-toggle--return" aria-label="返回标准视图" title="返回标准视图"
+        onClick={() => setQuickMode(false)}><Icon name="exitQuick" size={18} /></button>}
       <SideDraftArchiveMenu key={key} ready={!!state && !busy} current={side ?? null} archived={state?.archived ?? []}
         onCloseCurrent={closeTab} onDelete={requestDelete}
         onReopen={draft=>run({kind:"reopen",sideId:draft.id,expectedRevision:draft.revision})}/>
@@ -636,6 +644,8 @@ export function SideDraftPanel(props: Props) {
             if (side) setHistory({key,sideId:side.id});
             more.setOpen(false);
           }}>历史</button>
+          <button type="button" role="menuitemcheckbox" aria-checked={quick} onClick={() => { setQuickMode(!quick); more.setOpen(false); }}>
+            快速记录 {quick && <Icon name="check" size={14} />}</button>
           {side && <SideDraftAiMenu scope={scope} side={side} renderMenu={more.open} />}
           <button type="button" role="menuitemcheckbox" disabled={!state || busy} aria-checked={state?.separators ?? false}
             onClick={()=>{
@@ -650,17 +660,6 @@ export function SideDraftPanel(props: Props) {
         <Icon name="collapseRight" size={16} />
       </button>
     </header>
-    <div className="side-draft-tabbar" onWheel={event => {
-      if (!event.ctrlKey && !event.shiftKey && !event.deltaX) event.currentTarget.querySelector(".tabs")?.scrollBy({left:event.deltaY});
-    }}>
-      <EditorTabs label="侧稿标签" tabs={drafts.map(d=>({id:d.id,title:d.name}))} previewId={null}
-        activeId={selected ?? null} onActivate={choose} onClose={closeTab} onTabMenu={(id, position, opener)=>{
-          const draft = drafts.find(row=>row.id===id);
-          if (draft && !busy) setTabMenu({draft,opener,...position});
-        }}/>
-      <button ref={addButton} className="side-draft-new" type="button" title="新建侧稿" aria-label="新建侧稿"
-        disabled={busy || !state} onClick={()=>run({kind:"create"})}><Icon name="plus" size={16} /></button>
-    </div>
     {tabMenu && <ContextActionMenu label="侧稿标签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
       actions={[command("改名",()=>startRename(tabMenu.draft.id)),command("删除…",()=>requestDelete(tabMenu.draft,tabMenu.opener),{danger:true})]}/>}
     {deletion?.key === key && <SideDraftDeleteDialog draft={deletion.draft} onCancel={cancelDelete} onDelete={()=>{

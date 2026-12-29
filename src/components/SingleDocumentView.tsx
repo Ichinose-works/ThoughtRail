@@ -36,6 +36,8 @@ interface SingleDocumentViewProps {
   alwaysShowDocumentPath?: boolean;
   aiStatusText?: string | null;
   onEditTitle?: (documentId: string) => void;
+  onOpenHistory?: () => void;
+  onOrganize?: () => void;
   titleEditor?: TitleEditorSessionProps;
   revealRequest?: EditorRevealRequest | null;
   imageAssets?: readonly ImageAsset[];
@@ -66,6 +68,8 @@ export function SingleDocumentView({
   alwaysShowDocumentPath = false,
   aiStatusText = null,
   onEditTitle,
+  onOpenHistory,
+  onOrganize,
   titleEditor,
   revealRequest,
   imageAssets,
@@ -99,6 +103,8 @@ export function SingleDocumentView({
 
   const showTitle = !quickMode || quickTitleVisible || titleEditor?.editing;
   const title = displayTitle(document);
+  const labels = sideDraft ? "" : [document.kind !== "未分类" && document.kind, document.seriesName,
+    ...document.tags.map(tag => `#${tag}`)].filter(Boolean).join("  ");
   const Viewport = sideDraft ? "section" : "main";
 
   return (
@@ -114,11 +120,14 @@ export function SingleDocumentView({
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
           <div className="document-meta">
-            {folderTrail?.length ? <button type="button" className="document-location" title={`${folderTrail.join(" › ")} · 在目录中定位`}
-              onClick={onLocate}><Icon name="folder" size={14} />{folderTrail.slice(-2).join(" › ")}</button> : null}
-            {(document.kind !== "未分类" || !folderTrail?.length) && <span>{document.kind}</span>}
-            {document.seriesName && <span>系列：{document.seriesName}</span>}
-            <DocumentModifiedTime document={document} />
+            {folderTrail?.length ? <button type="button" className="document-location" title={`在目录中定位：${folderTrail.join(" › ")}`}
+              onClick={onLocate}>{folderTrail.at(-1)}</button> : null}
+            {onOpenHistory && !document.isDraft ? <button type="button" aria-label="历史" onClick={onOpenHistory}><DocumentModifiedTime document={document} /></button>
+              : <DocumentModifiedTime document={document} />}
+            {!onOrganize && labels && <span>{labels}</span>}
+            {onOrganize && !document.isDraft && <button type="button" className="document-labels" aria-label="整理类型、系列和标签" title="整理类型、系列和标签" onClick={onOrganize}>
+              {labels || <Icon name="tag" size={13} />}
+            </button>}
           </div>
         )}
         {showTitle && (
@@ -135,13 +144,6 @@ export function SingleDocumentView({
                 if (!document.isDraft) onEditTitle?.(document.id);
               }}
             />
-          </div>
-        )}
-        {!quickMode && !sideDraft && (
-          <div className="document-tags">
-            {document.tags.map((tag) => (
-              <span key={tag}>#{tag}</span>
-            ))}
           </div>
         )}
         <MarkdownEditor

@@ -36,7 +36,7 @@ try {
       const rect = element.getBoundingClientRect();
       samples.push({ height: rect.height, left: rect.left, rows: document.querySelectorAll(".sidebar-tree__virtual-row").length,
         overflow: document.documentElement.scrollWidth > innerWidth,
-        animations: document.getAnimations().length });
+        animations: document.getAnimations().filter(item => item.animationName !== "toolbar-edge").length });
     };
     measure(); document.querySelector(target).click();
     const start = performance.now(); let reversed = false;
@@ -53,7 +53,7 @@ try {
     assert.ok(values.every(sample => !sample.overflow), `${label}: no horizontal overflow`);
   };
   await page.goto(`${url}/?collapsed`); await page.locator(".cm-content").waitFor();
-  assert.equal(await page.evaluate(() => document.getAnimations().length), 0, "initial recovered layout is immediate");
+  assert.equal(await page.evaluate(() => document.getAnimations().filter(item => item.animationName !== "toolbar-edge").length), 0, "initial recovered layout is immediate");
   const inbox = '.sidebar-tree [data-reorder-id="inbox"] button';
   checkTransition(await motion(".sidebar-tree", inbox), "ordinary open");
   checkTransition(await motion(".sidebar-tree", inbox), "ordinary close");
@@ -86,7 +86,7 @@ try {
   }
   // Reopen through the existing session, then exercise global collapse during entry.
   await page.evaluate(() => window.sidebarMotionProbe.session.update(state => ({ ...state, recent: true, aggregateRoot: true, folders: ['inbox'], tags: ['tag:%E6%A0%87%E7%AD%BE0'] })));
-  await page.locator('.sidebar__fixed-header .brand').click({ button: "right" });
+  await page.locator('.sidebar__fixed-header').click({ button: "right", position: { x: 4, y: 4 } });
   await page.getByRole("menuitem", { name: "折叠侧栏全部列表" }).click(); await settled();
   assert.ok((await snapshot()).expansion.folders.length === 0);
   assert.equal(await page.locator('.sidebar .folder-row[aria-expanded="true"]').count(), 0);
@@ -159,7 +159,7 @@ try {
   assert.ok(reducedList.slice(1).every(sample => Math.abs(sample.height - reducedList.at(-1).height) < 1), "reduced list motion is immediate");
   await page.goto(`${url}/?collapsed&hidden`); await page.locator('.cm-content').waitFor();
   assert.equal((await page.locator('.workspace').boundingBox()).x, 0);
-  assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+  assert.equal(await page.evaluate(() => document.getAnimations().filter(item => item.animationName !== "toolbar-edge").length), 0);
   assert.deepEqual(errors, []);
   await page.evaluate(() => window.sidebarMotionProbe.toggle()); await settled();
   await mkdir("docs/visual-baselines", { recursive: true });

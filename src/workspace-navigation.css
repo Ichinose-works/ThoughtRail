@@ -2,36 +2,31 @@
   container: sidebar-heading / inline-size;
 }
 
-.sidebar-header-row .document-navigation {
-  color: var(--sidebar-muted);
-}
-
 .sidebar .sidebar-primary-actions > .sidebar-primary-actions__search {
   flex: 1;
   justify-content: flex-start;
-  padding-inline: 10px;
+  padding-inline: 11px;
   color: var(--sidebar-muted);
+  background: color-mix(in srgb, var(--sidebar-text) 7%, var(--sidebar));
 }
 
-.sidebar .sidebar-primary-actions > .sidebar-primary-actions__new {
-  padding-inline: 10px 13px;
-  border-color: transparent;
+.sidebar .sidebar-primary-actions > .sidebar-primary-actions__search:hover {
   color: var(--sidebar-text);
-  background: color-mix(in srgb, var(--sidebar-text) 16%, var(--sidebar));
-  font-weight: 700;
+  background: color-mix(in srgb, var(--sidebar-text) 11%, var(--sidebar));
 }
 
-.sidebar .sidebar-primary-actions > .sidebar-primary-actions__new:hover {
-  background: color-mix(in srgb, var(--sidebar-text) 23%, var(--sidebar));
+/* The tree answers "where"; when and how many appear on the row under the pointer.
+   Recently modified and search results are read by time, so they keep it. */
+.sidebar-library .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar-aggregate-tree .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar .folder-row[aria-expanded="true"]:not(:hover, :focus-visible) .folder-row__count,
+.sidebar .sidebar-label:not(:hover, :focus-within) .sidebar-label__action {
+  opacity: 0;
 }
-
-.sidebar .sidebar-primary-actions > button:last-child {
-  border-color: transparent;
-  background: transparent;
-}
-
-.sidebar .sidebar-primary-actions > button:last-child:hover {
-  background: var(--sidebar-hover-background);
+.sidebar-library .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar-aggregate-tree .document-row:not(:hover, :focus-within) .document-row__date {
+  position: absolute;
+  right: 8px;
 }
 
 .sidebar-search-options {

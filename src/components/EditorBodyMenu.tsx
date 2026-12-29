@@ -8,6 +8,7 @@ import { runParagraphMenuAction } from "../paragraphReferences";
 import { excerptRanges } from "../services/sideDrafts";
 import type { ThoughtDocument, ThoughtFolder } from "../types";
 import { addSelectionToTitle } from "../utils/selectionTitle";
+import { insertFileReference } from "../fileReferenceExtensions";
 
 type BodyTarget = { x: number; y: number; openedAt: number; editor?: { view: EditorView; id: string; side: boolean; doc: Text; selection: EditorSelection } };
 
@@ -109,6 +110,7 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
         command("全选", run(selectAll)),
         hasPassage && command("复制段落引用", run(v => runParagraphMenuAction("copy", v))),
         command("插入段落引用", run(v => runParagraphMenuAction("insert", v))),
+        command("插入文件引用…", run(() => insertFileReference(id))),
         // Cutting is the default excerpt (M37); copying keeps the passage in the body.
         main && !main.isDraft && hasExcerpt && command("剪切到上次侧稿", excerpt(true)),
         main && !main.isDraft && hasExcerpt && command("复制到上次侧稿", excerpt(false))

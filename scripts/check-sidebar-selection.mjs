@@ -21,7 +21,7 @@ try {
   const errors = [];
   fresh.on("pageerror", error => errors.push(error.message));
   await fresh.goto(`http://127.0.0.1:${server.address().port}/?fresh`);
-  await fresh.locator(".sidebar .brand").waitFor({ timeout: 5000 });
+  await fresh.locator(".sidebar__fixed-header").waitFor({ timeout: 5000 });
   assert.deepEqual(errors, [], "first launch without saved expansion must render");
   await fresh.close();
   await page.goto(`http://127.0.0.1:${server.address().port}/?collapsed`);

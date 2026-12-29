@@ -29,10 +29,15 @@ try {
   assert.equal((await page.locator(".document-row__date").allTextContents()).includes("25 分钟"), true);
   for (const index of [0, 1, 2]) {
     await page.evaluate(index => window.feedbackProbe.theme(index), index);
-    assert.ok(await page.locator(".document-row__main").evaluateAll(rows => rows.every(row => {
-      const date = row.querySelector(".document-row__date"); const title = row.querySelector(".document-row__title");
-      return date.getBoundingClientRect().left >= title.getBoundingClientRect().right - 1 && row.scrollWidth <= row.clientWidth + 1;
-    })));
+    const rows = page.locator(".document-row__main");
+    for (let item = 0; item < await rows.count(); item++) {
+      // The time appears on the row under the pointer and must not cover the name.
+      await rows.nth(item).hover();
+      assert.ok(await rows.nth(item).evaluate(row => {
+        const date = row.querySelector(".document-row__date"); const title = row.querySelector(".document-row__title");
+        return getComputedStyle(date).opacity === "1" && date.getBoundingClientRect().left >= title.getBoundingClientRect().right - 1 && row.scrollWidth <= row.clientWidth + 1;
+      }));
+    }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   // Let the last theme change paint first: a late first frame would eat into the 150ms fade.

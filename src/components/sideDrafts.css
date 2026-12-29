@@ -22,22 +22,15 @@
   box-sizing: border-box;
   flex: none;
   align-items: center;
-  gap: 4px;
-  height: var(--editor-toolbar-height, 42px);
-  padding: 4px clamp(8px, 1vw, 18px);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-primary);
+  gap: 2px;
+  height: 48px;
+  padding: 0 10px;
+  background: var(--editor-background);
   color: var(--toolbar-text);
   white-space: nowrap;
 }
-.side-draft-toolbar.workspace-toolbar--no-divider { border-bottom-color: transparent; }
-.side-draft-toolbar .single-view-toggle {
-  min-width: 0;
-  overflow: hidden;
-}
-
-.side-draft-toolbar .single-view-toggle > .tr-icon { display: none; }
-.side-draft-archive { flex: none; margin-inline-start: auto; }
+.side-draft-toolbar > .tabs { flex: 0 1 auto; }
+.side-draft-archive { flex: none; }
 .side-draft-archive-empty { padding: 5px 9px; color: var(--text-secondary); font-size: 12px; }
 .side-draft-more { position: static; }
 .side-draft-toolbar .side-draft-more__commands {
@@ -48,33 +41,6 @@
 }
 .side-draft-more__commands[hidden] { display: none; }
 .side-draft-panel button:disabled { opacity: 0.5; }
-.side-draft-tabbar {
-  display: flex;
-  flex: none;
-  align-items: stretch;
-  min-width: 0;
-  background: color-mix(in srgb, var(--surface-sunken) 76%, var(--editor-background));
-}
-.side-draft-tabbar .tabs { flex: 0 1 auto; min-width: 0; scrollbar-width: none; }
-.side-draft-tabbar .tabs::-webkit-scrollbar { display: none; }
-.side-draft-tabbar .tabs:empty { padding-inline: 0; }
-.side-draft-tabbar .tab { min-width: 0; }
-.side-draft-tabbar::after { content: ""; flex: 1; border-bottom: 1px solid var(--border); }
-.side-draft-new {
-  flex: none;
-  align-self: stretch;
-  display: grid;
-  min-width: 34px;
-  padding: 0 5px;
-  place-items: center;
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  color: var(--text-secondary);
-  background: transparent;
-  cursor: pointer;
-}
-.side-draft-new:is(:hover, :focus-visible) { color: var(--accent); background: var(--hover-background); }
 .side-draft-content .single-document:not(.single-document--quick) .document-title-row { margin-bottom: 24px; }
 .side-draft-warning, .side-draft-empty { margin: 0; padding: 10px 12px; font-size: 13px; overflow-wrap: anywhere; }
 .side-draft-empty { color: var(--text-secondary); }

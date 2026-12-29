@@ -89,7 +89,7 @@ try {
   for (const mode of ["single", "flow"]) {
     await page.evaluate(mode => window.searchProbe.titleSample(mode), mode);
     const heading = page.locator(".workspace [title='双击修改标题']").first();
-    await page.getByRole("tab", { name: /窗外的雨/ }).waitFor();
+    await heading.waitFor();
     assert.equal(await heading.textContent(), "窗外的雨");
     await heading.dblclick();
     const input = page.locator(".workspace .inline-title-editor input").first();
