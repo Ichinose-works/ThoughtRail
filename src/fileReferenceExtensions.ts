@@ -6,6 +6,7 @@ import { editorWithin } from "./utils/editorScrollAnchor";
 import { resourceMarkdownInsertion } from "./utils/resourceInsertion";
 import { resourceDecorations } from "./resourceDecorations";
 import { bindResourceSourceClick } from "./resourceSourceClick";
+import { tell } from "./components/AskDialog";
 import { resourceSelectionLayoutChanged, resourceSourceSelectionExtensions } from "./resourceSourceSelection";
 import { bindResourceObject, deleteResourceObject, selectResourceObject } from "./resourceObject";
 
@@ -120,7 +121,7 @@ export function pasteTextAttachment(view: EditorView, extension: "txt" | "md") {
     if (!view.dom.isConnected) throw new Error("目标编辑器已关闭");
     const attachment = await createTextAttachment(text, extension);
     insertion.apply(fileReferenceMarkdown(attachment));
-  })().catch(error => { insertion.cancel(); window.alert(`未能插入文本附件：${String(error)}`); });
+  })().catch(error => { insertion.cancel(); void tell("没有插入附件", String(error)); });
   return true;
 }
 

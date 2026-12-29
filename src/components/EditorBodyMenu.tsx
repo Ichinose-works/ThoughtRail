@@ -37,7 +37,7 @@ async function pasteInto(view: EditorView) {
   }
 }
 
-export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, reorderBusy, onQuickCapture, sidebarHidden, onToggleSidebar }: {
+export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, reorderBusy, onQuickCapture, sidebarHidden, onToggleSidebar, excerptShortcut }: {
   onLocate: (id: string) => void;
   onError: (error: string) => void;
   documents: ReadonlyMap<string, ThoughtDocument>;
@@ -47,6 +47,7 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
   onQuickCapture: () => unknown;
   sidebarHidden: boolean;
   onToggleSidebar: () => void;
+  excerptShortcut?: string;
 }) {
   const [menu, setMenu] = useState<BodyTarget | null>(null);
   useEffect(() => {
@@ -73,7 +74,7 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
   const close = () => setMenu(null);
   const editor = menu.editor;
   if (!editor) return <ContextActionMenu label="编辑区操作" position={menu} onClose={close} onError={onError}
-    actions={[command("快速记录", onQuickCapture), command(sidebarHidden ? "显示侧栏" : "收起侧栏", onToggleSidebar)]} />;
+    actions={[command("新建想法", onQuickCapture), command(sidebarHidden ? "显示侧栏" : "收起侧栏", onToggleSidebar)]} />;
   const { view, id, doc, selection, side } = editor;
   const main = !side && documents.get(id);
   const hasSelection = selection.ranges.some(range => !range.empty);
@@ -100,6 +101,9 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
       command("复制", run(() => document.execCommand("copy")), { disabled: !hasSelection }),
       command("粘贴", run(pasteInto)),
       main && hasSelection && command("加入标题", run(addSelectionToTitle)),
+      // Cutting is the default excerpt (M37); copying keeps the passage in the body.
+      main && !main.isDraft && hasExcerpt && command("剪切到侧稿", excerpt(true), { shortcut: excerptShortcut }),
+      main && !main.isDraft && hasExcerpt && command("复制到侧稿", excerpt(false)),
       hasPassage && command("在侧稿中备注", run(v => runParagraphMenuAction("annotate", v))),
       main && !main.isDraft && main.status !== "trashed" && folderMoveMenu(folders, main.folderId,
         folderId => onMove(id, folderId), true, reorderBusy),
@@ -110,10 +114,7 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
         command("全选", run(selectAll)),
         hasPassage && command("复制段落引用", run(v => runParagraphMenuAction("copy", v))),
         command("插入段落引用", run(v => runParagraphMenuAction("insert", v))),
-        command("插入文件引用…", run(() => insertFileReference(id))),
-        // Cutting is the default excerpt (M37); copying keeps the passage in the body.
-        main && !main.isDraft && hasExcerpt && command("剪切到上次侧稿", excerpt(true)),
-        main && !main.isDraft && hasExcerpt && command("复制到上次侧稿", excerpt(false))
+        command("插入文件引用…", run(() => insertFileReference(id)))
       ])
     ]} />;
 }

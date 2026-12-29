@@ -29,6 +29,7 @@ import { isLocalEmbeddingEndpoint } from "../utils/embeddingMaintenance";
 import { DialogPresentation } from "./DialogPresentation";
 import "./AiModelPicker.css";
 import { curatedTextModels } from "../utils/aiModelCatalog";
+import { ask } from "./AskDialog";
 import { Icon } from "./Icon";
 import { SettingsGroup, ToggleRow } from "./SettingsRows";
 
@@ -485,7 +486,7 @@ export function AiSettingsDialog({
                         className="is-danger"
                         disabled={credentialsBusy || !configured}
                         onClick={() => void (async () => {
-                          if (!window.confirm(`从 Windows 凭据管理器移除 ${PROVIDER_LABELS[provider]} 密钥？`)) return;
+                          if (!await ask({ title: `移除 ${PROVIDER_LABELS[provider]} 密钥？`, confirm: "移除", danger: true })) return;
                           setCredentialNotice(null);
                           if (await onDeleteCloudCredential(provider)) {
                             setCredentialNotice(`${PROVIDER_LABELS[provider]} 密钥已移除。`);

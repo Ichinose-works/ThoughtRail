@@ -713,7 +713,7 @@ export function FlowView({
       {searchPanel}
       <div className="flow-stage" data-editor-common-surface={quickPair || undefined} inert={searchReplaceBusy ? true : undefined}>
         {documents.length === 0 ? (
-          emptyState ?? <div className="empty-state">当前范围还没有文档</div>
+          emptyState ?? <div className="empty-state">没有文档</div>
         ) : (
           <>
             <div ref={scrollRef} className="flow-scroll" onScroll={() => {

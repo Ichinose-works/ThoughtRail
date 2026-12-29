@@ -4,6 +4,7 @@ import { Icon } from "./Icon";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import type { ThoughtDocument } from "../types";
 import { markSearchMatches, resetSearchHit, sameMatch, searchStepBase, seekSearchHit, shownSearchHit, subscribeSearchHit, unmarkSearchHit } from "../searchHit";
+import { ask } from "./AskDialog";
 import { captureDocumentSearchSelection, clearExpectedSearchReplacement, expectSelectionSearchReplacement,
   listenSelectionSearch, type SearchSelectionRange } from "../selectionSearch";
 import {
@@ -168,10 +169,7 @@ export function FlowSearchPanel({
   async function requestReplaceAll() {
     if (preview.replacements.length === 0 || busy) return;
     const replacementCount = preview.replacements.reduce((total, item) => total + item.matchCount, 0);
-    const accepted = window.confirm(
-      `替换 ${replacementCount} 处，影响 ${preview.affectedDocumentCount} 篇。\n\n原文会先存入历史。`
-    );
-    if (!accepted) return;
+    if (!await ask({ title: `替换 ${preview.affectedDocumentCount} 篇中的 ${replacementCount} 处？`, detail: "原文会先存入历史。", confirm: "全部替换" })) return;
     if (scope === "text") for (const item of preview.replacements) {
       expectSelectionSearchReplacement(item.documentId, item.expectedBody, item.newBody,
         preview.matches.filter(match => match.documentId === item.documentId)

@@ -60,6 +60,7 @@ import { FLOW_SORT_LABELS as SORT_MODE_LABELS, FlowRangeTitle, FlowView, type Fl
 import { Icon } from "./components/Icon";
 import { onlyModelsUnset, summarizeAiProblems } from "./components/WarningNotices";
 import { QuickPairPicker } from "./components/QuickDocumentPair";
+import { useQuietWhileTyping } from "./hooks/useQuietWhileTyping";
 import { useToolbarOverflow } from "./hooks/useToolbarOverflow";
 import { canPairDocument, type QuickDocumentPair } from "./utils/quickDocumentPair";
 import { FlowSearchPanel } from "./components/FlowSearchPanel";
@@ -80,6 +81,7 @@ import { SingleDocumentView } from "./components/SingleDocumentView";
 import { documentDisplayTitle } from "./utils/documentDisplayTitle";
 import { DocumentTitleDisplayPreference } from "./hooks/useDocumentTitleDisplay";
 import { exportSummary, TransferDialog } from "./components/TransferDialog";
+import { ask, AskHost, askText } from "./components/AskDialog";
 import { TrashDialog } from "./components/TrashDialog";
 import { TrashUndoToast } from "./components/TrashUndoToast";
 import { useFileOperationUndoShortcut } from "./hooks/useFileOperationUndoShortcut";
@@ -268,6 +270,7 @@ import {
   applyWindowDocumentViewState,
   chooseInitialWindowDocumentId,
   initializeWindowDocumentViewStates,
+  neighbourTab,
   orderedDocumentTabIds,
   pinDocumentAtStart,
   appendCreatedDocument,
@@ -327,6 +330,11 @@ interface DesktopAppProps {
   librarySwitchRequest?: LibrarySwitchRequest | null;
   onLibrarySwitchCommitted?: (receipt: LibraryOpenReceipt) => void;
 }
+
+/** Dragging or turning on manual order replaces the order kept from last time. */
+const askManualOrder = (place: string, mode: DocumentSortMode) => ask({
+  title: "改用手动顺序？", detail: `${place}现在按「${SORT_MODE_LABELS[mode]}」排列。上次的手动顺序会被现在的次序替换。`, confirm: "改用"
+});
 
 export function DesktopApp({
   manualAcceptance = null,
@@ -1891,8 +1899,10 @@ export function DesktopApp({
   const quickIdeaMode = viewMode === "flow" ? Boolean(quickPair) : editorDisplayPreferences.quickIdeaMode;
   // Where the open document lives, without the library name every document shares.
   const documentTrail = activeDocument ? documentFolderNames(activeDocument.folderId, folders) : [];
+  const quickPage = quickIdeaMode && viewMode === "single";
   const quickToolbarHidden = (item: import("./utils/editorDisplayPreferences").QuickToolbarItem) =>
-    Boolean(editorDisplayPreferences.quickToolbarHidden?.includes(item));
+    Boolean(editorDisplayPreferences.quickToolbarHidden?.includes(item)) || (quickPage && (item === "navigation" || item === "view"));
+  useQuietWhileTyping(quickPage);
   const toolbar = useToolbarOverflow();
   const temporaryDraftIndicator = editorDisplayPreferences.temporaryDraftIndicator !== false;
   const singleWindowTitle = stableMode === "single" && !quickPair;
@@ -2020,10 +2030,10 @@ export function DesktopApp({
   const resolveFirstBodyConflict = useCallback(
     async (resolution: "reload" | "overwrite") => {
       if (!firstConflict) return;
-      const prompt = resolution === "reload"
-        ? `采用其他窗口已经保存的《${displayTitle(firstConflict.document)}》？\n\n本窗口尚未保存的文字将被替换。`
-        : `保留本窗口的《${displayTitle(firstConflict.document)}》并覆盖想法库中的另一版？\n\n被覆盖版本会先写入可恢复的正文历史。`;
-      if (!window.confirm(prompt)) return;
+      const title = displayTitle(firstConflict.document);
+      if (!await ask(resolution === "reload"
+        ? { title: `采用其他窗口的《${title}》？`, detail: "本窗口还没保存的文字会丢失。", confirm: "采用", danger: true }
+        : { title: `保留本窗口的《${title}》？`, detail: "其他窗口保存的那一版会进入历史。", confirm: "保留" })) return;
       setConflictBusy(true);
       await resolveBodyConflict(firstConflict.document.id, resolution);
       setConflictBusy(false);
@@ -2165,10 +2175,7 @@ export function DesktopApp({
 
   const deleteEmbeddingIndex = useCallback(async () => {
     if (embeddingIndexBusy || !embeddingIndexStatus?.storedChunkCount) return null;
-    const confirmed = window.confirm(
-      "删除本地语义索引？\n\n这只会删除可重建的向量缓存，不会删除任何文档、标签或历史。关键词搜索仍可正常使用。"
-    );
-    if (!confirmed) return null;
+    if (!await ask({ title: "删除语义索引？", detail: "文稿不受影响，索引可以重新建立。", confirm: "删除" })) return null;
     setEmbeddingIndexBusy(true);
     setEmbeddingIndexError(null);
     try {
@@ -2611,10 +2618,7 @@ export function DesktopApp({
         }
         setPinnedIds((current) => current.filter((id) => id !== documentId));
         setPreviewId((current) => current === documentId ? null : current);
-        if (activeDocumentId === documentId) {
-          const fallback = (previewId !== documentId ? previewId : null) ?? pinnedIds.find((id) => id !== documentId) ?? null;
-          setActiveDocumentId(fallback);
-        }
+        if (activeDocumentId === documentId) setActiveDocumentId(neighbourTab(orderedDocumentTabIds(previewId, pinnedIds, documentMap), documentId));
         if (receipt.warnings.length) setWindowActionError(receipt.warnings.join("；"));
         await broadcastVaultChange(documentId, "library");
         await syncFromVault();
@@ -2625,7 +2629,7 @@ export function DesktopApp({
         setWindowClosing(false);
       }
     },
-    [activeDocumentId, flushDocument, flushTitleDrafts, pinnedIds, previewId, editorDisplayPreferences.autoDiscardClearedDrafts, syncFromVault, windowDocumentViewStates, windowLibraryContext?.bindingGeneration]
+    [activeDocumentId, documentMap, flushDocument, flushTitleDrafts, pinnedIds, previewId, editorDisplayPreferences.autoDiscardClearedDrafts, syncFromVault, windowDocumentViewStates, windowLibraryContext?.bindingGeneration]
   );
 
   const changeFolder = useCallback(
@@ -2944,12 +2948,15 @@ export function DesktopApp({
       flushActiveDocument, flushFolderFlowViewStates, flushAll, quickPair, syncFromVault, viewMode]
   );
 
+  // Quick record leaves only the page. The directory comes back on the way out, unless it was already away.
+  const directoryBeforeQuick = useRef(!windowId && editorDisplayPreferences.quickIdeaMode && sidebarHidden);
   const toggleQuickIdeaMode = useCallback(() => {
-    setEditorDisplayPreferences((current) => ({
-      ...current,
-      quickIdeaMode: !current.quickIdeaMode
-    }));
-  }, []);
+    const entering = !editorDisplayPreferences.quickIdeaMode;
+    if (entering) directoryBeforeQuick.current = !sidebarHidden;
+    if (entering) setSidebarHidden(true);
+    else if (directoryBeforeQuick.current) setSidebarHidden(false);
+    setEditorDisplayPreferences(current => ({ ...current, quickIdeaMode: entering }));
+  }, [editorDisplayPreferences.quickIdeaMode, sidebarHidden]);
 
   const toggleMultiTabMode = useCallback(async () => {
     if (singleViewPreferenceBusy) return;
@@ -3047,12 +3054,7 @@ export function DesktopApp({
 
       setSortError(null);
       if (activeSortMode !== "manual") {
-        const confirmed = window.confirm(
-          `当前正在按「${SORT_MODE_LABELS[activeSortMode]}」显示。\n\n` +
-          `开启手动调整会用现在看到的顺序覆盖“${activeStoredCollection?.name ?? activeStoredFolder?.name ?? activeAggregateFolder?.name}”原有的手动顺序。` +
-          "自动排序规则本身不会改变。是否继续？"
-        );
-        if (!confirmed) return;
+        if (!await askManualOrder(activeStoredCollection?.name ?? activeStoredFolder?.name ?? activeAggregateFolder?.name ?? "", activeSortMode)) return;
 
         setReorderBusy(true);
         try {
@@ -3208,15 +3210,12 @@ export function DesktopApp({
       const plan = planDocumentDrop({ space, folders, documents, aggregate: aggregateSnapshot },
         dragged.documentIds ?? [dragged.id], target, dragged.documentOrder);
       if (!plan) return;
-      if (plan.input.orderedItems && plan.targetSortMode !== "manual" && !window.confirm(
-        `目标当前按「${SORT_MODE_LABELS[plan.targetSortMode]}」显示。\n\n` +
-        "此次拖动会以当前展示顺序建立新的手动顺序。原有手动顺序会被覆盖，是否继续？"
-      )) return;
+      if (plan.input.orderedItems && plan.targetSortMode !== "manual" && !await askManualOrder("目标文件夹", plan.targetSortMode)) return;
       await commitDocumentMove(plan.input);
     } catch (error) {
       const message = `文档移动失败：${String(error)}`;
       setSortError(message);
-      window.alert(message);
+      setWindowActionError(message);
     }
   }, [reorderBusy, folders, documents, aggregateSnapshot, commitDocumentMove]);
 
@@ -3234,11 +3233,7 @@ export function DesktopApp({
         const label = plan.targetParentId === ROOT_FOLDER_ID
           ? ROOT_FOLDER_LABEL
           : targetFolder?.name ?? "想法库根层";
-        const confirmed = window.confirm(
-          `「${label}」当前按「${SORT_MODE_LABELS[plan.targetSortMode]}」显示。\n\n` +
-          "此次拖动会以当前展示顺序建立新的手动顺序。原有手动顺序会被覆盖，是否继续？"
-        );
-        if (!confirmed) return;
+        if (!await askManualOrder(label, plan.targetSortMode)) return;
       }
 
       setSortError(null);
@@ -3261,7 +3256,7 @@ export function DesktopApp({
       } catch (error) {
         const message = `目录移动失败：${String(error)}`;
         setSortError(message);
-        window.alert(message);
+        setWindowActionError(message);
       } finally {
         setReorderBusy(false);
       }
@@ -3289,11 +3284,7 @@ export function DesktopApp({
         const targetFolder = plan.targetParentId
           ? aggregateSnapshot.folders.find(({ id }) => id === plan.targetParentId)
           : null;
-        const confirmed = window.confirm(
-          `「${targetFolder?.name ?? aggregateSnapshot.rootName}」当前按「${SORT_MODE_LABELS[plan.targetSortMode]}」显示。\n\n` +
-          "此次拖动会以当前展示顺序建立新的手动顺序。原有手动顺序会被覆盖，是否继续？"
-        );
-        if (!confirmed) return;
+        if (!await askManualOrder(targetFolder?.name ?? aggregateSnapshot.rootName, plan.targetSortMode)) return;
       }
 
       setSortError(null);
@@ -3309,7 +3300,7 @@ export function DesktopApp({
       } catch (error) {
         const message = `总集目录移动失败：${String(error)}`;
         setSortError(message);
-        window.alert(message);
+        setWindowActionError(message);
       } finally {
         setReorderBusy(false);
       }
@@ -3553,9 +3544,10 @@ export function DesktopApp({
       });
     }
     setPinnedIds((current) => current.filter((id) => id !== document.id));
+    if (previewId === document.id) setPreviewId(null);
     if (activeDocumentId === document.id) {
-      setPreviewId(null);
-      setActiveDocumentId(null);
+      setActiveDocumentId(viewMode === "single" && editorDisplayPreferences.multiTabEnabled
+        ? neighbourTab(orderedDocumentTabIds(previewId, pinnedIds, documentMap), document.id) : null);
     }
     if (historyDocumentId === document.id) {
       setHistoryOpen(false);
@@ -3563,6 +3555,10 @@ export function DesktopApp({
     }
   }, [
     activeDocumentId,
+    previewId,
+    pinnedIds,
+    viewMode,
+    editorDisplayPreferences.multiTabEnabled,
     documentMap,
     documents,
     folderDocuments,
@@ -3679,9 +3675,7 @@ export function DesktopApp({
       const summary = cloudTasks
         .map((task) => `${task.kind === "title" ? "标题" : task.kind === "polish" ? "润色" : "整理"}：${AI_PROVIDER_LABELS[task.provider]} / ${task.model}`)
         .join("\n");
-      if (!window.confirm(
-        `将 ${documentIds.length} 篇文档加入云端 AI 队列？\n\n${summary}\n\n对应任务所需正文会发送给上面列出的提供器；队列仍逐项处理，结果不会自动应用。`
-      )) return null;
+      if (!await ask({ title: `把 ${documentIds.length} 篇正文发送到云端？`, detail: summary, confirm: "发送" })) return null;
     }
     const saved = await flushAll();
     if (!saved) throw new Error("仍有文档未能安全保存，本批文档没有加入 AI 队列。");
@@ -3724,10 +3718,6 @@ export function DesktopApp({
   }, []);
 
   const releaseAiBatch = useCallback(async (batchId: string) => {
-    const confirmed = window.confirm(
-      "立即生成这个批次的全部剩余任务？\n\n后续任务将不再等待前一步确认，已经生成的结果仍需人工批准。"
-    );
-    if (!confirmed) return;
     setAiBulkApplyNotice(null);
     try {
       await aiQueue.releaseBatch(batchId);
@@ -3745,11 +3735,10 @@ export function DesktopApp({
     }
     const titleCount = aiBulkApplicableJobs.filter((job) => job.kind === "title").length;
     const organizationCount = aiBulkApplicableJobs.length - titleCount;
-    const confirmed = window.confirm(
-      `批量应用 ${titleCount} 个标题和 ${organizationCount} 个标签整理结果？\n\n` +
-      "润色不会被批量应用。每篇仍会分别建立历史；发生正文或分类冲突的结果会保留并跳过。"
-    );
-    if (!confirmed) return;
+    if (!await ask({
+      title: `应用 ${[titleCount && `${titleCount} 个标题`, organizationCount && `${organizationCount} 份标签整理`].filter(Boolean).join("和")}？`,
+      detail: "润色需要逐篇确认，不在其中。", confirm: "应用"
+    })) return;
     setAiBulkApplying(true);
     setAiBulkApplyNotice(null);
     const failures: string[] = [];
@@ -4007,7 +3996,7 @@ export function DesktopApp({
 
   const saveCurrentCollection = useCallback(async () => {
     if (searchQuery.trim()) {
-      window.alert("请先清空搜索，再保存当前文件夹或标签筛选。临时搜索词不会被悄悄写入集合。");
+      setWindowActionError("搜索词不能存进集合，请先清空搜索。");
       return;
     }
     const activeTag = tagNameFromViewId(activeFolderId);
@@ -4015,11 +4004,11 @@ export function DesktopApp({
     const sourceValue = activeStoredFolder?.id ?? activeTag;
     const sourceLabel = activeStoredFolder?.name ?? (activeTag ? `#${activeTag}` : null);
     if (!sourceKind || !sourceValue || !sourceLabel) {
-      window.alert("只有具体文件夹或标签筛选可以保存为集合。");
+      setWindowActionError("请先打开一个文件夹或标签，再存为集合。");
       return;
     }
-    const name = window.prompt("保存当前筛选为集合", sourceLabel);
-    if (!name?.trim()) return;
+    const name = await askText({ title: "存为集合", initial: sourceLabel, confirm: "保存" });
+    if (!name) return;
     try {
       const created = await createCollection(
         name,
@@ -4028,13 +4017,13 @@ export function DesktopApp({
         folderDocuments.filter((document) => !document.isDraft).map((document) => document.id)
       );
       if (!created) {
-        window.alert("仍有文档未能安全保存，集合没有创建。");
+        setWindowActionError("仍有文档未能保存，集合没有创建。");
         return;
       }
       setActiveFolderId(collectionViewId(created.id));
       setReorderModeActive(false);
     } catch (error) {
-      window.alert(String(error));
+      setWindowActionError(String(error));
     }
   }, [
     activeFolderId,
@@ -4088,7 +4077,7 @@ export function DesktopApp({
     } catch (error) {
       const message = `文档移动失败：${String(error)}`;
       setSortError(message);
-      window.alert(message);
+      setWindowActionError(message);
     }
   }, [reorderBusy, folders, documents, aggregateSnapshot, commitDocumentMove, vaultInfo?.name, windowLibraryContext?.libraryName]);
 
@@ -4132,13 +4121,23 @@ export function DesktopApp({
       return Boolean(document && !document.isDraft && document.body.trim());
     });
     if (validIds.length === 0) {
-      window.alert("所选文档没有可发送给 AI 的正文。");
+      setWindowActionError("所选文档都没有正文，不能交给 AI。");
       return;
     }
     setDocumentSelectionMode(true);
     setSelectedDocumentIds(validIds);
     setAiQueueOpen(true);
   }, [documentMap]);
+
+  /** A failure has to be read and closed; a finished export only says where it went. */
+  const announceExport = useCallback((report: Pick<ExportMarkdownScopeReport, "exportedCount" | "failedCount" | "directoryIssues"> &
+    { directory: string | null; items: { status: string; message: string | null }[] }) => {
+    const notes = [...new Set(report.items.flatMap(item => item.status === "exported" && item.message ? [item.message] : []))];
+    const done = [`已导出 ${report.exportedCount} 篇到 ${report.directory}`, ...notes].join(" · ");
+    if (!report.failedCount) { setExportNotice(done); return; }
+    const reason = report.items.find(item => item.status === "failed")?.message ?? report.directoryIssues[0] ?? "未知错误";
+    setWindowActionError(`${report.failedCount} 篇没有导出：${reason}。${done}`);
+  }, []);
 
   const exportLibraryDocuments = useCallback(async (documentIds: string[]) => {
     const visibility = transferVisibility.current;
@@ -4150,15 +4149,11 @@ export function DesktopApp({
     try {
       const report = await exportDocumentsMarkdown(validIds, editorDisplayPreferences.convertMarkdownExtensions !== false);
       if (report.cancelled || visibility !== transferVisibility.current) return;
-      const detail = report.failedCount > 0
-        ? `\n\n失败示例：${report.items.find((item) => item.status === "failed")?.message ?? "未知错误"}`
-        : "";
-      const notes = [...new Set(report.items.filter(item => item.status === "exported" && item.message).map(item => item.message))].join("；");
-      window.alert(`已导出 ${report.exportedCount}/${report.selectedCount} 篇到：\n${report.directory}${detail}${notes ? `\n\n${notes}` : ""}`);
+      announceExport({ ...report, directoryIssues: [] });
     } catch (error) {
-      if (visibility === transferVisibility.current) window.alert(String(error));
+      if (visibility === transferVisibility.current) setWindowActionError(`导出失败：${String(error)}`);
     }
-  }, [documentMap, flushAll, editorDisplayPreferences.convertMarkdownExtensions]);
+  }, [documentMap, flushAll, announceExport, editorDisplayPreferences.convertMarkdownExtensions]);
 
   const exportLibraryScope = useCallback(async (
     scope: MarkdownExportScope,
@@ -4172,24 +4167,16 @@ export function DesktopApp({
       const report = await exportMarkdownScope(scope, editorDisplayPreferences.convertMarkdownExtensions !== false);
       if (report.cancelled || visibility !== transferVisibility.current) return;
       setLibraryExportReport(report);
-      if (announce) {
-        const notes = [...new Set(report.items.filter(item => item.status === "exported" && item.message).map(item => item.message))].join("；");
-        const failed = report.failedCount > 0
-          ? `\n\n${report.failedCount} 篇失败：${report.items.find((item) => item.status === "failed")?.message ?? report.directoryIssues[0] ?? "未知错误"}`
-          : "";
-        window.alert(
-          `${report.scopeLabel}已导出 ${report.exportedCount}/${report.selectedCount} 篇。\n\n位置：${report.rootDirectory}${failed}${notes ? `\n\n${notes}` : ""}`
-        );
-      }
+      if (announce) announceExport({ ...report, directory: report.rootDirectory });
     } catch (error) {
       if (visibility !== transferVisibility.current) return;
       const message = String(error);
       setLibraryExportError(message);
-      if (announce) window.alert(message);
+      if (announce) setWindowActionError(`导出失败：${message}`);
     } finally {
       setLibraryExportBusy(false);
     }
-  }, [flushAll, libraryExportBusy, editorDisplayPreferences.convertMarkdownExtensions]);
+  }, [flushAll, libraryExportBusy, announceExport, editorDisplayPreferences.convertMarkdownExtensions]);
 
   const moveLibraryDocuments = useCallback((documentIds: string[], folderId: string) =>
     moveSelectedDocuments("library", documentIds, folderId), [moveSelectedDocuments]);
@@ -4197,8 +4184,6 @@ export function DesktopApp({
   const trashLibraryDocuments = useCallback(async (documentIds: string[]) => {
     const ids = [...new Set(documentIds)].filter((id) => documentMap.has(id));
     if (ids.length === 0) return;
-    const titles = ids.slice(0, 5).map(id => displayTitle(documentMap.get(id), id)).join("、");
-    if (!window.confirm(`将 ${ids.length} 篇文档移入回收站？\n${titles}${ids.length > 5 ? "等" : ""}\n\n可在侧栏撤销，或从回收站恢复。`)) return;
     const failures: string[] = [];
     const movedIds: string[] = [];
     const reversibleDocuments: Array<{
@@ -4371,7 +4356,7 @@ export function DesktopApp({
         type Candidate = {id:string; title:string; updatedAt:number};
         const candidates = await invoke<Candidate[]>("folder_empty_documents",{folderId,selected:null});
         if (!candidates.length) { setFolderActionNotice("没有可以清理的完全空白文档"); return; }
-        if (!window.confirm(`将本文件夹以下 ${candidates.length} 篇完全空白文档移入回收站？\n\n${candidates.map(item => item.title).join("\n")}`)) return;
+        if (!await ask({ title: `回收 ${candidates.length} 篇空白文档？`, detail: candidates.map(item => item.title).join("\n"), confirm: "回收" })) return;
         const selected = candidates.map(item => ({documentId:item.id, expectedUpdatedAt:item.updatedAt}));
         const moved = await invoke<Candidate[]>("folder_empty_documents", {folderId,selected});
         pushSidebarUndo({id:crypto.randomUUID(),kind:"trash",label:`回收 ${moved.length} 篇空白文档`, direction:"restore",
@@ -4442,7 +4427,7 @@ export function DesktopApp({
       return;
     }
     if (!(await focusQueuedDocument(job.documentId))) {
-      window.alert("该文档已经不在当前文档列表中；请先从回收站恢复后再查看候选。");
+      setWindowActionError("这篇文档不在列表里了，请先从回收站恢复。");
       return;
     }
     acknowledgeJob(job.id);
@@ -4557,9 +4542,7 @@ export function DesktopApp({
 
   const confirmAiTitle = useCallback(async (force = false) => {
     if (!titleTargetId || !titleCandidate || titleApplying) return;
-    if (force && !window.confirm(
-      "仍要应用这份旧标题建议吗？\n\n当前正文或标题已经变化。操作会先保存当前标题历史，但建议可能不再准确。"
-    )) return;
+    if (force && !await ask({ title: "应用旧的标题建议？", detail: "生成之后，正文或标题又改过。", confirm: "应用" })) return;
     const returnToQueue = Boolean(queueReviewJobId);
     setTitleApplying(true);
     setTitleActionError(null);
@@ -4668,9 +4651,7 @@ export function DesktopApp({
       setOrganizationForceApplyAvailable(Boolean(queueReviewJobId));
       return;
     }
-    if (force && !window.confirm(
-      "仍要应用这份旧标签整理建议吗？\n\n当前正文或整理状态已经变化。操作会保存当前整理历史，并继续保留人工锁定内容。"
-    )) return;
+    if (force && !await ask({ title: "应用旧的标签整理？", detail: "生成之后，正文或标签又改过。", confirm: "应用" })) return;
     const returnToQueue = Boolean(queueReviewJobId);
     setOrganizationApplying(true);
     setOrganizationActionError(null);
@@ -4812,8 +4793,6 @@ export function DesktopApp({
 
   const runTagMergeUndo = useCallback(async (revisionId: string) => {
     if (tagManagerBusy) return;
-    const confirmed = window.confirm("撤回这次标签融合？如果相关文档在融合后又被修改，系统会拒绝覆盖并保留现状。");
-    if (!confirmed) return;
     setTagManagerBusy(true);
     setTagManagerError(null);
     try {
@@ -5068,13 +5047,10 @@ export function DesktopApp({
         void completeDocument(id);
       } else if (shortcutMatchesEvent(shortcutPreferences.trashDocument, event)) {
         event.preventDefault(); event.stopPropagation();
-        const title = displayTitle(documentMap.get(id), id);
-        if (window.confirm(`将《${title}》移入回收站？\n可在侧栏撤销，或从回收站恢复。`)) {
-          void (async () => {
-            try { if (await flushTitleDrafts()) await moveLibraryDocumentToTrash(id); }
-            catch (error) { setWindowActionError(`删除失败：${String(error)}`); }
-          })();
-        }
+        void (async () => {
+          try { if (await flushTitleDrafts()) await moveLibraryDocumentToTrash(id); }
+          catch (error) { setWindowActionError(`删除失败：${String(error)}`); }
+        })();
       }
     };
     window.addEventListener("keydown", handleDocumentCommand, true);
@@ -5249,7 +5225,6 @@ export function DesktopApp({
     selectedFlowOnly,
     activeFolderId,
     activeFolderName,
-    importFolderName,
     totalDocumentCount: listedDocuments.length,
     noActiveTab: viewMode === "single" && !activeDocument
   });
@@ -5484,7 +5459,8 @@ export function DesktopApp({
       <EditorBodyMenu key={`${windowLibraryContext?.libraryId}/${windowLibraryContext?.bindingGeneration}`}
         onError={setWindowActionError} documents={documentMap} folders={folders}
         onMove={moveLibraryDocument} reorderBusy={reorderBusy}
-        onQuickCapture={() => quickCapture()} sidebarHidden={sidebarHidden} onToggleSidebar={toggleDirectory} onLocate={id => {
+        onQuickCapture={() => quickCapture()} excerptShortcut={shortcutPreferences.collectSideExcerpt}
+        sidebarHidden={sidebarHidden} onToggleSidebar={toggleDirectory} onLocate={id => {
         setSidebarHidden(false); setSearchQuery(""); setSearchWholeLibrary(false);
         setSidebarRevealRequest({ kind:"document", space:"library", id, requestId:crypto.randomUUID(), collapseOthers:editorDisplayPreferences.collapseOnLocate });
       }} />
@@ -5675,7 +5651,7 @@ export function DesktopApp({
           </div>}
           {quickPair && viewMode === "flow" && <button data-toolbar-tool="dissolve" type="button" className="text-action"
             onClick={() => void dissolveQuickPair()}>解散组合</button>}
-          {quickIdeaMode && viewMode === "single" && <button type="button" data-toolbar-tool="mode" className="icon-button single-view-toggle--return"
+          {quickPage && <button type="button" data-toolbar-tool="mode" className="icon-button single-view-toggle--return"
             aria-label="返回标准视图" title="返回标准视图" onClick={toggleQuickIdeaMode}><Icon name="exitQuick" size={18} /></button>}
           {pinnedCommands.map(item => <button type="button" className="icon-button" key={item.tool} data-toolbar-tool={item.tool}
             aria-label={item.label} title={item.label} disabled={item.disabled} onClick={item.run}><Icon name={item.icon!} size={18} /></button>)}
@@ -5692,7 +5668,7 @@ export function DesktopApp({
             unreadCount={aiQueueUnreadCount}
             pendingCount={aiQueuePendingCount}
             processing={aiQueue.processing || ai.generating || ai.polishing || ai.organizing}
-            hasFailure={activeAiWarnings.length > 0}
+            hasFailure={activeAiWarnings.some(warning => !onlyModelsUnset(warning.message))}
             warningNotices={warningNotices(aiWarnings, { label: "去设置", run: () => { setSettingsSection("ai"); setSettingsOpen(true); } })}
             statusText={ai.statusText}
             titleLabel={ai.generating ? "正在生成标题…" : "生成标题"}
@@ -5816,7 +5792,7 @@ export function DesktopApp({
             message={sidebarToastAction === "undo"
               ? sidebarToastEntry.kind === "documentMove" && sidebarToastEntry.notice
                 ? sidebarToastEntry.notice : `已${sidebarToastEntry.label}`
-              : `已撤销：${sidebarToastEntry.label} · 侧栏 Ctrl+Y / Ctrl+Shift+Z 可重做`}
+              : `已撤销：${sidebarToastEntry.label}`}
             busy={sidebarUndoBusy}
             busyMessage={sidebarToastAction === "undo" ? "正在撤销…" : "正在重做…"}
             actionLabel={sidebarToastAction === "undo" ? "撤销" : "重做"}
@@ -6334,6 +6310,7 @@ export function DesktopApp({
           onClose={() => dismissAiReview("title")}
         />
       )}
+      <AskHost />
       {paletteOpen && <CommandPalette documents={listedDocuments} folders={folders} commands={paletteCommands()}
         recentIds={navigationHistory.current.entries.map(entry => entry.documentId).filter(id => id !== activeDocumentId).reverse()}
         showDraftTitles={editorDisplayPreferences.showDraftTitles}

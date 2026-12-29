@@ -31,7 +31,6 @@
 }
 .side-draft-toolbar > .tabs { flex: 0 1 auto; }
 .side-draft-archive { flex: none; }
-.side-draft-archive-empty { padding: 5px 9px; color: var(--text-secondary); font-size: 12px; }
 .side-draft-more { position: static; }
 .side-draft-toolbar .side-draft-more__commands {
   right: 4px;
@@ -49,9 +48,6 @@
 .side-draft-restore { max-height: 45%; min-height: 44px; overflow: auto; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .side-draft-restore p, .side-draft-restore small { display: block; margin: 4px 0; font-size: 12px; overflow-wrap: anywhere; }
 .side-draft-restore button + button { margin-inline-start: 5px; }
-.side-draft-delete.vault-dialog { width: min(400px, calc(100vw - 32px)); margin: auto; padding: 0; }
+.ask-dialog.side-draft-delete { margin: auto; }
+.ask-dialog.side-draft-delete:not([open]) { display: none; }
 .side-draft-delete::backdrop { background: rgb(23 26 36 / 46%); }
-.side-draft-delete h2 { overflow-wrap: anywhere; }
-.side-draft-delete .vault-dialog__body { min-height: 0; margin: 0; }
-.side-draft-delete .vault-dialog__footer { display: flex; justify-content: flex-end; gap: 8px; }
-.side-draft-delete button.is-danger { color: var(--danger, #aa3535); }

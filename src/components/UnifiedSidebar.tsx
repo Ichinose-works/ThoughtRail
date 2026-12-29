@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ask, askText, tell } from "./AskDialog";
 import { branch, command, ContextActionMenu, type MenuEntries } from "./ContextActionMenu";
 import { folderMoveMenu } from "./folderMoveMenu";
 import { canProposeTitle } from "../utils/proposedTitleEligibility";
@@ -374,6 +375,8 @@ export function updateExpandedSidebarGroups(
   return next;
 }
 
+const PINNED_LIST_ID = "__pinned__";
+
 export function sidebarDocumentContainer(
   documentFolderId: string,
   preserveView: boolean,
@@ -720,6 +723,8 @@ export function Sidebar({
     }
     return groups;
   }, [searching, flatSearch, activeFolderId, currentViewDocuments, aggregateMembershipFolderByDocumentId]);
+  const pinnedDocuments = useMemo(() => (pinnedDocumentIds ?? []).flatMap(id => documentById.get(id) ?? []),
+    [pinnedDocumentIds, documentById]);
   const recentCount = useMemo(
     () => filterDocumentsForView(documents, RECENT_FOLDER_ID, "", undefined, folders).length,
     [documents, folders]
@@ -964,7 +969,7 @@ export function Sidebar({
       setNewFolderName("");
       setCreatingFolder(false);
     } catch (error) {
-      window.alert(String(error));
+      void tell("没有完成", String(error));
     }
   }
 
@@ -982,25 +987,22 @@ export function Sidebar({
 
   async function deleteFolder(folder: ThoughtFolder) {
     if (!onDeleteFolder) return;
-    const confirmed = window.confirm(
-      `删除文件夹「${folder.name}」？\n\n其中的文档会移回${ROOT_FOLDER_LABEL}，子文件夹会提升一级，不会删除正文。`
-    );
-    if (!confirmed) return;
+    if (!await ask({ title: `删除文件夹「${folder.name}」？`, detail: `文档移回${ROOT_FOLDER_LABEL}，子文件夹上移一级。`, confirm: "删除", danger: true })) return;
     try {
       await onDeleteFolder(folder.id);
     } catch (error) {
-      window.alert(String(error));
+      void tell("没有完成", String(error));
     }
   }
 
   async function createChildFolder(folder: ThoughtFolder | null) {
     if (!onCreateFolder) return;
-    const name = window.prompt(folder ? `在「${folder.name}」下新建子文件夹` : "新建文件夹");
-    if (!name?.trim()) return;
+    const name = await askText({ title: folder ? `在「${folder.name}」下新建文件夹` : "新建文件夹", confirm: "新建" });
+    if (!name) return;
     try {
       await onCreateFolder(name, folder?.id ?? null);
     } catch (error) {
-      window.alert(String(error));
+      void tell("没有完成", String(error));
     }
   }
 
@@ -1065,7 +1067,7 @@ export function Sidebar({
         const section = [...scroller.querySelectorAll<HTMLElement>(".sidebar-region")].find(el => {
           const bounds = el.getBoundingClientRect(); return event.clientY >= bounds.top && event.clientY < bounds.bottom;
         });
-        if (section) region = section.matches(".sidebar-recent") ? "recent" : section.matches(".sidebar-library") ? "library"
+        if (section) region = section.matches(".sidebar-recent, .sidebar-pinned") ? "recent" : section.matches(".sidebar-library") ? "library"
           : section.querySelector(".sidebar-aggregate-tree") || section.matches(".sidebar-aggregate-tree") ? "aggregate" : "tags";
       }
     }
@@ -1745,8 +1747,8 @@ export function Sidebar({
       const position = target.creation;
       return menu(`${collapseLabel}菜单`, undefined, [
         target.region === "recent" && command("折叠所有文件夹", () => collapseSidebarRegion("library")),
-        position && onCreateFolderAt && command(position.nearItem ? "在此处新建文件夹…" : "新建文件夹…", () => {
-          const name = window.prompt("新建文件夹")?.trim();
+        position && onCreateFolderAt && command(position.nearItem ? "在此处新建文件夹…" : "新建文件夹…", async () => {
+          const name = await askText({ title: "新建文件夹", confirm: "新建" });
           if (name) return onCreateFolderAt({ ...position, name });
         }),
         command(collapseLabel, () => collapseSidebarRegion(target.region))
@@ -1807,8 +1809,8 @@ export function Sidebar({
             disabled: !canProposeTitle(doc), title: canProposeTitle(doc) ? "使用本机文字模型生成拟定标题" : "适用于有正文、未锁定且尚无拟定标题的未命名文档"
           }),
           onQueueDocuments && ids.length > 0 && command(batch ? "加入 AI 批处理队列…" : "加入 AI 队列…", () => onQueueDocuments(ids)),
-          single && container?.kind !== "aggregate-folder" && onCollectDocument && command("新建文件夹并放入此文档…", () => {
-            const name = window.prompt("新建文件夹并放入当前文档")?.trim();
+          single && container?.kind !== "aggregate-folder" && onCollectDocument && command("新建文件夹并放入此文档…", async () => {
+            const name = await askText({ title: "新建文件夹并移入", confirm: "新建" });
             if (name) return onCollectDocument(doc.id, name);
           }),
           single && aggregateSnapshot && !aggregateMember && onAutoAssignDocumentToAggregate && command("加入总集（自动分组）", () => onAutoAssignDocumentToAggregate(doc.id)),
@@ -1854,8 +1856,8 @@ export function Sidebar({
     return menu(folder ? `${name} 的总集操作` : "总集的操作", name, [
       command(expanded ? "收起文件夹" : "展开文件夹", () => folder ? toggleAggregateFolder(folder.id) : setAggregateRootExpanded(current => !current)),
       !folder && onCreateAggregateFolder && command("新建默认子文件夹", () => onCreateAggregateFolder(null, null)),
-      onCreateAggregateFolder && command(folder ? "新建子文件夹…" : "新建并命名…", () => {
-        const next = window.prompt(folder ? `在「${name}」下新建子文件夹` : "新建总集子文件夹")?.trim();
+      onCreateAggregateFolder && command(folder ? "新建子文件夹…" : "新建并命名…", async () => {
+        const next = await askText({ title: folder ? `在「${name}」下新建文件夹` : "新建总集子文件夹", confirm: "新建" });
         if (next) return onCreateAggregateFolder(next, id);
       }),
       folder && onRenameAggregateFolder && command("重命名…", () => startNameEditing(`aggregate:${folder.id}`, name)),
@@ -1866,16 +1868,14 @@ export function Sidebar({
       branch("更多", [
         onExportScope && command(folder ? "导出该总集目录…" : "导出总集…", () => onExportScope({ kind: "aggregate", id })),
         folder && onMergeAggregateFolders && command("合并总集子文件夹…", () => onMergeAggregateFolders(folder.id)),
-        !folder && onSetAggregateCapacity && command(`设置自动容量…（当前 ${aggregateSnapshot.settings.capacityLimit}）`, () => {
-          const value = window.prompt("每个总集子文件夹的自动容量（1～10000）", String(aggregateSnapshot.settings.capacityLimit));
-          if (value === null) return;
-          const capacity = Number(value);
-          if (!Number.isInteger(capacity) || capacity < 1 || capacity > 10000) return window.alert("请输入 1 到 10000 之间的整数。");
-          return onSetAggregateCapacity(capacity);
+        !folder && onSetAggregateCapacity && command(`设置自动容量…（当前 ${aggregateSnapshot.settings.capacityLimit}）`, async () => {
+          const value = await askText({ title: "每个总集子文件夹最多放几篇？", initial: String(aggregateSnapshot.settings.capacityLimit),
+            check: text => /^\d+$/.test(text) && +text >= 1 && +text <= 10000 ? null : "请输入 1 到 10000 之间的整数" });
+          if (value) return onSetAggregateCapacity(Number(value));
         })
       ]),
-      folder && onDeleteAggregateFolder && command("删除总集子树…", () => {
-        if (window.confirm(`删除总集子文件夹「${name}」及其子层？\n\n文档会自动转移到新建的总集子文件夹；原文件夹、正文、历史和标签均会保留。`)) return onDeleteAggregateFolder(folder.id);
+      folder && onDeleteAggregateFolder && command("删除总集子树…", async () => {
+        if (await ask({ title: `删除总集子文件夹「${name}」？`, detail: "其中的文档会转到新的总集子文件夹。", confirm: "删除", danger: true })) return onDeleteAggregateFolder(folder.id);
       }, { danger: true })
     ]);
   }
@@ -2004,6 +2004,13 @@ export function Sidebar({
           {noSearchMatches && <p className="sidebar-hint">整个想法库中没有匹配文档</p>}
         </section>}
         <div hidden={flatSearch}>
+        {pinnedDocuments.length > 0 && <section className="sidebar-pinned sidebar-region" aria-label="置顶"
+          onContextMenu={(event) => openRegionContextMenu(event, "recent")}>
+          <div className="sidebar-label"><span>置顶</span></div>
+          <div className="sidebar-filter-results">
+            {pinnedDocuments.map(doc => renderDocumentRow(doc, 1, false, `pinned:${doc.id}`, false, PINNED_LIST_ID))}
+          </div>
+        </section>}
         <nav className="sidebar-recent sidebar-region" aria-label="快速访问"
           onContextMenu={(event) => openRegionContextMenu(event, "recent")}>
           <button

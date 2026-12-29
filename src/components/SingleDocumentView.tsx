@@ -97,7 +97,7 @@ export function SingleDocumentView({
   }, [document?.id, revealRequest?.requestId]);
 
   if (!document) {
-    return <div className="empty-state">点击「快速记录」开始写作</div>;
+    return <div className="empty-state">尚未打开文档</div>;
   }
 
   const showTitle = !quickMode || quickTitleVisible || titleEditor?.editing;

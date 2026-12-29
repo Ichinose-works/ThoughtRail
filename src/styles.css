@@ -1514,6 +1514,7 @@ body.is-resizing-sidebar * {
   overscroll-behavior: contain;
 }
 
+.sidebar-pinned,
 .sidebar-recent,
 .sidebar-library,
 .sidebar__scroll-body .tag-filter-list {
@@ -1531,6 +1532,7 @@ body.is-resizing-sidebar * {
   padding-bottom: 6px;
 }
 
+.sidebar-pinned,
 .sidebar-recent {
   padding-top: 8px;
 }
@@ -1886,6 +1888,8 @@ body.is-tree-reordering * {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.context-action-menu > button > kbd { margin-left: auto; }
 
 .sidebar-context-menu > button[aria-expanded="true"] {
   background: var(--sidebar-hover-background);
@@ -4590,7 +4594,7 @@ kbd {
 .palette__name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette__name small { display: block; overflow: hidden; color: var(--text-secondary); font-size: 13px; text-overflow: ellipsis; }
 .palette__detail { flex: none; max-width: 40%; overflow: hidden; color: var(--text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-:is(.palette, .workspace-menu) kbd { flex: none; padding: 0; border: 0; color: var(--text-secondary); background: none; font: inherit; font-size: 12px; }
+:is(.palette, .workspace-menu, .context-action-menu) kbd { flex: none; padding: 0; border: 0; color: var(--text-secondary); background: none; font: inherit; font-size: 12px; }
 .palette mark { border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--accent) 24%, transparent); }
 
 /* Labels and relations, edited next to the title they belong to. */
@@ -6456,8 +6460,7 @@ kbd {
 
 .workspace-empty-state__content {
   width: min(430px, 100%);
-  padding-left: 18px;
-  border-left: 2px solid color-mix(in srgb, var(--accent) 72%, transparent);
+  text-align: center;
 }
 
 .workspace-empty-state h2 {
@@ -6479,6 +6482,7 @@ kbd {
 .workspace-empty-state__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
   margin-top: 16px;
 }
@@ -7152,3 +7156,65 @@ body.is-document-reordering * {
 .warning-notice.is-choice .warning-notice__actions { margin: 0; }
 .ai-task-directions > strong { display: block; margin-bottom: 8px; font-size: 13px; }
 .ai-task-model-row.is-shared { grid-template-columns: minmax(150px, .7fr) minmax(0, 1.6fr); }
+
+/* A question or a notice of our own, over whatever is open. */
+.ask-backdrop { z-index: 220; }
+
+.ask-dialog {
+  display: grid;
+  width: min(400px, calc(100vw - 48px));
+  gap: 8px;
+  padding: 22px 24px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-dialog);
+  color: var(--text-primary);
+  background: var(--surface-primary);
+  box-shadow: 0 24px 70px rgb(23 26 36 / 30%);
+}
+
+.ask-dialog h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ask-dialog p {
+  max-height: 40vh;
+  margin: 0;
+  overflow: auto;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.ask-dialog input {
+  min-height: 36px;
+  margin-top: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  font: inherit;
+  font-size: 14px;
+}
+
+.ask-dialog p.ask-dialog__problem { color: var(--danger); font-size: 12px; }
+
+.ask-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.primary-dialog-action.is-danger { border-color: var(--danger); color: var(--surface-primary); background: var(--danger); }
+.primary-dialog-action.is-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 88%, var(--text-primary)); }
+
+/* Quick record: the tools step back while the writer types. */
+.workspace-toolbar--quick > * { transition: opacity 160ms ease; }
+.workspace-toolbar--quick[data-quiet]:not(:hover, :focus-within) > * { opacity: 0; }

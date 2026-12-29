@@ -8,7 +8,6 @@ const defaults = {
   selectedFlowOnly: false,
   activeFolderId: "folder-1",
   activeFolderName: "故事",
-  importFolderName: "故事",
   totalDocumentCount: 12
 };
 
@@ -19,7 +18,7 @@ describe("workspace empty-state context", () => {
     expect(resolveWorkspaceEmptyState({ ...defaults, noActiveTab: true, loadError: "读取失败" }).description)
       .toBe("读取失败");
     expect(resolveWorkspaceEmptyState({ ...defaults, noActiveTab: true, totalDocumentCount: 0 }).title)
-      .toBe("还没有任何想法");
+      .toBe("还没有想法");
   });
   it("keeps loading and load failures passive", () => {
     expect(resolveWorkspaceEmptyState({ ...defaults, loading: true })).toMatchObject({
@@ -41,31 +40,33 @@ describe("workspace empty-state context", () => {
       activeFolderId: "recent"
     });
     expect(state).toMatchObject({
-      title: "当前范围没有匹配结果",
+      title: "没有找到「午夜列车」",
       primaryAction: { kind: "clearSearch", label: "清除搜索" },
       secondaryAction: null
     });
-    expect(state.description).toContain("搜索范围没有被改变");
+    expect(state.description).toBe("只查找了当前范围。");
   });
 
   it("offers a direct escape from an empty selected-only projection", () => {
     expect(resolveWorkspaceEmptyState({ ...defaults, selectedFlowOnly: true })).toMatchObject({
-      title: "选中的文档已不在当前范围内",
+      title: "选中的文档不在当前范围内",
       primaryAction: { kind: "showAllDocuments" }
     });
   });
 
   it("distinguishes recent, an empty library, root and a regular folder", () => {
     expect(resolveWorkspaceEmptyState({ ...defaults, activeFolderId: "recent" }).title)
-      .toBe("最近 7 天没有修改过的文档");
+      .toBe("最近 7 天没有修改过文档");
     expect(resolveWorkspaceEmptyState({ ...defaults, totalDocumentCount: 0 }).title)
-      .toBe("还没有任何想法");
+      .toBe("还没有想法");
     expect(resolveWorkspaceEmptyState({ ...defaults, activeFolderId: "inbox" }).title)
-      .toBe("未整理还没有文档");
-    expect(resolveWorkspaceEmptyState(defaults)).toMatchObject({
-      title: "「故事」中还没有文档",
+      .toBe("「未整理」里还没有文档");
+    expect(resolveWorkspaceEmptyState({ ...defaults, creationFolderName: "故事" })).toMatchObject({
+      title: "「故事」里还没有文档", description: "",
       primaryAction: { kind: "quickCapture" },
-      secondaryAction: { kind: "import", label: "导入到故事" }
+      secondaryAction: { kind: "import" }
     });
+    expect(resolveWorkspaceEmptyState({ ...defaults, creationFolderName: "未整理" }).description)
+      .toBe("新建的想法会放进「未整理」。");
   });
 });

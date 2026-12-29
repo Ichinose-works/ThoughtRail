@@ -138,21 +138,19 @@ it("opens an explicit folder without restoring tabs or automatically opening its
   expect(host.querySelector("[data-document]")).toBeNull();
 });
 
-it("document retain/trash shortcuts respect composition, dialogs, input focus and cancellation", async()=>{
+it("document retain/trash shortcuts respect composition, dialogs and input focus", async()=>{
   const p=await navigationFixture();
   const keep=vi.fn(async()=>{}), trash=vi.fn(async()=>({trashed:true,document:{id:"a",updatedAt:7}}));
   Object.assign(p.values,{retainDocument:keep,trashDocument:trash});await p.render();
-  const confirm=vi.spyOn(window,"confirm").mockReturnValue(false);
   await p.key("KeyS",{ctrlKey:true,shiftKey:true});
   expect(keep).toHaveBeenCalledExactlyOnceWith("a");
-  await p.key("KeyD",{ctrlKey:true,isComposing:true});expect(confirm).not.toHaveBeenCalled();
+  await p.key("KeyD",{ctrlKey:true,isComposing:true});expect(trash).not.toHaveBeenCalled();
   const input=document.createElement("input");host.append(input);
   await act(async()=>{input.dispatchEvent(new KeyboardEvent("keydown",{key:"d",code:"KeyD",ctrlKey:true,bubbles:true}));});
-  expect(confirm).not.toHaveBeenCalled();input.remove();
+  expect(trash).not.toHaveBeenCalled();input.remove();
   const modal=document.createElement("div");modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");host.append(modal);
-  await p.key("KeyD",{ctrlKey:true});expect(confirm).not.toHaveBeenCalled();modal.remove();
-  await p.key("KeyD",{ctrlKey:true});expect(confirm).toHaveBeenCalledTimes(1);expect(trash).not.toHaveBeenCalled();
-  confirm.mockReturnValue(true);await p.key("KeyD",{ctrlKey:true});
+  await p.key("KeyD",{ctrlKey:true});expect(trash).not.toHaveBeenCalled();modal.remove();
+  await p.key("KeyD",{ctrlKey:true});
   expect(trash).toHaveBeenCalledExactlyOnceWith("a");
 });
 
@@ -170,7 +168,7 @@ it("does not report a populated folder as empty when single-tab mode has no sele
   await navigationFixture({ initialFolderId: "inbox", multiTab: false });
   expect(host.querySelector("[data-document]")).toBeNull();
   expect(host.textContent).toContain("尚未打开文档");
-  expect(host.textContent).not.toContain("未整理还没有文档");
+  expect(host.textContent).not.toContain("里还没有文档");
 });
 
 it("combines two real documents from the quick menu and restores the prior active document and directory", async () => {

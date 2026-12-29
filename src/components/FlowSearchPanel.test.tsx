@@ -105,7 +105,7 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const button = [...document.querySelectorAll("button")].find(el => el.textContent === "全部替换")!;
     await click(button); expect(view.replaceAll).not.toHaveBeenCalled();
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("替换 2 处，影响 1 篇"));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("替换 1 篇中的 2 处？"));
     expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("原文会先存入历史"));
     confirm.mockReturnValue(true); await click(button);
     expect(view.replaceAll).toHaveBeenCalledExactlyOnceWith([{
@@ -198,7 +198,7 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     expect(document.querySelector(".flow-search-panel")!.textContent).toContain("6 处 · 3 篇");
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     await click([...document.querySelectorAll("button")].find(el => el.textContent === "全部替换")!);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("替换 2 处，影响 1 篇"));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("替换 1 篇中的 2 处？"));
     expect(view.replaceAll).toHaveBeenCalledExactlyOnceWith([{
       documentId: view.documents[1].id, expectedBody: "NEEDLE NEEDLE", newBody: "needle needle", matchCount: 2
     }], 2);

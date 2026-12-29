@@ -32,8 +32,7 @@ export function SideDraftArchiveMenu({ archived, ready, current, onCloseCurrent,
       <button type="button" role="menuitem" disabled={!current} onClick={() => {
         dismiss(); if (current) onCloseCurrent(current.id);
       }}>关闭当前侧稿</button>
-      <div className="sidebar-context-menu__group-label">已归档</div>
-      {!archived.length && <div className="side-draft-archive-empty" role="status">暂无归档侧稿</div>}
+      {archived.length > 0 && <div className="sidebar-context-menu__group-label">已归档</div>}
       {archived.map(draft => <button type="button" key={draft.id} role="menuitem" title={`重新打开《${draft.name}》`}
         onContextMenu={event => {
           event.preventDefault(); event.stopPropagation();
@@ -60,14 +59,14 @@ export function SideDraftDeleteDialog({ draft, onDelete, onCancel }: {
     element?.showModal?.();
     return () => element?.close?.();
   }, []);
-  return createPortal(<dialog ref={dialog} className="vault-dialog side-draft-delete" role="dialog"
+  return createPortal(<dialog ref={dialog} className="ask-dialog side-draft-delete" role="dialog"
     aria-labelledby="side-draft-delete-title" aria-describedby="side-draft-delete-detail"
     onCancel={event => { event.preventDefault(); onCancel(); }}>
-    <header className="vault-dialog__header"><h2 id="side-draft-delete-title">删除《{draft.name}》？</h2></header>
-    <p className="vault-dialog__body" id="side-draft-delete-detail">这份侧稿及其历史版本将被永久删除。</p>
-    <footer className="vault-dialog__footer">
-      <button type="button" autoFocus onClick={onCancel}>取消</button>
-      <button type="button" className="is-danger" onClick={onDelete}>确认删除</button>
+    <h2 id="side-draft-delete-title">删除侧稿《{draft.name}》？</h2>
+    <p id="side-draft-delete-detail">它的历史也会一起删除，不能恢复。</p>
+    <footer>
+      <button type="button" className="secondary-dialog-action" autoFocus onClick={onCancel}>取消</button>
+      <button type="button" className="primary-dialog-action is-danger" onClick={onDelete}>删除</button>
     </footer>
   </dialog>, document.querySelector(".app-shell") ?? document.body);
 }

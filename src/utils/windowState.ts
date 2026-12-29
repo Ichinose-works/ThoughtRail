@@ -7,6 +7,12 @@ export function orderedDocumentTabIds(
     .filter(id => availableIds.has(id));
 }
 
+/** The tab that takes over when this one goes: the next one, or the last one left. */
+export const neighbourTab = (tabs: readonly string[], id: string) => {
+  const index = tabs.indexOf(id);
+  return tabs[index + 1] ?? tabs[index - 1] ?? null;
+};
+
 export function pinDocumentAtStart(pinnedIds: string[], documentId: string): string[] {
   return pinnedIds.includes(documentId) ? pinnedIds : [documentId, ...pinnedIds];
 }
