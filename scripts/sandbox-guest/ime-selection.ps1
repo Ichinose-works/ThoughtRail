@@ -116,6 +116,7 @@ function Cancel-Selection($mode, [switch]$Closing) {
     $before=Observe 'selected'
     Need ($before.hits -eq 0 -and $before.body.StartsWith('第一段：渡船的汽笛')) 'Wrong sample or input panel already open'
     Tap 78
+    $first=Observe 'first'
     Tap 73
     $ni=Observe 'ni'
     if (!$ni.hits -and $ni.body -eq $before.body.Replace('渡船','ni')) {
@@ -124,15 +125,22 @@ function Cancel-Selection($mode, [switch]$Closing) {
         Select-Passage
         Tap 16
         Tap 78
+        $first=Observe 'retry-first'
         Tap 73
         $ni=Observe 'retry-ni'
     }
     Need ($ni.hits -gt 2) 'No ni candidate. Check Microsoft Pinyin and the desktop.'
-    Expect ($ni.body -eq $before.body.Replace('渡船','ni')) 'Unexpected text while composing ni'
+    Need ($first.hits -gt 2) 'No candidate after the first letter'
+    Expect ($first.body -eq $before.body -and $first.selected -eq '渡船') 'First letter replaced the selection'
+    Expect ($ni.body -eq $before.body -and $ni.selected -eq '渡船') 'Selection lost while composing ni'
+    if ($mode -eq 'single' -and !$Closing) {
+        Start-Sleep -Milliseconds 1500
+        Expect ((Stored).body -eq $source.body) 'Preedit was saved as document text'
+    }
     Tap 8
     $n=Observe 'n'
     Need ($n.hits -gt 2) 'Expected intermediate n candidate'
-    Expect ($n.body -eq $before.body.Replace('渡船','n')) 'Unexpected text after one backspace'
+    Expect ($n.body -eq $before.body -and $n.selected -eq '渡船') 'Selection lost after one backspace'
     Tap 8
     $end=Observe 'cancel'
     Need ($end.hits -eq 0) 'Input panel did not close'
@@ -166,7 +174,7 @@ function Test-Cancel($mode) {
     Tap 73
     $retry=Observe 'again'
     Need ($retry.hits -gt 2) 'No candidate on retry'
-    Expect ($retry.body -eq $before.body.Replace('渡船','ni')) 'Retry changed surrounding text'
+    Expect ($retry.body -eq $before.body -and $retry.selected -eq '渡船') 'Retry changed the selection'
     Tap 49
     Start-Sleep -Milliseconds 420
     $committed=Observe 'commit'
@@ -186,7 +194,7 @@ function Test-Cancel($mode) {
     Expect ((Read-Editor).body -eq $before.body) 'Undo after deletion failed'
     Wait-Saved $source.body
     if ($mode -eq 'single') {
-        # Measure whether cancellation takes a separate undo step, with a real edit underneath.
+        # Cancelling preedit should not consume an undo step.
         Type-Shortcut '^{END}{BACKSPACE}'
         $prior=(Read-Editor).body
         Need ($prior -ne $before.body) 'No prior edit for undo test'
@@ -199,6 +207,7 @@ function Test-Cancel($mode) {
             $report.undoSteps=2
         }
         Expect ((Read-Editor).body -eq $before.body) 'Could not undo previous edit'
+        Expect ($report.undoSteps -eq 1) 'Cancellation consumed an undo step'
         Wait-Saved $source.body
     }
     # A later successful edit can hide a bad save on cancellation. Close with no intervening input.
