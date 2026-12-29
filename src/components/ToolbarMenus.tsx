@@ -57,6 +57,9 @@ interface AiToolbarMenuProps {
   pendingCount: number;
   processing: boolean;
   hasFailure: boolean;
+  /** No model has been chosen yet, so there is nothing to switch per task. */
+  modelsUnset?: boolean;
+  onChooseModel?: () => void;
   statusText: string;
   titleLabel: string;
   titleDisabled: boolean;
@@ -88,6 +91,8 @@ export function AiToolbarMenu({
   pendingCount,
   processing,
   hasFailure,
+  modelsUnset = false,
+  onChooseModel,
   statusText,
   titleLabel,
   titleDisabled,
@@ -183,7 +188,7 @@ export function AiToolbarMenu({
             moveMenuFocus(event, event.currentTarget);
           }}>
           {warningNotices}
-          <div className="ai-task-menu__tasks">
+          {modelsUnset && onChooseModel && <button type="button" role="menuitem" className="ai-task-menu__choose" onClick={() => run(onChooseModel)}>先选择模型…</button>}
           {([
             ["title", titleLabel, titleDisabled, titleHint, onGenerateTitle],
             ["polish", polishLabel, polishDisabled, polishHint, onPolish],
@@ -191,19 +196,14 @@ export function AiToolbarMenu({
           ] satisfies [AiJobKind, string, boolean, string, () => void][]).map(([kind, label, disabled, hint, action]) =>
             <div className="ai-task-menu-row" key={kind}>
               <button type="button" role="menuitem" disabled={disabled} title={hint} onClick={() => run(action)}>{label}</button>
-              {modelMenu && (modelMenu.getSelection(kind).model || !hasFailure) && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
-              {kind === "title" && libraryTitles && <button type="button" role="menuitem" className="ai-task-menu__library-titles"
-                disabled={libraryTitles.disabled} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>
-                {libraryTitles.label}
-              </button>}
-              {kind === "title" && libraryTitles?.review && <button type="button" role="menuitem" className="ai-task-menu__library-titles"
-                disabled={libraryTitles.review.disabled} title={libraryTitles.review.hint} onClick={() => run(libraryTitles.review!.run)}>
-                {libraryTitles.review.label}
-              </button>}
+              {modelMenu && !modelsUnset && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
             </div>
           )}
-          </div>
           <span className="toolbar-menu__separator" />
+          {libraryTitles && <button type="button" role="menuitem"
+            disabled={libraryTitles.disabled} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>{libraryTitles.label}</button>}
+          {libraryTitles?.review && !libraryTitles.review.disabled && <button type="button" role="menuitem"
+            title={libraryTitles.review.hint} onClick={() => run(libraryTitles.review!.run)}>{libraryTitles.review.label}</button>}
           <button type="button" role="menuitem" className="ai-task-menu__queue" onClick={() => run(onOpenQueue)}>
             <span>AI 处理队列</span>
             {(pendingCount > 0 || unreadCount > 0) && <small>{[

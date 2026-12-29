@@ -34,7 +34,7 @@ it("edits only the clicked sidebar occurrence; failure retains draft and Escape 
   await click(host.querySelector<HTMLButtonElement>(".sidebar-recent > button")!);
   navigate.mockClear();
   const row = host.querySelector<HTMLElement>('.sidebar-recent [data-reorder-kind="document"]')!;
-  await menu(row, "修改标题");
+  await menu(row, "重命名");
   expect(document.querySelectorAll('input[aria-label="侧栏文档标题"]')).toHaveLength(1);
   let input = document.querySelector<HTMLInputElement>('input[aria-label="侧栏文档标题"]')!;
   await type(input, " "); await key(input, "Enter");
@@ -63,7 +63,7 @@ it("prefills the displayed proposal and only promotes an edited, saved name", as
   const row = host.querySelector<HTMLElement>(".sidebar-recent .document-row")!;
   expect(row.querySelector(".document-row__title-text")?.textContent).toBe("窗外的雨");
   const edit = async () => {
-    await menu(row, "修改标题");
+    await menu(row, "重命名");
     const input = row.querySelector<HTMLInputElement>('input[aria-label="侧栏文档标题"]')!;
     expect(input.value).toBe("窗外的雨");
     return input;

@@ -84,11 +84,12 @@ try {
   await page.evaluate(() => window.renderSettings("ai"));
   await settle();
   await page.locator(".ai-generation-controls summary").first().click();
-  await page.locator(".ai-task-instruction summary").first().click();
-  await page.locator("textarea").first().fill("F5 未提交输入保持");
+  const instruction = page.locator(".ai-task-details").filter({ hasText: "生成标题的指令" });
+  await instruction.locator("summary").click();
+  await instruction.locator("textarea").fill("F5 未提交输入保持");
   await page.setViewportSize({ width: 480, height: 500 });
   await settle();
-  assert.equal(await page.locator("textarea").first().inputValue(), "F5 未提交输入保持");
+  assert.equal(await instruction.locator("textarea").inputValue(), "F5 未提交输入保持");
   assert(await page.locator(".ai-generation-controls").first().evaluate(el => el.open));
   assert.deepEqual(errors, []);
   console.log(`Settings layout: ${cases} viewport/theme/section cases passed; control reachability, navigation and live resize passed.`);

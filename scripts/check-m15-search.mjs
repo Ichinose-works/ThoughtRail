@@ -79,7 +79,7 @@ try {
   await page.evaluate(() => window.searchProbe.windowsText());
   const windowsRow = page.locator(".sidebar-search-results .document-row").first();
   await windowsRow.getByRole("button", { name: "展开 4 处命中" }).click();
-  assert.equal(await windowsRow.locator(".document-row__hit-fields").textContent(), "标题 1 · 正文 3");
+  assert.equal(await windowsRow.locator(".document-row__hit-count").getAttribute("title"), "标题 1 · 正文 3");
   await windowsRow.getByRole("button", { name: /^第 4 处 · 正文/ }).click();
   await page.waitForFunction(() => {
     const { doc, selection } = window.searchProbe.view().state;

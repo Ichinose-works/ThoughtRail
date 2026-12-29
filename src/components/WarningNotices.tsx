@@ -27,9 +27,9 @@ export function WarningNotices({ warnings, action, isDismissed, onDismiss, onRes
       {!onlyModelsUnset(warning.message) && <p>{warning.message}</p>}
       <div className="warning-notice__actions">
       {action && !dismissed && <button type="button" className="is-primary" onClick={action.run}>{action.label}</button>}
-      <button type="button" className="is-quiet" aria-label={`${warning.title}：${dismissed ? "恢复提醒" : "不再提醒"}`}
+      {!onlyModelsUnset(warning.message) && <button type="button" className="is-quiet" aria-label={`${warning.title}：${dismissed ? "恢复提醒" : "不再提醒"}`}
         title={dismissed ? "重新显示此项提示" : "原因不变就不再提醒"}
-        onClick={() => dismissed ? onRestore(warning) : onDismiss(warning)}>{dismissed ? "恢复提醒" : "忽略"}</button>
+        onClick={() => dismissed ? onRestore(warning) : onDismiss(warning)}>{dismissed ? "恢复提醒" : "忽略"}</button>}
       </div>
     </section>
   );

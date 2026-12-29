@@ -69,7 +69,7 @@ describe("toolbar menus", () => {
     expect(markup).not.toContain("条新通知");
   });
 
-  it("offers library-wide titling right after the title row", () => {
+  it("lists the tasks for this draft before library-wide titling", () => {
     const markup = renderToStaticMarkup(
       <AiToolbarMenu
         initiallyOpen
@@ -95,10 +95,9 @@ describe("toolbar menus", () => {
       />
     );
 
-    const order = ["生成标题", "为全库未命名文档拟题", "润色"].map(label => markup.indexOf(label));
+    const order = ["生成标题", "润色", "为全库未命名文档拟题"].map(label => markup.indexOf(label));
     expect(order.every(index => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(markup).toContain('class="ai-task-menu__library-titles" title="可随时暂停"');
   });
 
   it("groups document actions and marks the ones kept on the toolbar", () => {

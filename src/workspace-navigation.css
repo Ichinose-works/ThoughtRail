@@ -20,7 +20,7 @@
 .sidebar-library .document-row:not(:hover, :focus-within) .document-row__date,
 .sidebar-aggregate-tree .document-row:not(:hover, :focus-within) .document-row__date,
 .sidebar .folder-row[aria-expanded="true"]:not(:hover, :focus-visible) .folder-row__count,
-.sidebar .sidebar-label:not(:hover, :focus-within) .sidebar-label__action {
+.sidebar .sidebar-label:not(:hover, :focus-within) :is(.sidebar-label__action, .sidebar-inline-action) {
   opacity: 0;
 }
 .sidebar-library .document-row:not(:hover, :focus-within) .document-row__date,
@@ -205,18 +205,8 @@
   font-size: 12px;
 }
 
-.sidebar .sidebar-search-results :is(.document-row__main, .document-row__hit-fields) {
+.sidebar .sidebar-search-results .document-row__main {
   padding-left: 4px;
-}
-
-/* Dividers start where the text does. */
-.sidebar-search-results .document-row + .document-row::before {
-  position: absolute;
-  top: 0;
-  right: 8px;
-  left: 4px;
-  border-top: 1px solid var(--sidebar-border);
-  content: "";
 }
 
 .sidebar .document-row.has-search-hit {
@@ -243,19 +233,22 @@
   text-align: left;
 }
 
-.sidebar .document-row__search-path,
-.sidebar .document-row__hit-fields {
+.sidebar .document-row__search-path {
   color: var(--sidebar-muted);
   font-size: 12px;
   opacity: 1;
 }
 
+/* On the row's second line, at its end. */
+.sidebar .document-row:has(> .document-row__hit-count) :is(.document-row__search-path, .document-row__search-hit) { margin-right: 50px; }
 .sidebar .document-row__hit-count {
-  grid-column: 2;
+  position: absolute;
+  top: 28px;
+  right: 2px;
   display: inline-flex;
   align-items: center;
   min-height: 22px;
-  margin: 0 4px 4px 0;
+  margin: 0;
   padding: 0 6px;
   border-radius: 4px;
   color: var(--sidebar-muted);
@@ -265,13 +258,6 @@
 .sidebar .document-row__hit-count:hover,
 .sidebar .document-row__hit-count[aria-expanded="true"] {
   color: var(--sidebar-text);
-}
-
-.sidebar .document-row__hit-fields {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: center;
-  padding: 0 0 4px 8px;
 }
 
 .sidebar .document-row__occurrences {

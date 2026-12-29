@@ -156,7 +156,8 @@ export function SingleDocumentView({
         />
       </article>
       <footer className={`statusbar${quickMode ? " statusbar--quick" : ""}`}>
-        {persistent && <SaveStatusIndicator status={saveStatus} />}
+        {/* The main page says once, at the bottom left, that saving is on; a side draft speaks up only when it fails. */}
+        {persistent && (!sideDraft || saveStatus) && <SaveStatusIndicator status={saveStatus} />}
         {(alwaysShowDocumentPath || temporaryDraftIndicator && document.temporaryDraft) && temporaryDraftPath && <span
           className="temporary-draft-path" title={temporaryDraftPath}
         >{temporaryDraftPath}</span>}

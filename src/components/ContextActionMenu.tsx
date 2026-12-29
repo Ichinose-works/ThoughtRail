@@ -15,6 +15,8 @@ interface MenuAction {
   danger?: boolean;
   title?: string;
   shortcut?: string;
+  /** Starts a new group. */
+  divider?: boolean;
 }
 export type MenuEntries = readonly (MenuAction | false | null | undefined | "")[];
 
@@ -75,7 +77,7 @@ function MenuLevel({ position, label, heading, actions, onClose, onError, classN
         role={item.checked === undefined ? "menuitem" : item.radio ? "menuitemradio" : "menuitemcheckbox"}
         aria-checked={item.checked} aria-haspopup={item.children ? "menu" : undefined}
         aria-expanded={item.children ? expanded : undefined} aria-controls={expanded ? submenuId : undefined}
-        disabled={item.disabled} className={item.danger ? "is-danger" : undefined}
+        disabled={item.disabled} className={[item.danger && "is-danger", item.divider && "has-divider"].filter(Boolean).join(" ") || undefined}
         title={item.title ?? item.label} onClick={event => activate(item, event.currentTarget)}>
         <span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}{item.children ? <Icon name={expanded ? "chevronLeft" : "chevronRight"} size={14} /> : item.checked && <Icon name="check" size={14} />}
       </button>;

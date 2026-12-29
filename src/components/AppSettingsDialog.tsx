@@ -229,7 +229,7 @@ export function AppSettingsDialog({
                     {(onOpenLibrarySwitcher || onCreateLibrary || onRenameLibrary) && (
                       <section className="settings-inline-section" aria-labelledby="library-switch-setting-title">
                         <div className="settings-library-identity">
-                          <strong id="library-switch-setting-title">想法库</strong>
+                          <strong id="library-switch-setting-title">{libraryName ?? "当前想法库"}</strong>
                           {libraryRenameEditing ? (
                             <form
                               className="settings-library-rename"
@@ -260,9 +260,8 @@ export function AppSettingsDialog({
                               </button>
                             </form>
                           ) : (
-                            <small>
-                              {libraryName ?? "当前想法库"}
-                              {librarySwitchShortcut ? ` · 切换 ${librarySwitchShortcut}` : ""}
+                            <small title={vaultError ?? readableVaultPath}>
+                              {vaultError ? `读取异常：${vaultError}` : `${documentCount.toLocaleString()} 篇 · ${readableVaultPath ?? "只存在这台电脑上"}`}
                             </small>
                           )}
                           {(libraryNameLocalError || libraryRenameError) && (
@@ -293,7 +292,7 @@ export function AppSettingsDialog({
                               </button>
                             )}
                             {onOpenLibrarySwitcher && (
-                              <button type="button" disabled={libraryRenameBusy} onClick={onOpenLibrarySwitcher}>
+                              <button type="button" disabled={libraryRenameBusy} title={librarySwitchShortcut} onClick={onOpenLibrarySwitcher}>
                                 切换…
                               </button>
                             )}
@@ -306,7 +305,7 @@ export function AppSettingsDialog({
                         )}
                       </section>
                     )}
-                    {vaultSummary}
+                    {!onOpenLibrarySwitcher && !onCreateLibrary && !onRenameLibrary && vaultSummary}
                   </SettingsGroup>
                   <SettingsGroup title="库内约定">
                     <FolderCreationSettings libraryId={libraryId} />

@@ -26,7 +26,7 @@ if(mode==="extended-state"){
  const editing=pages.find(({page,ctx})=>page!==main&&ctx.libraryId===fixture[0].libraryId).page;
  const documentId=fixture[0].ids[3];
  await editing.locator(`.sidebar-library [data-reorder-id="${documentId}"]`).first().click({button:"right"});
- await editing.getByRole("menuitem",{name:"修改标题",exact:true}).click();
+ await editing.getByRole("menuitem",{name:"重命名",exact:true}).click();
  await editing.getByRole("textbox",{name:"侧栏文档标题",exact:true}).fill("侧栏尚未确认标题");
  await other.waitForTimeout(1500);
  const journal=JSON.parse(await readFile(process.env.THOUGHTRAIL_SESSION_JOURNAL,"utf8"));
@@ -56,7 +56,7 @@ if(mode==="features"){
  assert.equal((await docs()).find(doc=>doc.id===id).folderId,"inbox");
  await row(id).click({button:"right"});
  await main.getByRole("menuitem",{name:"更多",exact:true}).click();
- await main.getByRole("menuitem",{name:"新建文件夹并放入此文档…",exact:true}).click();
+ await main.getByRole("menuitem",{name:"新建文件夹并移入…",exact:true}).click();
  await main.locator(".ask-dialog input").fill("M25 收纳文件夹");await main.keyboard.press("Enter");await wait();
  const collected=(await docs()).find(doc=>doc.id===id), folder=(await folders()).find(folder=>folder.id===collected.folderId);
  assert.equal(folder.name,"M25 收纳文件夹");assert.ok(await main.getByRole("button",{name:"M25 收纳文件夹，已展开",exact:true}).isVisible());

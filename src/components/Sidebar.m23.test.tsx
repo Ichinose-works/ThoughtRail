@@ -20,6 +20,6 @@ it.each(["single","tabs","flow"])("explicit opens once in %s with ordinary click
  await click({altKey:true});expect(select).toHaveBeenCalledTimes(1);
  await act(async()=>{row.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true}));});
  const menu=[...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
- expect(menu.some(el=>el.textContent===(mode==="flow"?"定位该文档":"打开文档"))).toBe(true);
+ expect(menu.some(el=>el.textContent===(mode==="flow"?"定位":"打开"))).toBe(true);
  await act(async()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true})));
 });

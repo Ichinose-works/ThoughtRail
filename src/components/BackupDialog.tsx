@@ -109,11 +109,11 @@ export function BackupDialog({
                   </div>
                   <button
                     type="button"
-                    title="用这份备份试着恢复一次，不改动当前库"
+                    title="试着恢复一次，不改动当前库"
                     disabled={verifyingId === backup.id}
                     onClick={() => onVerify(backup.id)}
                   >
-                    {verifyingId === backup.id ? "正在演练…" : "恢复演练"}
+                    {verifyingId === backup.id ? "正在检验…" : "检验"}
                   </button>
                 </article>
               ))}
@@ -126,7 +126,7 @@ export function BackupDialog({
           )}
           {lastDrill && (
             <div className={`backup-drill-result${lastDrill.valid && lastDrill.complete !== false ? " is-valid" : " is-invalid"}`}>
-              <strong>{lastDrill.valid ? lastDrill.complete === false ? "不完整备份：数据库可恢复" : "恢复演练通过" : "恢复演练失败"}</strong>
+              <strong>{lastDrill.valid ? lastDrill.complete === false ? "不完整备份：数据库可恢复" : "这份备份可以恢复" : "这份备份不能恢复"}</strong>
               <span>{lastDrill.message}</span>
               {lastDrill.valid && (
                 <span>{lastDrill.documentCount?.toLocaleString()} 篇文档 · schema {lastDrill.schemaVersion}</span>

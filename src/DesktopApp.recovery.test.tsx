@@ -176,7 +176,7 @@ it("combines two real documents from the quick menu and restores the prior activ
   await p.event(host.querySelector('[aria-label="更多操作"]')!, "click");
   const button = (root: ParentNode, label: string) =>
     [...root.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent === label)!;
-  await p.event(button(host, "临时拼接两篇…"), "click");
+  await p.event(button(host, "拼接两篇…"), "click");
   const picker = host.querySelector('[role=dialog][aria-labelledby="quick-pair-picker-title"]')!;
   const checkboxes = [...picker.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
   await p.event(checkboxes[0], "click");
@@ -203,12 +203,12 @@ it.each(["quick", "single"] as const)("separates pinning, direct execution and u
   const picker = () => host.querySelector('[aria-labelledby="quick-pair-picker-title"]');
   expect(pinned()).toBeNull();
   await p.event(trigger, "click");
-  await p.event(host.querySelector('[aria-label="放到工具栏：临时拼接两篇…"]')!, "click");
+  await p.event(host.querySelector('[aria-label="放到工具栏：拼接两篇…"]')!, "click");
   expect(pinned()).toBeTruthy();
   expect(picker()).toBeNull();
-  await p.event(host.querySelector('[aria-label="从工具栏移除：临时拼接两篇…"]')!, "click");
+  await p.event(host.querySelector('[aria-label="从工具栏移除：拼接两篇…"]')!, "click");
   expect(pinned()).toBeNull();
-  await p.event([...host.querySelectorAll(".workspace-menu__row button")].find(item => item.textContent === "临时拼接两篇…")!, "click");
+  await p.event([...host.querySelectorAll(".workspace-menu__row button")].find(item => item.textContent === "拼接两篇…")!, "click");
   expect(picker()).toBeTruthy();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
@@ -219,7 +219,7 @@ it("keeps ordinary multi-selection and its original view if saving before a pair
   await p.event(p.row("c"), "click", { ctrlKey: true });
   const combine = async () => {
     await p.event(p.row("c"), "contextmenu", { button: 2 });
-    const action = [...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent === "临时拼接两篇");
+    const action = [...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent === "拼接两篇");
     expect(action).toBeTruthy();
     await p.event(action!, "click");
   };

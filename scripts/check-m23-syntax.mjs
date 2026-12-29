@@ -310,7 +310,7 @@ try{
  await panel.locator('button[name=replaceAll]').click();await frames();assert.ok((await panel.textContent()).includes('已替换 4 处'));assert.ok((await panel.textContent()).includes('没有匹配'));
  await panel.locator('button[name=replaceAll]').click();await frames();assert.ok((await panel.textContent()).includes('已替换 0 处'));
  await page.getByRole('button',{name:'关闭搜索',exact:true}).click();
- const folder=page.locator('.sidebar-tree__folder').first();await folder.click({button:'right'});await page.getByRole('menuitem',{name:'新建文档',exact:true}).click();assert.equal(await page.evaluate(()=>window.createdFolder),'inbox');
+ const folder=page.locator('.sidebar-tree__folder').first();await folder.click({button:'right'});await page.getByRole('menuitem',{name:'新建想法',exact:true}).click();assert.equal(await page.evaluate(()=>window.createdFolder),'inbox');
  results.push({findCounts:true,actualReplacementCounts:true,explicitFolder:true});
  // No space past the end (author, 2026-11-30): at full scroll the last line sits just above the info bar.
  const endScrollFailures = results.filter(({mode,endScroll}) => endScroll && (endScroll.scrolledTo <= 0 ||

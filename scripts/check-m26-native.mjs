@@ -161,7 +161,7 @@ await row(samples.docs[1]).click({button:'right'});
 const menu=await p.getByRole('menu').innerText();
 assert.ok(!menu.includes('完成 ·'));assert.ok(menu.includes('移动到'));assert.ok(!menu.includes('新建文件夹并放入'));
 await p.getByRole('menuitem',{name:'更多',exact:true}).click();
-assert.ok(await p.getByRole('menuitem',{name:'新建文件夹并放入此文档…',exact:true}).isVisible());
+assert.ok(await p.getByRole('menuitem',{name:'新建文件夹并移入…',exact:true}).isVisible());
 await p.keyboard.press('Escape');await p.keyboard.press('Escape');
 const originalOrder=await p.locator('.sidebar-library [data-reorder-kind]').evaluateAll((els,parent)=>els.filter(el=>el.dataset.reorderParentId===parent).map(el=>el.dataset.reorderId),samples.parent);
 await folder.click({button:'right'});await p.getByRole('menuitem',{name:'排序方式',exact:true}).click();await p.getByRole('menuitemcheckbox',{name:/全库文件夹始终在前/}).click();await p.waitForTimeout(500);

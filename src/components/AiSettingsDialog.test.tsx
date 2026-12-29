@@ -106,9 +106,9 @@ describe("AiSettingsDialog", () => {
       />
     );
 
-    expect(markup).toContain("标题生成");
-    expect(markup).toContain("正文润色");
-    expect(markup).toContain("标签整理");
+    expect(markup).toContain("生成标题");
+    expect(markup).toContain("润色");
+    expect(markup).toContain("整理标签");
     expect(markup).toContain('value="openai" selected=""');
     expect(markup).toContain('value="gpt-5-mini"');
     expect(markup).toContain('value="careful-polish:9b"');
@@ -120,11 +120,11 @@ describe("AiSettingsDialog", () => {
     expect(markup).toContain("保留短句节奏");
     expect(markup).toContain("优先复用既有标签");
     expect(markup).toContain("7/1000");
-    expect(markup).toContain("写给模型的指令");
+    expect(markup).toContain("写给模型");
     expect(markup).not.toContain("查看最终组合提示词");
     expect(markup).not.toContain("最终拼接");
     expect(markup.match(/data-task-kind=/g)).toHaveLength(3);
-    expect(markup).toContain("不许改动的名词 · 2 个");
+    expect(markup).toContain("2 个");
     expect(markup).toContain("语义搜索");
     expect(markup).toContain('value="embeddinggemma"');
     expect(markup).toContain("10 / 12");

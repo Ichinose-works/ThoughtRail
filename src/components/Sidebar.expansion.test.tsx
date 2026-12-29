@@ -205,13 +205,13 @@ it("paginates every actual occurrence and keeps semantic-only candidates separat
   expect(toggle).toHaveBeenCalledExactlyOnceWith(false);
 });
 
-it("shows field counts on the row and explains an unavailable index before typing", async () => {
+it("shows the number of hits on the row and explains an unavailable index before typing", async () => {
   const doc = { ...documents[0], title: "海港", body: "海边的海风" };
   const configure = vi.fn();
   const view = await mount({ documents: [doc], visibleDocuments: [doc], query: "海", searchWholeLibrary: true,
     fuzzySearchEnabled: true, onFuzzySearchChange: vi.fn(), fuzzySearchHint: "当前库尚未建立语义索引", onConfigureFuzzySearch: configure });
   const row = query(view.container, ".sidebar-search-results .document-row");
-  expect(query(row, ".document-row__hit-fields").textContent).toBe("标题 1 · 正文 2");
+  expect(query(row, ".document-row__hit-count").title).toBe("标题 1 · 正文 2");
   expect(query(row, ".document-row__hit-count").getAttribute("aria-label")).toBe("展开 3 处命中");
   await view.render({ query: "" });
   expect(query(view.container, ".sidebar-search-index-status").textContent).toContain("当前库尚未建立语义索引");
@@ -316,7 +316,7 @@ describe("selected document drag sessions", () => {
     expect(onSelectionModeChange).toHaveBeenLastCalledWith(false);
     await rightClick(row);
     const open = Array.from(p.container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
-      .find(button => button.textContent === "打开文档")!;
+      .find(button => button.textContent === "打开")!;
     expect(open).toBeTruthy(); await click(open);
     if (!multiTabEnabled) expect(p.onPreview).toHaveBeenCalledWith("document-0");
   });
@@ -459,7 +459,7 @@ describe("library sidebar recovery and window-local expansion", () => {
     const menu = query(a.container, '[role="menu"]');
     expect(menu.closest('.sidebar')).toBeNull();
     const actions = menu.querySelectorAll<HTMLElement>('[role="menuitem"]');
-    expect([...actions].slice(0, 2).map(el => el.textContent)).toEqual(['打开文档', '在新窗口中打开']);
+    expect([...actions].slice(0, 2).map(el => el.textContent)).toEqual(['打开', '在新窗口中打开']);
     await click(actions[1]);
     expect(onOpenInNewWindow).toHaveBeenCalledWith('document-0');
     await a.render({ multiTabEnabled: false });
@@ -476,17 +476,17 @@ describe("library sidebar recovery and window-local expansion", () => {
     const row = (id: string) => query(view.container, `.sidebar-recent [data-reorder-id="${id}"] .document-row__main`);
     const action = (name: string) => view.container.querySelector<HTMLButtonElement>(`[data-menu-key="${name}"]`);
     await rightClick(row("document-0"));
-    expect(action("立即 AI 拟题")).toBeNull();
+    expect(action("AI 拟题")).toBeNull();
     await click(action("更多")!);
-    await click(action("立即 AI 拟题")!);
+    await click(action("AI 拟题")!);
     expect(onFolderDocumentAction).toHaveBeenCalledExactlyOnceWith("inbox", "propose", "document-0");
     await rightClick(row("document-1"));
     await click(action("更多")!);
-    expect(action("立即 AI 拟题")?.disabled).toBe(true);
+    expect(action("AI 拟题")?.disabled).toBe(true);
     await view.render({ selectionMode: true, selectedDocumentIds: ["document-0", "document-1"] });
     await rightClick(row("document-1"));
-    expect(action("立即 AI 拟题")).toBeNull();
-    await click(action("临时拼接两篇")!);
+    expect(action("AI 拟题")).toBeNull();
+    await click(action("拼接两篇")!);
     expect(onPairDocuments).toHaveBeenCalledExactlyOnceWith(["document-0", "document-1"]);
     expect(onFolderDocumentAction).toHaveBeenCalledTimes(1);
   });
@@ -715,7 +715,7 @@ describe("mounted sidebar interactions", () => {
     const a = await mount({ activeFolderId: "recent" });
     await rightClick(query(a.container, '.sidebar-recent .document-row'));
     expect(a.container.querySelector('.sidebar-context-menu--region')).toBeNull();
-    expect(query(a.container, '[role="menu"]').textContent).toContain('修改标题');
+    expect(query(a.container, '[role="menu"]').textContent).toContain('重命名');
     const menu = query(a.container, '[role="menu"]');
     const menuEvent = await rightClick(menu); expect(menuEvent.defaultPrevented).toBe(false);
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
@@ -843,4 +843,18 @@ describe("mounted sidebar interactions", () => {
     await rightClick(query(a.container, '.sidebar__scroll-body'));
     expect(query(a.container, '[role="menuitem"]').textContent).toBe(label);
   });
+});
+
+it("lists pinned documents first and reorders them from their own menu", async () => {
+  const move = vi.fn(), pins = [documents[1].id, documents[0].id];
+  const view = await mount({ pinnedDocumentIds: pins, onTogglePinnedDocument: vi.fn(), onMovePinnedDocument: move });
+  const rows = [...query(view.container, ".sidebar-pinned").querySelectorAll<HTMLElement>("[data-reorder-id]")];
+  expect(rows.map(row => row.dataset.reorderId)).toEqual(pins);
+  await click(query(rows[1], ".document-row__main"));
+  expect(view.onPreview).toHaveBeenCalledExactlyOnceWith(documents[0].id, undefined);
+  await act(async () => { rows[1].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })); });
+  const item = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(el => el.textContent === label)!;
+  expect(item("下移").disabled).toBe(true);
+  await click(item("上移"));
+  expect(move).toHaveBeenCalledExactlyOnceWith(documents[0].id, "up");
 });

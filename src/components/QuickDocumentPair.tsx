@@ -48,7 +48,7 @@ export function QuickPairPicker({ documents, folders, showDraftTitles, initialId
     <section className="vault-dialog quick-pair-picker" role="dialog" aria-modal="true" aria-labelledby="quick-pair-picker-title"
       onKeyDown={event => { if (event.key === "Escape" && !busy) { event.stopPropagation(); onClose(); } }}>
       <header className="vault-dialog__header">
-        <h2 id="quick-pair-picker-title">临时拼接两篇</h2>
+        <h2 id="quick-pair-picker-title">拼接两篇</h2>
         <button type="button" className="dialog-close" aria-label="关闭拼接选择" disabled={busy} onClick={onClose}><Icon name="close" size={18} /></button>
       </header>
       <div className="quick-pair-picker__body">

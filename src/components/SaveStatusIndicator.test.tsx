@@ -8,7 +8,7 @@ describe("save feedback", () => {
     const markup = renderToStaticMarkup(<SaveStatusIndicator status={{ state } as DocumentSaveStatus} />);
     expect(markup).toContain("自动保存已开启");
     expect(markup).not.toContain("保存异常");
-    expect(markup).toContain("最新输入可能仍在等待写入");
+    expect(markup).toContain("可能还在等待写入");
   });
   it.each(["error", "conflict"] as const)("shows %s and its reason independently of AI", (state) => {
     const markup = renderToStaticMarkup(<SaveStatusIndicator status={{ state, message: "正文未写入：磁盘或版本问题" }} />);

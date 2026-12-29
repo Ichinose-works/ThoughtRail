@@ -30,8 +30,8 @@ export const DEFAULT_AI_BATCH_PREFERENCES: AiBatchPreferences = {
 
 export const AI_JOB_KIND_LABELS: Record<AiJobKind, string> = {
   title: "生成标题",
-  polish: "润色正文",
-  organization: "标签整理"
+  polish: "润色",
+  organization: "整理标签"
 };
 
 export function normalizeAiBatchPreferences(value: unknown): AiBatchPreferences {

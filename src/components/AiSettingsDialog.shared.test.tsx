@@ -41,7 +41,7 @@ it("sets one model for every task, splits on request, and joins again on the fir
   await set(rows()[0].querySelector("select")!, "claude");
   await set(rows()[0].querySelector("input")!, "one");
   expect(chosen()).toEqual(["claude/one", "claude/one", "claude/one"]);
-  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="为标题生成选择模型"]')!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="为生成标题选择模型"]')!.click());
   expect(pick).toHaveBeenLastCalledWith("title", expect.any(HTMLElement), true);
 
   const separate = () => host.querySelector<HTMLButtonElement>('[aria-label="每项任务分别选模型"]')!;

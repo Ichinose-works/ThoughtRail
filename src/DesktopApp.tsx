@@ -5217,8 +5217,10 @@ export function DesktopApp({
     initialLayoutShownRef.current = true;
   }
 
+  // An empty folder on screen is where its own button writes; elsewhere the open document decides.
+  const emptyFolderId = viewMode === "flow" && activeStoredFolder && !searchQuery.trim() ? activeStoredFolder.id : undefined;
   const emptyStateModel = resolveWorkspaceEmptyState({
-    creationFolderName: folders.find(folder => folder.id === creationFolderRef.current)?.name ?? "未整理",
+    creationFolderName: folders.find(folder => folder.id === (emptyFolderId ?? creationFolderRef.current))?.name ?? ROOT_FOLDER_LABEL,
     loading,
     loadError,
     query: searchQuery,
@@ -5237,7 +5239,7 @@ export function DesktopApp({
         setSelectedFlowOnly(false);
         break;
       case "quickCapture":
-        void quickCapture();
+        void quickCapture({}, undefined, emptyFolderId);
         break;
       case "import":
         openFolderImport(importFolderId);
@@ -5311,7 +5313,7 @@ export function DesktopApp({
     }));
   };
   const sideTransferCommands = [
-    {label: "将全文移到新侧稿", hint: "原正文会清空，可撤回", icon: "panelRight" as const, disabled: documentActionsDisabled || !documentLeases.ready || !activeDocument?.body,
+    {label: "全文移到新侧稿", hint: "原正文会清空，可撤回", icon: "panelRight" as const, disabled: documentActionsDisabled || !documentLeases.ready || !activeDocument?.body,
       run: () => requestSideTransfer(false)},
     ...(sideTransferUndoAvailable ? [{label: "撤回全文转移", icon: "history" as const, run: () => requestSideTransfer(true)}] : [])
   ];
@@ -5326,8 +5328,8 @@ export function DesktopApp({
     { tool: "organize", label: "标签与关系", icon: "tag", run: openToolbarOrganize, disabled: documentActionsDisabled },
     { tool: "transfer", label: "导出…", icon: "export", run: () => void exportActiveDocument(), disabled: documentActionsDisabled }
   ];
-  const pairCommand: WorkspaceMenuItem = { tool: "pair", label: "临时拼接两篇…", icon: "stack", run: () => setPairPickerOpen(true), disabled: pairCandidates.length < 2 };
-  const closeWindowsCommand: WorkspaceMenuItem = { tool: "more", label: "关闭所有窗口并保留会话", icon: "windows", run: closeToolbarWindows };
+  const pairCommand: WorkspaceMenuItem = { tool: "pair", label: "拼接两篇…", icon: "stack", run: () => setPairPickerOpen(true), disabled: pairCandidates.length < 2 };
+  const closeWindowsCommand: WorkspaceMenuItem = { tool: "more", label: "关闭全部窗口", icon: "windows", run: closeToolbarWindows };
   // Tools the user took off the toolbar, or that no longer fit, stay reachable from the menu.
   const off = (id: Parameters<typeof quickToolbarHidden>[0]) => quickToolbarHidden(id) || toolbar.overflow.includes(id);
   const foldedCommands: (WorkspaceMenuItem | false)[] = [
@@ -5355,7 +5357,7 @@ export function DesktopApp({
     { label: "在正文中替换", icon: "search", shortcut: "Ctrl+H", disabled: !activeDocument, run: () => dispatchEditorSearchRequest("replace") },
     { label: "生成标题", icon: "sparkle", words: "ai 拟题", shortcut: shortcutPreferences.generateTitle, disabled: documentActionsDisabled, run: requestAiTitle },
     { label: "润色", icon: "sparkle", words: "ai", shortcut: shortcutPreferences.polish, disabled: documentActionsDisabled, run: () => void requestPolish() },
-    { label: "AI 整理", icon: "sparkle", words: "标签 分类", shortcut: shortcutPreferences.organize, disabled: documentActionsDisabled, run: requestAiOrganization },
+    { label: "整理标签", icon: "sparkle", words: "ai 分类", shortcut: shortcutPreferences.organize, disabled: documentActionsDisabled, run: requestAiOrganization },
     { label: "AI 处理队列", icon: "sparkle", run: () => setAiQueueOpen(true) },
     { label: "为全库未命名文档拟题", icon: "sparkle", words: "ai 标题", disabled: !windowLibraryContext?.libraryId || !!libraryTitles.view, run: () => void libraryTitles.start() },
     { label: "采纳拟定标题…", icon: "sparkle", words: "ai 标题", disabled: !adoptableProposalCount, run: openProposedTitleReview },
@@ -5363,7 +5365,7 @@ export function DesktopApp({
     { label: "移入「已解决」", icon: "check", words: "完成", shortcut: shortcutPreferences.completeDocument, disabled: documentActionsDisabled, run: () => { if (activeDocument) void completeDocument(activeDocument.id); } },
     { label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", words: "侧栏", shortcut: shortcutPreferences.toggleSidebar, run: toggleDirectory },
     { label: "回收站", icon: "trash", words: "删除 恢复", run: () => setTrashOpen(true) },
-    { label: "窗口", icon: "windows", words: "工作组 置顶 最近关闭 布局", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
+    { label: "窗口", icon: "windows", words: "工作组 最近关闭 布局", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
     { label: "合并标签", icon: "tag", words: "融合 别名", run: () => void openTagManager() },
     { label: "切换想法库…", icon: "library", shortcut: shortcutPreferences.switchLibrary, run: openLibrarySwitcher },
     closeWindowsCommand,
@@ -5469,6 +5471,7 @@ export function DesktopApp({
           onTogglePinnedDocument={id => void workspaceWindows.act({
             action: "setPin", documentId: id, pinned: !workspaceWindows.pins.includes(id)
           })}
+          onMovePinnedDocument={(documentId, direction) => void workspaceWindows.act({ action: "movePin", documentId, direction })}
           revealRequest={sidebarRevealRequest}
           showDraftTitles={editorDisplayPreferences.showDraftTitles}
           onFolderDocumentAction={folderDocumentAction}
@@ -5668,8 +5671,10 @@ export function DesktopApp({
             unreadCount={aiQueueUnreadCount}
             pendingCount={aiQueuePendingCount}
             processing={aiQueue.processing || ai.generating || ai.polishing || ai.organizing}
+            modelsUnset={aiWarnings.some(warning => onlyModelsUnset(warning.message))}
             hasFailure={activeAiWarnings.some(warning => !onlyModelsUnset(warning.message))}
-            warningNotices={warningNotices(aiWarnings, { label: "去设置", run: () => { setSettingsSection("ai"); setSettingsOpen(true); } })}
+            onChooseModel={() => { setSettingsSection("ai"); setSettingsOpen(true); }}
+            warningNotices={warningNotices(aiWarnings.filter(warning => !onlyModelsUnset(warning.message)), { label: "去设置", run: () => { setSettingsSection("ai"); setSettingsOpen(true); } })}
             statusText={ai.statusText}
             titleLabel={ai.generating ? "正在生成标题…" : "生成标题"}
             titleDisabled={
@@ -5680,7 +5685,7 @@ export function DesktopApp({
               label: libraryTitles.view ? "全库拟题进行中…" : "为全库未命名文档拟题",
               disabled: !windowLibraryContext?.libraryId || !!libraryTitles.view,
               hint: libraryTitles.view ? "进度和暂停、停止按钮在编辑区右下角"
-                : "用本机 Ollama 为本库所有未命名文档拟定标题，最近修改的优先；可随时暂停",
+                : "用本机模型为所有未命名文档拟定标题，可随时暂停",
               run: () => void libraryTitles.start(),
               review: {
                 label: adoptableProposalCount ? `采纳拟定标题…（${adoptableProposalCount}）` : "采纳拟定标题…",
@@ -5694,7 +5699,7 @@ export function DesktopApp({
               !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "polish"), polishApplying) && !activePolishCompleted
             }
             polishHint={activePolishCompleted ? "查看保存的润色结果" : `${shortcutPreferences.polish} · 选区优先，无选区时处理全文`}
-            organizationLabel={ai.organizing ? "正在 AI 整理…" : "AI 整理"}
+            organizationLabel={ai.organizing ? "正在整理标签…" : "整理标签"}
             organizationDisabled={
               !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "organization"), organizationApplying)
             }
@@ -5948,7 +5953,6 @@ export function DesktopApp({
           simulateLibraryTitles={sample => libraryTitles.start(sample)} reportError={setWindowActionError} />
       </Suspense>}
       {workspaceWindows.opened && <WorkspaceWindows overview={workspaceWindows.overview}
-        currentDocumentId={singleWindowTitle ? stableDocument?.id ?? null : null}
         showDraftTitles={editorDisplayPreferences.showDraftTitles} busy={workspaceWindows.busy}
         error={workspaceWindows.error} onAction={workspaceWindows.act} onClose={() => workspaceWindows.setOpened(false)} />}
       {diagnosticMarkOpen && <DiagnosticMarkDialog onClose={() => setDiagnosticMarkOpen(false)} />}
@@ -6020,7 +6024,7 @@ export function DesktopApp({
           themePreferences={themePreferences}
           shortcuts={shortcutPreferences}
           aiStatus={activeAiWarnings[0]?.message ?? ai.statusText}
-          aiHasError={activeAiWarnings.length > 0}
+          aiHasError={activeAiWarnings.some(warning => !onlyModelsUnset(warning.message))}
           backupWarning={visibleWarnings.find(warning => warning.section === "backup")?.message ?? null}
           warningNotices={settingsSection === null && warningNotices(appWarnings)}
           documentCount={listedDocuments.length}

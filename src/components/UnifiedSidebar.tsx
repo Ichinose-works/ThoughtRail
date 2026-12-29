@@ -84,6 +84,7 @@ export interface SidebarProps {
   onFolderDocumentAction?: (id: string, action: "empty" | "number" | "date" | "propose", singleId?: string) => void;
   onPairDocuments?: (ids: string[]) => void;
   pinnedDocumentIds?: readonly string[];
+  onMovePinnedDocument?: (documentId: string, direction: "up" | "down") => unknown;
   onTogglePinnedDocument?: (id: string) => void;
   /** Library and window tools that stay in place under the tree. */
   footerTools?: React.ReactNode;
@@ -412,7 +413,7 @@ export function sidebarAutoExpandedAncestorIds(
 
 export function Sidebar({
   quickPairRow,
-  footerTools, onOpenImport, showDraftTitles, onFolderDocumentAction, onPairDocuments, pinnedDocumentIds, onTogglePinnedDocument,
+  footerTools, onOpenImport, showDraftTitles, onFolderDocumentAction, onPairDocuments, pinnedDocumentIds, onTogglePinnedDocument, onMovePinnedDocument,
   foldersFirst = false, onFoldersFirstChange, onFoldersFirstOnce,
   revealRequest: externalRevealRequest,
   libraryName = "想法库",
@@ -1735,7 +1736,7 @@ export function Sidebar({
   function renderContextMenu(target: ContextMenuTarget) {
     function menu(label: string, heading: string | undefined, actions: MenuEntries) {
       return <ContextActionMenu key={menuInvocation.current} position={target} label={label} heading={heading}
-        className={target.kind === "region" ? "sidebar-context-menu--region" : undefined}
+        className={`is-on-sidebar${target.kind === "region" ? " sidebar-context-menu--region" : ""}`}
         actions={actions} onClose={closeContextMenu} />;
     }
     function sortActions(mode: DocumentSortMode, change: (mode: DocumentSortMode) => unknown) {
@@ -1758,7 +1759,7 @@ export function Sidebar({
       const viewId = tagViewId(target.tagName);
       return menu(`标签 ${target.tagName} 的操作`, `#${target.tagName}`, [
         command("打开", () => { onFolderChange(viewId); setExpandedTagViewIds(current => new Set([...current, viewId])); }),
-        onExportScope && command("导出该标签…", () => onExportScope({ kind: "tag", id: target.tagName }))
+        onExportScope && command("导出…", () => onExportScope({ kind: "tag", id: target.tagName }))
       ]);
     }
     if (target.kind === "document") {
@@ -1783,14 +1784,14 @@ export function Sidebar({
         }) : [];
       const trash = batch ? onTrashDocuments && (() => onTrashDocuments(ids)) : onTrashDocument && (() => onTrashDocument(doc.id));
       return menu(`${title} 的操作`, batch ? `已选择 ${ids.length} 篇文档` : title, [
-        open && command(flowMode ? "定位该文档" : "打开文档", () => {
+        open && command(flowMode ? "定位" : "打开", () => {
           if (selectionMode) onSelectionModeChange?.(false);
           openExplicitly(doc.id);
         }),
         open && !doc.isDraft && onOpenInNewWindow && command("在新窗口中打开", () => onOpenInNewWindow(doc.id)),
-        batch && onShowSelectedDocuments && command("一图流查看所选文档", onShowSelectedDocuments),
-        batch && ids.length === 2 && onPairDocuments && command("临时拼接两篇", () => onPairDocuments(ids)),
-        single && onEditDocumentTitle && command("修改标题", () => {
+        batch && onShowSelectedDocuments && command("用一图流查看", onShowSelectedDocuments),
+        batch && ids.length === 2 && onPairDocuments && command("拼接两篇", () => onPairDocuments(ids)),
+        single && onEditDocumentTitle && command("重命名", () => {
           if (nameEditing) startNameEditing(`document:${doc.id}`, title, target.rowKey);
           else onEditDocumentTitle(doc.id);
         }),
@@ -1799,23 +1800,27 @@ export function Sidebar({
           setLocalReveal({ id: doc.id, kind: "document", space: "library", requestId: crypto.randomUUID() });
         }),
         move && folderMoveMenu(folders, batch ? null : doc.folderId, move),
-        single && onTogglePinnedDocument && command(pinnedDocumentIds?.includes(doc.id) ? "取消置顶" : "置顶文档", () => onTogglePinnedDocument(doc.id)),
+        single && onTogglePinnedDocument && command(pinnedDocumentIds?.includes(doc.id) ? "取消置顶" : "置顶", () => onTogglePinnedDocument(doc.id)),
+        ...(single && onMovePinnedDocument && target.rowKey === `pinned:${doc.id}` && pinnedDocuments.length > 1 ? [
+          command("上移", () => onMovePinnedDocument(doc.id, "up"), { disabled: pinnedDocuments[0].id === doc.id }),
+          command("下移", () => onMovePinnedDocument(doc.id, "down"), { disabled: pinnedDocuments.at(-1)?.id === doc.id })
+        ] : []),
         branch("更多", [
           container && command(isDocumentContainerExpanded(container) ? "收起所在文件夹" : "展开所在文件夹", () => toggleDocumentContainer(container)),
-          onAddTags && ids.length > 0 && command(batch ? "批量添加标签…" : "添加标签…", () => onAddTags(ids)),
-          single && onOrganizeDocument && command("整理分类…", () => onOrganizeDocument(doc.id)),
-          single && onOpenDocumentHistory && command("历史版本", () => onOpenDocumentHistory(doc.id)),
-          single && onFolderDocumentAction && command("立即 AI 拟题", () => onFolderDocumentAction(doc.folderId, "propose", doc.id), {
+          onAddTags && ids.length > 0 && command("添加标签…", () => onAddTags(ids)),
+          single && onOrganizeDocument && command("标签与关系…", () => onOrganizeDocument(doc.id)),
+          single && onOpenDocumentHistory && command("历史", () => onOpenDocumentHistory(doc.id)),
+          single && onFolderDocumentAction && command("AI 拟题", () => onFolderDocumentAction(doc.folderId, "propose", doc.id), {
             disabled: !canProposeTitle(doc), title: canProposeTitle(doc) ? "使用本机文字模型生成拟定标题" : "适用于有正文、未锁定且尚无拟定标题的未命名文档"
           }),
-          onQueueDocuments && ids.length > 0 && command(batch ? "加入 AI 批处理队列…" : "加入 AI 队列…", () => onQueueDocuments(ids)),
-          single && container?.kind !== "aggregate-folder" && onCollectDocument && command("新建文件夹并放入此文档…", async () => {
+          onQueueDocuments && ids.length > 0 && command("加入 AI 队列…", () => onQueueDocuments(ids)),
+          single && container?.kind !== "aggregate-folder" && onCollectDocument && command("新建文件夹并移入…", async () => {
             const name = await askText({ title: "新建文件夹并移入", confirm: "新建" });
             if (name) return onCollectDocument(doc.id, name);
           }),
           single && aggregateSnapshot && !aggregateMember && onAutoAssignDocumentToAggregate && command("加入总集（自动分组）", () => onAutoAssignDocumentToAggregate(doc.id)),
           single && branch(aggregateMember ? "移动总集归属" : "加入指定总集子文件夹", aggregateTargets, "搜索总集文件夹"),
-          onExportDocuments && ids.length > 0 && command(batch ? "批量导出 Markdown…" : "导出 Markdown…", () => onExportDocuments(ids))
+          onExportDocuments && ids.length > 0 && command("导出…", () => onExportDocuments(ids))
         ]),
         trash && command(batch ? `将 ${ids.length} 篇移入回收站` : "移入回收站", trash, { danger: true })
       ]);
@@ -1827,23 +1832,23 @@ export function Sidebar({
       const name = fixed ? ROOT_FOLDER_LABEL : folder.name;
       const batchActions = onFolderDocumentAction && ([
         ["propose", "为未命名文档拟定标题"], ["number", "未命名文档按文件夹名＋序号命名"],
-        ["date", "未命名文档按文件夹名＋日期命名"], ["empty", "删除完全为空的文档…"]
+        ["date", "未命名文档按文件夹名＋日期命名"], ["empty", "回收空白文档…"]
       ] as const).map(([action, label]) => command(label, () => onFolderDocumentAction(folder.id, action), { danger: action === "empty" }));
       return menu(`${name} 的操作`, name, [
         command(expandedFolderIds.has(folder.id) ? "收起文件夹" : "展开文件夹", () => toggleFolder(folder.id)),
-        onCreateDocumentInFolder && command("新建文档", () => onCreateDocumentInFolder(folder.id)),
-        !fixed && onCreateFolder && command("新建子文件夹", () => createChildFolder(folder)),
+        onCreateDocumentInFolder && command("新建想法", () => onCreateDocumentInFolder(folder.id)),
+        !fixed && onCreateFolder && command("新建文件夹…", () => createChildFolder(folder)),
         !fixed && onRenameFolder && command("重命名", () => startNameEditing(`folder:${folder.id}`, folder.name)),
         branch("排序方式", [
           ...(onFolderSortModeChange ? sortActions(folder.sortMode, mode => onFolderSortModeChange(folder.id, mode)) : []),
           ...folderPriorityActions("library", folder.id)
         ]),
         branch("更多", [
-          onImportFolder && command("导入文本到这里", () => onImportFolder(folder.id)),
-          onExportScope && command("导出该文件夹…", () => onExportScope({ kind: "folder", id: folder.id })),
+          onImportFolder && command("导入到这里…", () => onImportFolder(folder.id)),
+          onExportScope && command("导出…", () => onExportScope({ kind: "folder", id: folder.id })),
           ...(batchActions ?? [])
         ]),
-        !fixed && onDeleteFolder && command("安全删除文件夹", () => deleteFolder(folder), { danger: true })
+        !fixed && onDeleteFolder && command("删除文件夹…", () => deleteFolder(folder), { danger: true })
       ]);
     }
     if (!aggregateSnapshot) return null;
@@ -1866,7 +1871,7 @@ export function Sidebar({
         ...(folder ? folderPriorityActions("aggregate", folder.id) : [])
       ]),
       branch("更多", [
-        onExportScope && command(folder ? "导出该总集目录…" : "导出总集…", () => onExportScope({ kind: "aggregate", id })),
+        onExportScope && command("导出…", () => onExportScope({ kind: "aggregate", id })),
         folder && onMergeAggregateFolders && command("合并总集子文件夹…", () => onMergeAggregateFolders(folder.id)),
         !folder && onSetAggregateCapacity && command(`设置自动容量…（当前 ${aggregateSnapshot.settings.capacityLimit}）`, async () => {
           const value = await askText({ title: "每个总集子文件夹最多放几篇？", initial: String(aggregateSnapshot.settings.capacityLimit),
@@ -1874,7 +1879,7 @@ export function Sidebar({
           if (value) return onSetAggregateCapacity(Number(value));
         })
       ]),
-      folder && onDeleteAggregateFolder && command("删除总集子树…", async () => {
+      folder && onDeleteAggregateFolder && command("删除文件夹…", async () => {
         if (await ask({ title: `删除总集子文件夹「${name}」？`, detail: "其中的文档会转到新的总集子文件夹。", confirm: "删除", danger: true })) return onDeleteAggregateFolder(folder.id);
       }, { danger: true })
     ]);
@@ -1942,7 +1947,7 @@ export function Sidebar({
                   setNewMenu({ x: bounds.left, y: bounds.bottom + 4 });
                 }}><Icon name="chevronDown" size={12} /></button>
             </div>
-            {newMenu && createPortal(<ContextActionMenu label="新建" position={newMenu} onClose={() => setNewMenu(null)} actions={[
+            {newMenu && createPortal(<ContextActionMenu label="新建" className="is-on-sidebar" position={newMenu} onClose={() => setNewMenu(null)} actions={[
               command("新建想法", () => onQuickCapture?.()),
               onCreateFolder && command("新建文件夹", () => setCreatingFolder(true)),
               onOpenImport && command("导入…", onOpenImport)
@@ -2228,7 +2233,7 @@ export function Sidebar({
             {aggregateSnapshot && <div className="sidebar-region-divider" role="separator" aria-label="总集与标签" />}
             <div className="sidebar-label">
               <span>标签</span>
-              {onManageTags && <button type="button" className="sidebar-inline-action" onClick={onManageTags}>融合</button>}
+              {onManageTags && <button type="button" className="sidebar-inline-action" onClick={onManageTags}>合并标签</button>}
             </div>
             {tagCounts.map(([tag, count]) => {
               const viewId = tagViewId(tag);

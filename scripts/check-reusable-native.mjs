@@ -508,7 +508,7 @@ async function renameSidebar(page, controls, fixtureFolder) {
   const expectedNames = {};
   const cases = [
     { row: folder(fixtureFolder.id), id: fixtureFolder.id, name: fixtureFolder.name, action: '重命名', photo: 'dark-folder-rename' },
-    { row: row(purchase), id: purchase.id, name: purchase.title, action: '修改标题', photo: 'dark-document-rename' },
+    { row: row(purchase), id: purchase.id, name: purchase.title, action: '重命名', photo: 'dark-document-rename' },
   ];
   const checks = [];
   for (const item of cases) {

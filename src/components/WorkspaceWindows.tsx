@@ -9,7 +9,6 @@ type Page = "groups" | "recent";
 type Act = (input: WorkspaceAction) => Promise<boolean>;
 interface Props {
   overview: WorkspaceOverview | null;
-  currentDocumentId: string | null;
   showDraftTitles?: boolean;
   busy: boolean;
   error: string | null;
@@ -97,7 +96,7 @@ function WindowRow({ item, overview, showLibrary, needle, showDraftTitles, busy,
       {showLibrary && title !== item.libraryName && <small className="workspace-library-label" title={item.libraryName}>{item.libraryName}</small>}
       {current && <small className="workspace-current">本窗口</small>}
       {item.state === "parked" && <small className="workspace-parked">暂存</small>}
-      {item.docs.length > 0 && !needle && <button type="button" className="workspace-tab-count"
+      {item.docs.length > 1 && !needle && <button type="button" className="workspace-tab-count"
         aria-label={`${expanded ? "收起" : "查看"}${title}的 ${item.docs.length} 个标签`}
         title={expanded ? "收起标签" : "查看标签"} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {item.docs.length} 个标签<Icon name={expanded ? "chevronDown" : "chevronRight"} size={12} />
@@ -143,7 +142,7 @@ function windowGroups(overview: WorkspaceOverview): WindowGroup[] {
   return currentGroup ? [currentGroup, ...sorted] : sorted;
 }
 
-export function WorkspaceWindows({ overview, currentDocumentId, showDraftTitles = false, busy, error, onAction, onClose }: Props) {
+export function WorkspaceWindows({ overview, showDraftTitles = false, busy, error, onAction, onClose }: Props) {
   const [page, setPage] = useState<Page>("groups");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string | null>>(new Set());
@@ -173,22 +172,6 @@ export function WorkspaceWindows({ overview, currentDocumentId, showDraftTitles 
   const confirm = (title: string, submitLabel: string, action: WorkspaceAction) =>
     request({ title, submitLabel, action: () => action });
   const needle = query.trim().toLocaleLowerCase();
-  const pins = overview?.pins ?? [];
-  const currentPinned = pins.some(doc => doc.id === currentDocumentId);
-  const pinActions: MenuEntries = [
-    currentDocumentId && command(currentPinned ? "取消置顶当前文档" : "置顶当前文档",
-      () => onAction({ action: "setPin", documentId: currentDocumentId, pinned: !currentPinned })),
-    ...pins.map(doc => command(documentDisplayTitle(doc, showDraftTitles),
-      () => jump({ action: "openDocument", documentId: doc.id }),
-      { id: doc.id, title: [doc.title, doc.proposedTitle].filter(Boolean).join(" · ") })),
-    !pins.length && command("本库暂无置顶文档", () => {}, { disabled: true }),
-    branch("管理置顶", pins.map((doc, index) => ({ id: doc.id, label: documentDisplayTitle(doc, showDraftTitles),
-      children: [
-        command("上移", () => onAction({ action: "movePin", documentId: doc.id, direction: "up" }), { disabled: index === 0 }),
-        command("下移", () => onAction({ action: "movePin", documentId: doc.id, direction: "down" }), { disabled: index === pins.length - 1 }),
-        command("取消置顶", () => onAction({ action: "setPin", documentId: doc.id, pinned: false }))
-      ] })), pins.length > 8 ? "查找置顶文档" : undefined)
-  ];
   const layouts = overview?.layouts ?? [];
   const moreActions: MenuEntries = [
     command("新建工作组…", createGroup),
@@ -235,16 +218,14 @@ export function WorkspaceWindows({ overview, currentDocumentId, showDraftTitles 
       }}>
       <header className="vault-dialog__header"><h2>窗口</h2>
         <div className="workspace-board-tools">
-          <MenuButton label="置顶文档" disabled={!overview || busy} actions={pinActions}
-            search={pins.length > 8 ? "查找置顶文档" : undefined}>置顶文档<Icon name="chevronDown" size={12} /></MenuButton>
           <MenuButton label="更多窗口操作" disabled={!overview || busy} actions={moreActions}><Icon name="more" size={18} /></MenuButton>
           <button className="dialog-close" type="button" aria-label="关闭窗口面板" onClick={dismiss}><Icon name="close" size={18} /></button>
         </div>
       </header>
       <div className="workspace-window-nav">
-        <nav aria-label="窗口视图"><button type="button" aria-pressed={page === "groups"} onClick={() => selectPage("groups")}>工作组</button>
+        <nav aria-label="窗口视图"><button type="button" aria-pressed={page === "groups"} onClick={() => selectPage("groups")}>打开的</button>
           <button type="button" aria-pressed={page === "recent"} onClick={() => selectPage("recent")}>最近关闭</button></nav>
-        <input ref={search} type="search" aria-label="搜索窗口、文档或名称" placeholder={page === "groups" ? "搜索工作组、窗口或标签" : "搜索关闭的窗口或标签"}
+        <input ref={search} type="search" aria-label="搜索窗口、文档或名称" placeholder="查找窗口或标签"
           value={query} onChange={event => { setQuery(event.target.value); setCollapsed(new Set()); }} />
       </div>
       {prompt && <PromptForm key={prompt.title} prompt={prompt} busy={busy} act={onAction} close={closePrompt} />}
@@ -252,18 +233,20 @@ export function WorkspaceWindows({ overview, currentDocumentId, showDraftTitles 
       <div className="vault-dialog__body workspace-window-content" aria-busy={busy}>
         {!overview ? <p className="workspace-empty" role="status">{error ? "等待重新读取窗口。" : "正在读取窗口…"}</p>
           : page === "recent" ? <>
-            <h3>最近关闭的窗口</h3>
-            {closed.length ? closed.map(row) : <p className="workspace-empty">没有匹配的已关闭窗口。</p>}
-            <h3>最近关闭的标签</h3>
-            {tabs.length ? tabs.map(doc => <button key={doc.id} className="workspace-recent-tab" type="button" disabled={busy}
+            {!closed.length && !tabs.length && <p className="workspace-empty">{needle ? "没有匹配的窗口或标签" : "最近没有关闭过窗口或标签"}</p>}
+            {closed.length > 0 && <h3>窗口</h3>}
+            {closed.map(row)}
+            {tabs.length > 0 && <h3>标签</h3>}
+            {tabs.map(doc => <button key={doc.id} className="workspace-recent-tab" type="button" disabled={busy}
               onClick={() => void jump({ action: "openDocument", documentId: doc.id, recent: true })}>
-              {documentDisplayTitle(doc, showDraftTitles)}</button>) : <p className="workspace-empty">本库没有匹配的已关闭标签。</p>}
+              {documentDisplayTitle(doc, showDraftTitles)}</button>)}
           </> : <>
             {groups.map(group => {
               const groupId = group.id;
-              const expanded = !collapsed.has(groupId);
+              const alone = !groupId && groups.length === 1;
+              const expanded = alone || !collapsed.has(groupId);
               return <section className="workspace-group" key={groupId ?? "ungrouped"} aria-label={group.name}>
-                <div className="workspace-group-heading">
+                {!alone && <div className="workspace-group-heading">
                   <h3><button type="button" className="workspace-group-toggle" aria-expanded={expanded}
                     onClick={() => toggleGroup(groupId)}>
                     <Icon name={expanded ? "chevronDown" : "chevronRight"} size={14} /><span>{group.name}</span>
@@ -277,11 +260,11 @@ export function WorkspaceWindows({ overview, currentDocumentId, showDraftTitles 
                       command("解散工作组…", () => confirm(`解散《${group.name}》并将成员移到未分组？`, "确认解散",
                         { action: "removeGroup", groupId }), { danger: true })
                     ]}>⋯</MenuButton></>}
-                </div>
+                </div>}
                 {expanded && (group.windows.length ? group.windows.map(row) : <p className="workspace-empty">暂无窗口</p>)}
               </section>;
             })}
-            {!groups.length && <p className="workspace-empty">{needle ? "没有匹配的工作组、窗口或标签。" : "暂无打开或暂存的窗口。"}</p>}
+            {!groups.length && <p className="workspace-empty">{needle ? "没有匹配的工作组、窗口或标签" : "没有打开的窗口"}</p>}
           </>}
       </div>
     </section>

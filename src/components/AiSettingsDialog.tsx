@@ -83,9 +83,9 @@ const PROVIDER_LABELS: Record<AiProvider, string> = {
   claude: "Anthropic"
 };
 const TASK_LABELS: Record<AiJobKind, string> = {
-  title: "标题生成",
-  polish: "正文润色",
-  organization: "标签整理"
+  title: "生成标题",
+  polish: "润色",
+  organization: "整理标签"
 };
 
 function indexedTimeLabel(timestamp: number | null): string {
@@ -317,83 +317,59 @@ export function AiSettingsDialog({
             }} />
             </div>
           </section>
-          <SettingsGroup title="指令">
-            {taskRows.map(task => <div className="ai-task-directions" key={task.kind}>
-              <strong>{TASK_LABELS[task.kind]}</strong>
-                    {task.kind === "polish" && (
-                      <label className="ai-setting-field ai-task-full-row">
-                        <span>程度</span>
-                        <select
-                          value={settings.polishStrength}
-                          disabled={checking}
-                          onChange={(event) => onPolishStrengthChange(event.target.value as PolishStrength)}
-                        >
-                          {POLISH_STRENGTH_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>
-                              {option.label} · {option.description}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    <details className="ai-task-instruction ai-task-full-row">
-                      <summary>写给模型的指令{settings.taskInstructions[task.kind] !== AI_PROMPT_SPECS[task.kind].defaultInstruction && " · 已自定义"}</summary>
-                      <label className="ai-setting-field ai-polish-prompt-field">
-                        <span>
-                          指令
-                          <small>
-                            {settings.taskInstructions[task.kind].length}/
-                            {AI_TASK_INSTRUCTION_CHARACTER_LIMIT}
-                          </small>
-                        </span>
-                        <textarea
-                          value={settings.taskInstructions[task.kind]}
-                          maxLength={AI_TASK_INSTRUCTION_CHARACTER_LIMIT}
-                          rows={4}
-                          disabled={checking}
-                          onChange={(event) => onTaskInstructionChange(task.kind, event.target.value)}
-                        />
-                      </label>
-                      <div className="ai-prompt-actions">
-                        <button
-                          type="button"
-                          disabled={
-                            checking ||
-                            settings.taskInstructions[task.kind] === AI_PROMPT_SPECS[task.kind].defaultInstruction
-                          }
-                          onClick={() => onTaskInstructionChange(
-                            task.kind,
-                            AI_PROMPT_SPECS[task.kind].defaultInstruction
-                          )}
-                        >
-                          恢复默认
-                        </button>
-                      </div>
-                    </details>
-                    {task.kind === "polish" && (
-                      <details className="ai-task-protected-terms ai-task-full-row" open={Boolean(protectedTermsError) || undefined}>
-                        <summary>不许改动的名词 · {protectedTerms.length} 个</summary>
-                        <label className="ai-setting-field ai-polish-prompt-field">
-                          <span>
-                            每行一个，区分大小写
-                            <small>{protectedTerms.length}/{PROTECTED_TERM_COUNT_LIMIT}</small>
-                          </span>
-                          <textarea
-                            value={settings.protectedTerms}
-                            maxLength={PROTECTED_TERMS_TEXT_LIMIT}
-                            rows={5}
-                            disabled={checking}
-                            aria-invalid={Boolean(protectedTermsError)}
-                            onChange={(event) => onProtectedTermsChange(event.target.value)}
-                            placeholder={"每行一个，例如：\nThoughtRail\n魔兽世界\n阿尔萨斯"}
-                          />
-                        </label>
-                        <div className={protectedTermsError ? "ai-inline-error" : "ai-setting-help"}>
-                          {protectedTermsError ?? "结果里这些词有出入时，整份不采用。"}
-                        </div>
-                      </details>
-                    )}
-            </div>)}
+          <SettingsGroup title="任务">
+            <label className="ai-task-strength">
+              <span><strong>润色程度</strong><small>{POLISH_STRENGTH_OPTIONS.find(option => option.value === settings.polishStrength)?.description}</small></span>
+              <select
+                value={settings.polishStrength}
+                disabled={checking}
+                onChange={(event) => onPolishStrengthChange(event.target.value as PolishStrength)}
+              >
+                {POLISH_STRENGTH_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            <details className="ai-task-details" open={Boolean(protectedTermsError) || undefined}>
+              <summary>润色时不改的词{protectedTerms.length > 0 && <small>{protectedTerms.length} 个</small>}</summary>
+              <label className="ai-setting-field">
+                <span>
+                  每行一个，区分大小写。润色后有出入时整份不采用
+                  <small>{protectedTerms.length}/{PROTECTED_TERM_COUNT_LIMIT}</small>
+                </span>
+                <textarea
+                  value={settings.protectedTerms}
+                  maxLength={PROTECTED_TERMS_TEXT_LIMIT}
+                  rows={5}
+                  disabled={checking}
+                  aria-invalid={Boolean(protectedTermsError)}
+                  onChange={(event) => onProtectedTermsChange(event.target.value)}
+                  placeholder={"ThoughtRail\n魔兽世界\n阿尔萨斯"}
+                />
+              </label>
+              {protectedTermsError && <div className="ai-inline-error">{protectedTermsError}</div>}
+            </details>
+            {taskRows.map(({ kind }) => {
+              const instruction = settings.taskInstructions[kind], standard = AI_PROMPT_SPECS[kind].defaultInstruction;
+              return <details className="ai-task-details" key={kind}>
+                <summary>{TASK_LABELS[kind]}的指令{instruction !== standard && <small>已改</small>}</summary>
+                <label className="ai-setting-field">
+                  <span>
+                    写给模型
+                    <small>{instruction.length}/{AI_TASK_INSTRUCTION_CHARACTER_LIMIT}</small>
+                  </span>
+                  <textarea
+                    value={instruction}
+                    maxLength={AI_TASK_INSTRUCTION_CHARACTER_LIMIT}
+                    rows={4}
+                    disabled={checking}
+                    onChange={(event) => onTaskInstructionChange(kind, event.target.value)}
+                  />
+                </label>
+                <button type="button" disabled={checking || instruction === standard}
+                  onClick={() => onTaskInstructionChange(kind, standard)}>恢复默认</button>
+              </details>;
+            })}
           </SettingsGroup>
           <section className="settings-group" aria-labelledby="ollama-provider-title">
             <div className="semantic-index-heading">
@@ -444,7 +420,7 @@ export function AiSettingsDialog({
                   <div className="ai-credential-row" key={provider}>
                     <div>
                       <strong>{PROVIDER_LABELS[provider]}</strong>
-                      <span>{cloudCredentialsLoading ? "正在读取…" : configured ? "已保存" : "未设置"}</span>
+                      {(cloudCredentialsLoading || configured) && <span>{cloudCredentialsLoading ? "正在读取…" : "已保存"}</span>}
                     </div>
                     <input
                       id={`ai-interface-${provider}`}
@@ -461,7 +437,7 @@ export function AiSettingsDialog({
                       }}
                     />
                     <div className="ai-credential-actions">
-                      <button
+                      {(busy || !configured || credentialDrafts[provider].trim()) && <button
                         type="button"
                         disabled={credentialsBusy || !credentialDrafts[provider].trim()}
                         onClick={() => void (async () => {
@@ -472,11 +448,11 @@ export function AiSettingsDialog({
                           }
                         })()}
                       >
-                        {busy ? "处理中…" : configured ? "替换" : "保存并检查"}
-                      </button>
-                      <button
+                        {busy ? "处理中…" : configured ? "替换" : "保存"}
+                      </button>}
+                      {configured && <><button
                         type="button"
-                        disabled={credentialsBusy || !configured}
+                        disabled={credentialsBusy}
                         onClick={() => onRefreshCloudModels(provider)}
                       >
                         刷新模型
@@ -484,7 +460,7 @@ export function AiSettingsDialog({
                       <button
                         type="button"
                         className="is-danger"
-                        disabled={credentialsBusy || !configured}
+                        disabled={credentialsBusy}
                         onClick={() => void (async () => {
                           if (!await ask({ title: `移除 ${PROVIDER_LABELS[provider]} 密钥？`, confirm: "移除", danger: true })) return;
                           setCredentialNotice(null);
@@ -494,7 +470,7 @@ export function AiSettingsDialog({
                         })()}
                       >
                         移除
-                      </button>
+                      </button></>}
                     </div>
                     {cloudErrors[provider] && (
                       <div className="ai-inline-error" role="alert">{cloudErrors[provider]}</div>
