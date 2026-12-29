@@ -3,7 +3,7 @@ import { useEscapeKey } from "../hooks/useEscapeKey";
 import type { ThoughtDocument } from "../types";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { Icon } from "./Icon";
-import { holdLabelEdit } from "../services/labelEdits";
+import { holdLabelEdit, leftLabels } from "../services/labelEdits";
 import { addTags, TagField, tagProblem } from "./TagField";
 
 const EDIT_TAGS = "thoughtrail:edit-tags";
@@ -33,7 +33,7 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
   wordCount?: number;
   labelsHidden?: boolean;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => !!onSaveTags && !!leftLabels(document.id));
   const editable = !!onSaveTags && !document.isDraft && !labelsHidden;
   // Commands elsewhere edit the tags here, where they stand, rather than in a second editor.
   useEffect(() => {
@@ -72,15 +72,16 @@ function TagEditor({ documentId, tags: shown, known, onSave, onClose, onMore }: 
   documentId: string; tags: readonly string[]; known: readonly string[]; onSave: (tags: string[], base: readonly string[]) => Promise<boolean>; onClose: () => void; onMore?: () => void;
 }) {
   // What the labels were when editing began, or were last saved as: only the difference is saved, onto whatever they are by then.
-  const base = useRef<readonly string[]>([...shown]);
-  const [tags, setTags] = useState([...shown]);
-  const [text, setText] = useState("");
+  const [left] = useState(() => leftLabels(documentId));
+  const base = useRef<readonly string[]>(left?.base ?? [...shown]);
+  const [tags, setTags] = useState([...left?.tags ?? shown]);
+  const [text, setText] = useState(left?.text ?? "");
   const [saving, setSaving] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const pending = addTags(tags, text), problem = tagProblem(pending);
-  const latest = useRef({ pending, onSave });
-  latest.current = { pending, onSave };
+  const latest = useRef({ tags, text, pending, onSave });
+  latest.current = { tags, text, pending, onSave };
   const [origin] = useState(() => globalThis.document.activeElement);
   const refocus = useRef(true);
   useEffect(() => {
@@ -106,7 +107,7 @@ function TagEditor({ documentId, tags: shown, known, onSave, onClose, onMore }: 
   useEscapeKey(root, () => { void leave(() => { if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true }); }); });
   // Leaving the draft, the view or the window waits for this, and a flow keeps the card while it scrolls.
   useEffect(() => {
-    const release = holdLabelEdit({ documentId, commit, show: () => { root.current?.scrollIntoView?.({ block: "nearest" }); input.current?.focus({ preventScroll: true }); } });
+    const release = holdLabelEdit({ documentId, commit, draft: () => ({ ...latest.current, base: base.current }), show: () => { root.current?.scrollIntoView?.({ block: "nearest" }); input.current?.focus({ preventScroll: true }); } });
     return () => release(commit());
   }, [documentId, commit]);
   return <span ref={root} className="document-tag-editor" onBlur={event => {

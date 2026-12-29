@@ -867,8 +867,13 @@ export function DesktopApp({
   }, (value, key) => key.startsWith("document:") ? validateInlineTitle(value)
     : !value.trim() ? "名称不能为空。" : [...value.trim()].length > 80 ? "名称不能超过 80 个字符。"
     : /[\r\n]/.test(value) ? "名称必须是单行文字。" : null, initialSession?.sidebarNameDrafts);
+  const settleLabels = useCallback(async () => {
+    const settled = await flushLabelEdits(id => searchDocumentMap.current.has(id));
+    if (!settled) setWindowActionError(current => current ?? "标签还没有存好，请先处理标签处的提示。");
+    return settled;
+  }, []);
   const flushTitleDrafts = useCallback(async () =>
-    (await flushLabelEdits()) && (await waitForFileReferenceOperations()) && (await titleDrafts.flush()) && sidebarNameDrafts.flush(),
+    (await settleLabels()) && (await waitForFileReferenceOperations()) && (await titleDrafts.flush()) && sidebarNameDrafts.flush(),
     [titleDrafts.flush, sidebarNameDrafts.flush]);
   const captureSessionRef = useRef<(() => WindowSessionPayload | null) | null>(null);
   const windowSession = useWindowSession(captureSessionRef, windowLibraryContext?.bindingGeneration,
@@ -1485,7 +1490,7 @@ export function DesktopApp({
             );
             return;
           }
-          if (!(await settlePrivateEditor()) || !(await (groupId ? flushLabelEdits().then(done => done && waitForFileReferenceOperations()) : flushTitleDrafts()))) {
+          if (!(await settlePrivateEditor()) || !(await (groupId ? settleLabels().then(done => done && waitForFileReferenceOperations()) : flushTitleDrafts()))) {
             setWindowActionError("窗口保持打开：仍有标题、标签或文件操作未完成，请处理当前提示后重试。");
             return;
           }
@@ -1804,7 +1809,7 @@ export function DesktopApp({
   const resumeFlowRef = useRef(false);
   const flowFromTopRef = useRef(false);
   // The flow keeps a tab of its own: open until closed, whichever draft is in front.
-  const [flowPlaces, setFlowPlaces] = useState<string[]>(initialWorkspace?.flowPlaces ?? []);
+  const [flowPlaces, setFlowPlaces] = useState<string[]>(createBlankOnOpen ? [] : initialWorkspace?.flowPlaces ?? []);
   const flowOpen = viewMode === "flow" && !quickPair;
   useEffect(() => {
     // Until the library is read, a tag has nowhere to lead and stands for another place.
@@ -2369,7 +2374,9 @@ export function DesktopApp({
     if (!editorDisplayPreferences.multiTabEnabled) {
       setWindowActionError(null);
       try {
-        if (startupArguments) await openWorkspaceWindow(null, { newDocument: true, startupArguments,
+        const { mode, sidebar } = presentation;
+        const handed = startupArguments ?? (mode || sidebar ? ["ThoughtRail", ...(mode ? [`--mode=${mode}`] : []), ...(sidebar ? [`--sidebar=${sidebar}`] : [])] : null);
+        if (handed) await openWorkspaceWindow(null, { newDocument: true, startupArguments: handed,
           beforeOpen: id => publishSidebarWindowSeed(id, sidebarExpansionSession, undefined, undefined, folderId) });
         else await openWindowWithSidebarState(null, { newDocument: true, creationFolderId: folderId });
       } catch (error) {
@@ -2690,8 +2697,8 @@ export function DesktopApp({
 
   const changeFolder = useCallback(
     async (folderId: string) => {
-      if (!(await Promise.all([flushActiveDocument(), flushFolderFlowViewStates()])).every(Boolean)) return;
-      if (quickPair && !(await flushAll())) return;
+      if (!(await Promise.all([flushActiveDocument(), flushFolderFlowViewStates()])).every(Boolean)) return false;
+      if (quickPair && !(await flushAll())) return false;
       setQuickPair(undefined);
       if (folders.some(folder => folder.id === folderId)) lastOrdinaryFolderRef.current = folderId;
       setActiveFolderId(folderId);
@@ -2699,6 +2706,7 @@ export function DesktopApp({
       setSelectedDocumentIds([]);
       setSelectedFlowOnly(false);
       setReorderModeActive(false);
+      return true;
     },
     [
       flushActiveDocument,
@@ -2962,7 +2970,9 @@ export function DesktopApp({
       const showMode = () => {
         clearEditorNavigation();
         setQuickPair(undefined);
+        if (mode === "flow" && !flowTargetRef.current) flowFromTopRef.current = false;
         if (mode === "flow" && flowTargetRef.current) {
+          setSearchQuery("");
           setActiveFolderId(flowTargetRef.current);
           if (folders.some(folder => folder.id === flowTargetRef.current)) lastOrdinaryFolderRef.current = flowTargetRef.current;
           setSelectedFlowOnly(false); setReorderModeActive(false);
@@ -3008,13 +3018,17 @@ export function DesktopApp({
   );
 
   // Quick record leaves only the page. The directory comes back on the way out, unless it was already away.
-  const directoryBeforeQuick = useRef(!windowId && editorDisplayPreferences.quickIdeaMode && sidebarHidden);
+  const directoryBeforeQuick = useRef((!windowId || startupOptions.sidebar === "hide") && editorDisplayPreferences.quickIdeaMode && sidebarHidden);
   /** Reads one place as a page. From a single draft the way back is the same draft. */
   const openFlow = async (viewId: string, asPlace = false) => {
-    setSearchQuery("");
     flowFromTopRef.current = asPlace;
     if (asPlace) resumeFlowRef.current = true;
-    if (viewMode === "flow") { await changeFolder(viewId); resumeFlowRef.current = false; return true; }
+    if (viewMode === "flow") {
+      const opened = await changeFolder(viewId);
+      if (opened) setSearchQuery("");
+      resumeFlowRef.current = false;
+      return opened;
+    }
     flowTargetRef.current = viewId;
     const opened = await changeViewMode("flow");
     flowTargetRef.current = null;
@@ -3024,8 +3038,8 @@ export function DesktopApp({
 
   /** From a flow to one draft on its own; the flow waits on its tab. */
   const leaveFlowTo = async (documentId: string) => {
-    if (documentId === activeDocumentId) { await changeViewMode("single"); return; }
-    await navigateDocumentSafely(documentId, () => {
+    if (documentId === activeDocumentId) return changeViewMode("single");
+    return navigateDocumentSafely(documentId, () => {
       clearEditorNavigation();
       flowLeftWithRef.current = activeDocumentId;
       setSearchQuery("");
@@ -3043,7 +3057,7 @@ export function DesktopApp({
   const closeFlowTab = async (place: string) => {
     if (windowTransitionRef.current) return;
     const origin = flowOriginRef.current;
-    if (flowOpen && place === activeFolderId) await (origin && documentMap.has(origin) ? leaveFlowTo(origin) : changeViewMode("single"));
+    if (flowOpen && place === activeFolderId && !(await (origin && documentMap.has(origin) ? leaveFlowTo(origin) : changeViewMode("single")))) return;
     setFlowPlaces(current => current.filter(item => item !== place));
   };
   const activateTab = (id: string) => flowTabPlace(id) !== null ? showFlowTab(flowTabPlace(id)!) : flowOpen ? leaveFlowTo(id) : activateDocument(id);
@@ -3057,10 +3071,10 @@ export function DesktopApp({
   }, [editorDisplayPreferences.quickIdeaMode, sidebarHidden]);
 
   // Focus hides the workspace around a draft; leaving gives back whatever was there, a flow included.
-  const focusFromFlow = useRef<{ place: string; query: string; selected: string[] | null } | null>(null);
+  const focusFromFlow = useRef<{ place: string; query: string; selected: string[] | null; preview: string | null; shown: string | null } | null>(null);
   const enterFocus = async () => {
-    const origin = flowOpen ? { place: activeFolderId, query: searchQuery, selected: selectedFlowOnly ? selectedDocumentIds : null } : null;
-    if (viewMode !== "single" && !(await changeViewMode("single"))) return;
+    const origin = flowOpen ? { place: activeFolderId, query: searchQuery, selected: selectedFlowOnly ? selectedDocumentIds : null, preview: previewId, shown: activeDocumentId } : null;
+    if (!(await (viewMode === "single" ? settleLabels() : changeViewMode("single")))) return;
     focusFromFlow.current = origin;
     if (!editorDisplayPreferences.quickIdeaMode) toggleQuickIdeaMode();
   };
@@ -3071,6 +3085,8 @@ export function DesktopApp({
       try { if (!(await openFlow(origin.place))) return; } finally { resumeFlowRef.current = false; }
       setSearchQuery(origin.query);
       if (origin.selected) { setSelectedDocumentIds(origin.selected); setSelectedFlowOnly(true); }
+      // Focus showed the draft being read on the preview tab; unless it was kept or replaced there, the tab gets its own back.
+      if (previewId === origin.shown) setPreviewId(origin.preview);
     }
     focusFromFlow.current = null;
     toggleQuickIdeaMode();
@@ -3634,15 +3650,21 @@ export function DesktopApp({
     setTrashOpen(true);
   }, []);
 
+  /** Restoring may outlast the page it was asked from; then the window says what went wrong. */
+  const historyFailure = () => {
+    const request = historyRequestRef.current;
+    setHistoryError(null);
+    return (message: string) => (historyRequestRef.current === request ? setHistoryError : setWindowActionError)(message);
+  };
   const restoreFromHistory = useCallback(
     async (revisionId: string, expectedBody: string): Promise<boolean> => {
       if (!historyDocumentId) return false;
-      setHistoryError(null);
+      const fail = historyFailure();
       try {
         const restored = await restoreRevision(historyDocumentId, revisionId, expectedBody);
-        if (!restored) setHistoryError("恢复失败，当前正文没有改变。");
+        if (!restored) fail("恢复失败，当前正文没有改变。");
         return Boolean(restored);
-      } catch (error) { setHistoryError(String(error)); return false; }
+      } catch (error) { fail(String(error)); return false; }
     },
     [historyDocumentId, restoreRevision]
   );
@@ -3650,12 +3672,12 @@ export function DesktopApp({
   const restoreTitleFromHistory = useCallback(
     async (revisionId: string): Promise<boolean> => {
       if (!historyDocumentId) return false;
-      setHistoryError(null);
+      const fail = historyFailure();
       try {
         const restored = await restoreTitleRevision(historyDocumentId, revisionId);
-        if (!restored) setHistoryError("标题恢复失败，当前标题没有改变。");
+        if (!restored) fail("标题恢复失败，当前标题没有改变。");
         return Boolean(restored);
-      } catch (error) { setHistoryError(String(error)); return false; }
+      } catch (error) { fail(String(error)); return false; }
     },
     [historyDocumentId, restoreTitleRevision]
   );
@@ -3663,12 +3685,12 @@ export function DesktopApp({
   const restoreOrganizationFromHistory = useCallback(
     async (revisionId: string): Promise<boolean> => {
       if (!historyDocumentId) return false;
-      setHistoryError(null);
+      const fail = historyFailure();
       try {
         const restored = await restoreOrganizationRevision(historyDocumentId, revisionId);
-        if (!restored) setHistoryError("整理恢复失败，当前类型、系列和标签没有改变。");
+        if (!restored) fail("整理恢复失败，当前类型、系列和标签没有改变。");
         return Boolean(restored);
-      } catch (error) { setHistoryError(String(error)); return false; }
+      } catch (error) { fail(String(error)); return false; }
     },
     [historyDocumentId, restoreOrganizationRevision]
   );
@@ -5622,7 +5644,7 @@ export function DesktopApp({
         activeId={activeDocument?.id ?? null}
         prepare={async id => (await settlePrivateEditor(id)) &&
           (await settlePrivateOwnerDrafts({ libraryId: windowLibraryContext.libraryId, documentId: id })) &&
-          (await flushLabelEdits()) && (await waitForFileReferenceOperations()) &&
+          (await settleLabels()) && (await waitForFileReferenceOperations()) &&
           (titleDrafts.drafts.get(id)?.location === "selection-preview" || await titleDrafts.commit(id)) &&
           (await sidebarNameDrafts.commit("document:" + id)) && (!documentMap.has(id) || await flushDocument(id))}
         visibility={({ documentId: id, hidden }) => {
@@ -5690,7 +5712,7 @@ export function DesktopApp({
           multiTabEnabled={editorDisplayPreferences.multiTabEnabled}
           singleClickOpens={editorDisplayPreferences.sidebarSingleClickOpens !== false}
           showAiTitleOrigin={editorDisplayPreferences.showAiTitleOrigin === true}
-          onFolderChange={changeFolder}
+          onFolderChange={async id => { await changeFolder(id); }}
           footerTools={libraryTools}
           onOpenFlow={viewId => void openFlow(viewId, true)}
           onOpenPalette={() => setPaletteOpen(true)}

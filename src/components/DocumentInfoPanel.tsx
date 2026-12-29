@@ -145,7 +145,7 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
             <button type="button" className="icon-button" aria-label={`移除关系：${relationDisplayLabel(relation)}《${relatedTitle(relation)}》`} title="移除关系" disabled={relationsBusy}
               onClick={() => void onRemoveRelation(relation.id).then(done => { if (done) setRemoved(relation); })}><Icon name="close" size={13} /></button>
           </div>)}
-          {removed && (removed.relatedStatus === "trashed" || documents.some(item => item.id === removed.relatedDocumentId)) && <div className="info-quiet" role="status">已移除《{relatedTitle(removed)}》
+          {removed && documents.some(item => item.id === removed.relatedDocumentId) && <div className="info-quiet" role="status">已移除《{relatedTitle(removed)}》
             {removed.relatedStatus !== "trashed" && <button type="button" disabled={relationsBusy}
               onClick={() => void onCreateRelation(removed.relationType, removed.relatedDocumentId, removed.direction === "incoming").then(done => { if (done) setRemoved(null); })}>撤销</button>}</div>}
           {adding ? <div className="info-add">

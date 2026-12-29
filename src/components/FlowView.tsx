@@ -568,6 +568,7 @@ export function FlowView({
     if (index < 0) return;
     cancelAnimationFrame(imageRestoreFrame.current);
     restoringAnchorRef.current = false;
+    entered.current = true;
     let frame = 0;
     let previousPosition = "";
     let stableFrames = 0;
@@ -656,6 +657,7 @@ export function FlowView({
     cancelAnimationFrame(imageRestoreFrame.current);
     cancelAnimationFrame(navigationFrame.current);
     restoringAnchorRef.current = false;
+    entered.current = true;
     explicitTargetRef.current = document.id;
     setNavigationIndex(index);
     onActivate(document.id);

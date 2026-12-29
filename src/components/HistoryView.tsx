@@ -163,6 +163,8 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
   loading, error, onClose, onRestore, onRestoreTitle, onRestoreOrganization, onRestored }: DocumentHistoryProps) {
   const [picked, setPicked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const here = useRef(false);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const items = useMemo<HistoryItem[]>(() => [
     ...revisions.map(revision => {
       const latest = revision.occurrences[0] ?? revision;
@@ -196,6 +198,8 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
     if (!item || busy) return;
     setBusy(true);
     const restored = await (revision ? onRestore(item.id, body) : oldTitle ? onRestoreTitle(item.id) : onRestoreOrganization(item.id));
+    // By now the writer may be looking at another document's history, which this must not close.
+    if (!here.current) return;
     setBusy(false);
     if (restored) { onRestored?.(`已恢复${revision ? "" : oldTitle ? "标题" : "标签"}到 ${versionTime(item.at)}`); onClose(); }
   };

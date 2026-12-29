@@ -7,7 +7,7 @@ import { DocumentLabels, editTagsInPlace } from "./DocumentLabels";
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.body.appendChild(document.createElement("div")); root = createRoot(host); });
-afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(async () => { await act(async () => root.unmount()); await flushLabelEdits(() => false); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const doc = { id: "a", updatedLabel: "今天", kind: "未分类", tags: ["列车"], isDraft: false };
 const save = vi.fn(async (_tags: string[], _base: readonly string[]) => true), organize = vi.fn();
 const mount = (extra: Partial<Parameters<typeof DocumentLabels>[0]> = {}) => act(async () => root.render(
@@ -103,4 +103,16 @@ it("holds whoever wants to leave until the tags are saved, and keeps them when t
   expect(save).toHaveBeenCalledTimes(2);
   await act(async () => finish(true));
   expect(left).toBe(true); expect(await flushLabelEdits()).toBe(true); expect(save).toHaveBeenCalledTimes(2);
+});
+
+it("opens again with what could not be saved when its place on the page went", async () => {
+  save.mockResolvedValue(false);
+  await mount(); await act(async () => button("编辑标签").click()); await type("渡口"); await press("Enter"); await type("夜航");
+  await act(async () => root.render(null));
+  expect(await flushLabelEdits()).toBe(false);
+  await mount();
+  expect([[...host.querySelectorAll(".info-tag")].map(item => item.textContent), input().value]).toEqual([["#列车", "#渡口"], "夜航"]);
+  save.mockResolvedValue(true);
+  await act(async () => { await flushLabelEdits(); }); expect(save).toHaveBeenLastCalledWith(["列车", "渡口", "夜航"], ["列车"]);
+  await act(async () => root.render(null)); await mount(); expect(input()).toBeNull();
 });
