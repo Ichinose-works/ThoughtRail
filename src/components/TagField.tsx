@@ -7,7 +7,7 @@ export const MAX_TAGS = 30, MAX_TAG_LENGTH = 40;
 /** Adds what was typed or pasted; commas and line breaks separate tags. */
 export function addTags(current: readonly string[], text: string): string[] {
   const tags = [...current], seen = new Set(current.map(tag => tag.toLocaleLowerCase()));
-  for (const item of text.split(/[\n,，、]/u)) {
+  for (const item of text.split(/[\r\n,，、]/u)) {
     const tag = item.trim().replace(/^#+/u, "").trim(), key = tag.toLocaleLowerCase();
     if (!tag || seen.has(key)) continue;
     seen.add(key); tags.push(tag);
@@ -58,6 +58,13 @@ export function TagField({ id, tags, text, known, disabled, onTags, onText, onEm
         role="combobox" aria-expanded={suggestions.length > 0} aria-autocomplete="list" autoComplete="off"
         aria-controls={suggestions.length ? `${listId}-list` : undefined} aria-activedescendant={suggestions[chosen] ? `${listId}-${chosen}` : undefined}
         onChange={event => { setChosen(-1); const value = event.target.value; if (/[,，、\n]/u.test(value) && !(event.nativeEvent as InputEvent).isComposing) take(value); else onText(value); }}
+        // A one-line field drops line breaks before `onChange`, which would run the pasted tags together.
+        onPaste={event => {
+          const pasted = event.clipboardData.getData("text"), { selectionStart, selectionEnd } = event.currentTarget;
+          if (!/[\r\n]/u.test(pasted)) return;
+          event.preventDefault();
+          take(text.slice(0, selectionStart ?? text.length) + pasted + text.slice(selectionEnd ?? text.length));
+        }}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing) return;
           const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;

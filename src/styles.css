@@ -5617,6 +5617,10 @@ kbd {
 .line-prefix-setting input { min-width: 0; width: 100%; }
 .line-prefix-setting small { flex-basis: 100%; color: var(--danger); }
 
+/* What a search would replace is out of sight while a history or the trash covers it. */
+.app-shell:has(.history-view[aria-modal="true"]) > .floating-search-panel,
+.app-shell:has(.side-draft-panel .history-view) > .floating-search-panel[data-search-side-id] { display: none; }
+
 .floating-search-panel {
   position: fixed;
   z-index: 40;

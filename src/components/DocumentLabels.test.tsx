@@ -73,6 +73,14 @@ it("completes a tag from the ones in use, and Escape first drops what is half ty
   expect(save).toHaveBeenCalledExactlyOnceWith(["列车", "夜航", "夜班"], ["列车"]);
 });
 
+it("keeps pasted lines apart as tags of their own", async () => {
+  await mount(); await act(async () => button("编辑标签").click()); await type("夜");
+  input().setSelectionRange(1, 1);
+  const paste = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: { getData: () => "班\r\n#站台\n列车" } });
+  await act(async () => { input().dispatchEvent(paste); });
+  expect([paste.defaultPrevented, [...host.querySelectorAll(".info-tag")].map(item => item.textContent), input().value]).toEqual([true, ["#列车", "#夜班", "#站台"], ""]);
+});
+
 it("opens for a command elsewhere, but only for the draft it shows", async () => {
   await mount();
   let taken = true;

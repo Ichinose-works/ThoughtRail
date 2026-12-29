@@ -2857,14 +2857,14 @@ export function DesktopApp({
   ]);
 
   useEffect(() => {
-    if (!selectedFlowOnly || peekOriginRef.current) return;
+    if (!selectedFlowOnly || viewMode !== "flow" || peekOriginRef.current) return;
     if (selectedFlowDocuments.length === 0) {
       setSelectedFlowOnly(false);
       return;
     }
     if (selectedFlowDocuments.some((document) => document.id === activeDocumentId)) return;
     setActiveDocumentId(selectedFlowDocuments[0].id);
-  }, [activeDocumentId, selectedFlowDocuments, selectedFlowOnly]);
+  }, [activeDocumentId, selectedFlowDocuments, selectedFlowOnly, viewMode]);
 
   function peekDocument(documentId: string, fromAggregate = false) {
     if (windowTransitionRef.current || !documentMap.has(documentId)) return;
@@ -2983,7 +2983,7 @@ export function DesktopApp({
           flowOriginRef.current = activeDocumentId;
           // Back on its tab, a flow stands where it was left; opened afresh, it starts at the draft being written.
           enteringFlowRef.current = resumeFlowRef.current ? null : { from: activeDocumentId, left: flowLeftWithRef.current };
-        } else if (mode !== "flow") { flowLeftWithRef.current = activeDocumentId; setPreviewId(activeDocumentId); }
+        } else if (mode !== "flow") { flowLeftWithRef.current = activeDocumentId; setPreviewId(activeDocumentId); setSelectedFlowOnly(false); }
         setViewMode(mode);
       };
       try {
@@ -3052,15 +3052,19 @@ export function DesktopApp({
     });
   };
   const showFlowTab = async (place: string) => {
-    if (flowOpen && place === activeFolderId) return;
+    if (flowOpen && place === activeFolderId) return true;
     resumeFlowRef.current = true;
-    try { await openFlow(place); } finally { resumeFlowRef.current = false; }
+    try { return await openFlow(place); } finally { resumeFlowRef.current = false; }
   };
   const closeFlowTab = async (place: string) => {
     if (windowTransitionRef.current) return;
-    // Back to the draft it was opened from, or if that has been closed meanwhile, to one that is still open.
+    // Back to the draft it was opened from. If that has been closed meanwhile, to a tab that is still open; with none left, to an empty page.
     const open = orderedDocumentTabIds(previewId, pinnedIds, documentMap), origin = open.find(id => id === flowOriginRef.current) ?? open.at(-1);
-    if (flowOpen && place === activeFolderId && !(await (origin ? leaveFlowTo(origin) : changeViewMode("single")))) return;
+    const other = flowPlaces.filter(item => item !== place && placeName(item) !== null).at(-1);
+    if (flowOpen && place === activeFolderId) {
+      if (!(await (origin ? leaveFlowTo(origin) : other ? showFlowTab(other) : changeViewMode("single")))) return;
+      if (!origin && !other) { setPreviewId(null); setActiveDocumentId(null); }
+    }
     setFlowPlaces(current => current.filter(item => item !== place));
   };
   const activateTab = (id: string) => flowTabPlace(id) !== null ? showFlowTab(flowTabPlace(id)!) : flowOpen ? leaveFlowTo(id) : activateDocument(id);

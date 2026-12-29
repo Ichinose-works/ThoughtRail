@@ -87,7 +87,7 @@ export function FloatingSearchPanel({ open, title, sideId, replaceExpanded, onRe
     const owner = portalHost.ownerDocument.defaultView!;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
-        panelRef.current?.closest("[inert]") ||
+        panelRef.current?.closest("[inert]") || panelRef.current?.checkVisibility?.() === false ||
         owner.document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       event.preventDefault();
       closeRef.current();
