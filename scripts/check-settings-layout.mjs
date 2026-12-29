@@ -29,7 +29,7 @@ try {
       await page.evaluate(({ section, theme }) => window.renderSettings(section, theme), { section, theme });
       await settle();
       await page.locator("details").evaluateAll(items => items.forEach(item => item.open = true));
-      if (section === "library") await page.getByRole("button", { name: "修改名称", exact: true }).click();
+      if (section === "library") await page.getByRole("button", { name: "改名", exact: true }).click();
       await settle();
       const label = `${width}×${height} / theme ${theme} / ${section ?? "home"}`;
       const measurements = await page.evaluate(() => {

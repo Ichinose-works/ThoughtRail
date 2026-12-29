@@ -1,32 +1,36 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_THEME_PREFERENCES } from "../utils/themePreferences";
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DEFAULT_THEME_PREFERENCES, THEME_PRESETS } from "../utils/themePreferences";
 import { ThemeSettings } from "./ThemeSettings";
 
-describe("ThemeSettings", () => {
-  it("shows controlled presets, five semantic colors, preview and contrast protection", () => {
-    const markup = renderToStaticMarkup(
-      <ThemeSettings
-        preferences={{ ...DEFAULT_THEME_PREFERENCES }}
-        onChange={vi.fn()}
-      />
-    );
+let host: HTMLElement, root: Root;
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+const color = (label: string, value: string) => act(async () => {
+  const input = host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
 
-    expect(markup).toContain("主题颜色");
-    expect(markup).toContain("深蓝轨道");
-    expect(markup).toContain("暖纸");
-    expect(markup).toContain("雾蓝");
-    expect(markup.match(/type="color"/g)).toHaveLength(5);
-    expect(markup).toContain('aria-label="主题设置预览"');
-    expect(markup).toContain("编辑区与界面背景");
-    expect(markup).toContain("正文与界面文字");
-    expect(markup).toContain("历史　AI　设置");
-    expect(markup).toContain("确认应用这项修改？");
-    expect(markup).toContain("文字对比度最低要求 4.5:1");
-    expect(markup).toContain("其余颜色会自动配好");
-    expect(markup).toContain("当前文件夹");
-    expect(markup).toContain("活动文档");
-    expect(markup).toContain("多选文档");
-    expect(markup).toContain("应用主题");
-  });
+it("applies a preset with one click", async () => {
+  const change = vi.fn();
+  await act(async () => root.render(<ThemeSettings preferences={DEFAULT_THEME_PREFERENCES} onChange={change} />));
+  const names = [...host.querySelectorAll('[aria-label="内置主题"] button')];
+  expect(names.map(item => [item.textContent?.slice(1), item.getAttribute("aria-pressed")])).toEqual([["深蓝轨道", "true"], ["暖纸", "false"], ["雾蓝", "false"]]);
+  await act(async () => (names[0] as HTMLElement).click()); expect(change).not.toHaveBeenCalled();
+  await act(async () => (names[1] as HTMLElement).click());
+  expect(change).toHaveBeenCalledExactlyOnceWith(THEME_PRESETS[1].colors);
+});
+
+it("applies readable colours at once and holds back ones that would hide the text", async () => {
+  const change = vi.fn();
+  await act(async () => root.render(<ThemeSettings preferences={DEFAULT_THEME_PREFERENCES} onChange={change} />));
+  await color("文字", "#f0f0f0");
+  expect(change).not.toHaveBeenCalled();
+  expect(host.querySelector('[role="alert"]')!.textContent).toMatch(/对比度/);
+  await color("文字", "#101010");
+  expect(change).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_THEME_PREFERENCES, bodyColor: "#101010" });
+  expect(host.querySelector('[role="alert"]')).toBeNull();
 });

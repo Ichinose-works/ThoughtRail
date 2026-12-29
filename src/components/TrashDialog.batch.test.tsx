@@ -17,7 +17,7 @@ it("freezes clear targets before confirmation and preserves selection when cance
   const button=(text:string)=>[...host.querySelectorAll("button")].find(x=>x.textContent===text)!;
   const click=async(element:HTMLElement)=>act(async()=>element.click());
   await render(["甲","乙"]);
-  await click(button("多选文档"));
+  await click(button("多选"));
   await click(host.querySelector('input[aria-label="选择 甲"]')!);
   await click(button("彻底删除所选…"));
   expect(host.querySelector('[role=alert]')?.textContent).toContain("1 篇");

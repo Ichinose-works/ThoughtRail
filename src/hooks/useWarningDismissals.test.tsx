@@ -19,7 +19,7 @@ it("shows the full cause, synchronizes dismissal, remembers it on reopen and all
   try {
     await act(async () => root.render(<><Probe key="a" /><Probe key="b" /></>));
     expect(host.textContent).toContain(warning.message);
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label$="不再提醒此项"]')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label$="不再提醒"]')!.click());
     expect([...host.querySelectorAll("output")].map(node => node.textContent)).toEqual(["已忽略", "已忽略"]);
     expect(host.querySelectorAll(".warning-notices__ignored")).toHaveLength(2);
     await act(async () => root.render(<Probe key="reopened" />));

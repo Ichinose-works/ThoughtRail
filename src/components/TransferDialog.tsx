@@ -117,8 +117,14 @@ export function TransferDialog({
           <button type="button" className="dialog-close" aria-label="关闭导入" onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
 
+        <div className="import-sources">
+          {([["page", "文本文件", "TXT、Markdown", onImportFiles],
+            ["folder", "文件夹", `连同子目录，${folderImportParentName ? `放进「${folderImportParentName}」` : "放在目录最外层"}`, onImportFolder],
+            ["page", "Word 文档", "只取文字和标题", onImportDocx]] as const).map(([icon, name, detail, run]) =>
+            <button type="button" key={name} disabled={busy} onClick={run}><Icon name={icon} size={20} /><strong>{name}</strong><span>{detail}</span><Icon name="chevronRight" size={14} /></button>)}
+        </div>
         <div className="transfer-destination">
-          <span><Icon name="folder" size={16} />文件导入到 <strong>{targetFolderName}</strong></span>
+          <span>导入到 <strong>{targetFolderName}</strong></span>
           <label className="transfer-duplicate-option">
             <input
               type="checkbox"
@@ -126,42 +132,11 @@ export function TransferDialog({
               disabled={busy}
               onChange={(event) => onAllowDuplicatesChange(event.target.checked)}
             />
-            导入时允许重复内容
+            已有的也再导入一份
           </label>
         </div>
-        <div className="transfer-section">
-          <div className="transfer-section__heading">
-            <div>
-              <strong>导入 TXT / Markdown</strong>
-              <span>编码自动识别，单个文件不超过 16 MB，带入原有的创建和修改时间。</span>
-            </div>
-          </div>
-          <div className="transfer-actions">
-            <button type="button" className="primary-dialog-action" disabled={busy} onClick={onImportFiles}>
-              选择文件…
-            </button>
-            <button type="button" className="secondary-dialog-action" disabled={busy} onClick={onImportFolder}>
-              导入文件夹…
-            </button>
-            <span>文件夹{folderImportParentName ? `建在「${folderImportParentName}」内` : "建在目录最外层"}，保留子目录</span>
-          </div>
-        </div>
 
-        <div className="transfer-section">
-          <div className="transfer-section__heading">
-            <div>
-              <strong>导入 Word</strong>
-              <span>取出正文和标题层级；字体、页眉页脚和内嵌图片不会带入。</span>
-            </div>
-          </div>
-          <div className="transfer-actions">
-            <button type="button" className="secondary-dialog-action" disabled={busy} onClick={onImportDocx}>
-              选择 DOCX 文件…
-            </button>
-          </div>
-        </div>
-
-        {busy && <div className="dialog-message">正在处理，请稍候…</div>}
+        {busy && <div className="dialog-message">正在导入…</div>}
         {error && <div className="dialog-message is-error">{error}</div>}
 
         {importReport && !importReport.cancelled && (
@@ -257,8 +232,7 @@ export function TransferDialog({
         {aiImportPromptVisible && aiImportDocumentCount > 0 && (
           <section className="transfer-ai-prompt" aria-labelledby="transfer-ai-prompt-title">
             <div>
-              <span className="vault-dialog__eyebrow">可选 · 不会自动批准结果</span>
-              <strong id="transfer-ai-prompt-title">处理刚导入的 {aiImportDocumentCount} 篇文档？</strong>
+                            <strong id="transfer-ai-prompt-title">处理刚导入的 {aiImportDocumentCount} 篇文档？</strong>
             </div>
             <AiBatchTaskOptions preferences={aiPreferences} onChange={onAiPreferencesChange}
               menu={modelMenu} disabled={aiQueueBusy} importing />
@@ -272,8 +246,8 @@ export function TransferDialog({
                   onChange={() => onAiPreferencesChange({ ...aiPreferences, executionMode: "review_gated" })}
                 />
                 <span>
-                  <strong>逐步确认（推荐）</strong>
-                  <small>每篇按润色 → 标题 → 标签依次确认，避免候选互相失效。</small>
+                  <strong>逐步确认</strong>
+                  <small>一篇一篇来，润色、标题、标签依次确认</small>
                 </span>
               </label>
               <label>
@@ -286,7 +260,7 @@ export function TransferDialog({
                 />
                 <span>
                   <strong>连续生成</strong>
-                  <small>不等待确认，先生成全部候选。</small>
+                  <small>先全部生成，再一起看</small>
                 </span>
               </label>
             </div>
@@ -308,7 +282,6 @@ export function TransferDialog({
                 稍后处理
               </button>
             </div>
-            <p>两种方式都只会逐个调用模型；标题、标签和润色结果仍分别等待人工确认。</p>
           </section>
         )}
 

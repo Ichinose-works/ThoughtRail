@@ -79,34 +79,17 @@ export function BackupDialog({
   onExportLibrary,
   libraryId, embedded = false, notice
 }: BackupDialogProps) {
-  return (
-    <DialogPresentation embedded={embedded} onClose={onClose}>
-      <section
-        className={`vault-dialog backup-dialog${embedded ? " settings-embedded-dialog" : ""}`}
-        role={embedded ? "region" : "dialog"}
-        aria-modal={embedded ? undefined : "true"}
-        aria-labelledby="backup-dialog-title"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <header className="vault-dialog__header">
-          <div>
-            <span className="vault-dialog__eyebrow">整库副本，用于出错后找回</span>
-            <h2 id="backup-dialog-title">数据库备份</h2>
-          </div>
-          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭数据库备份"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
-        </header>
-        <div className="vault-dialog__body backup-dialog__body">
-          {notice}
+  const rows = <>
           <SettingsGroup title="备份">
             <div className="backup-dialog__actions">
               <div className="backup-dialog__latest">
                 <strong>{loading ? "正在检查今日备份…" : backups.length ? `最近备份：${backupTime(Math.max(...backups.map(item => item.createdAt)))}` : "尚无可用备份"}</strong>
-                <span>自动保留 14 个每日和 8 个每周备份，手动备份一直保留。恢复演练不会改动当前库。</span>
+                <span>自动留 14 天和 8 周，手动备份一直保留</span>
               </div>
               <button type="button" className="primary-dialog-action" disabled={creating} onClick={onCreate}>
                 {creating ? "正在备份…" : "立即备份"}
               </button>
-              <button type="button" className="secondary-dialog-action" onClick={onOpenDirectory}>打开备份位置</button>
+              <button type="button" className="secondary-dialog-action" onClick={onOpenDirectory}>打开位置</button>
             </div>
             {backups.length > 0 && <div className="backup-list">
               {!loading && backups.map((backup) => (
@@ -126,6 +109,7 @@ export function BackupDialog({
                   </div>
                   <button
                     type="button"
+                    title="用这份备份试着恢复一次，不改动当前库"
                     disabled={verifyingId === backup.id}
                     onClick={() => onVerify(backup.id)}
                   >
@@ -149,11 +133,11 @@ export function BackupDialog({
               )}
             </div>
           )}
-          <SettingsGroup title="可阅读的副本">
+          <SettingsGroup title="导出">
             <section className="backup-readable-export" aria-labelledby="readable-export-title">
               <div>
                 <strong id="readable-export-title">导出整个想法库</strong>
-                <span>按普通文件夹导出为 Markdown，每篇只出现一次。便于阅读和迁移，不能代替上面的备份。</span>
+                <span>按文件夹存成 Markdown，不能代替备份。</span>
               </div>
               <button
                 type="button"
@@ -161,7 +145,7 @@ export function BackupDialog({
                 disabled={libraryExportBusy}
                 onClick={onExportLibrary}
               >
-                {libraryExportBusy ? "正在导出…" : "选择位置并导出"}
+                {libraryExportBusy ? "正在导出…" : "导出…"}
               </button>
               {(libraryExportError || libraryExportReport) && (
                 <p className={libraryExportError ? "is-error" : undefined} role="status">
@@ -177,9 +161,30 @@ export function BackupDialog({
               )}
             </section>
           </SettingsGroup>
-          <SettingsGroup title="文件快照">
+          <SettingsGroup title="文件与图片">
             <ResourceMaintenanceSettings libraryId={libraryId} />
           </SettingsGroup>
+  </>;
+  // Inside the settings this is just more rows on the library's page.
+  if (embedded) return <div className="backup-dialog">{notice}{rows}</div>;
+  return (
+    <DialogPresentation onClose={onClose}>
+      <section
+        className="vault-dialog backup-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="backup-dialog-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <header className="vault-dialog__header">
+          <div>
+            <h2 id="backup-dialog-title">备份</h2>
+          </div>
+          <button type="button" className="dialog-close" aria-label="关闭备份" onClick={onClose}><Icon name="close" size={18} /></button>
+        </header>
+        <div className="vault-dialog__body backup-dialog__body">
+          {notice}
+          {rows}
         </div>
       </section>
     </DialogPresentation>

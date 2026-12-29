@@ -86,10 +86,10 @@ export function LibrarySettingsTransfer({ libraryId, targets, onLibraryChange }:
     }
   }
   return <section className="settings-inline-section library-settings-transfer" aria-labelledby="library-settings-transfer-title">
-    <div><strong id="library-settings-transfer-title">导入和导出库设置</strong><small>在想法库之间复制排序、快照和文件夹快捷键，可选择附带通用偏好。</small></div>
+    <div><strong id="library-settings-transfer-title" title="在想法库之间复制排序、快照上限和文件夹快捷键">搬移库设置</strong></div>
     {mode === "closed" ? <div className="library-settings-transfer__actions">
-      <button type="button" disabled={busy} onClick={() => { reset(); setSelected(DEFAULT_SECTIONS); setMode("export"); }}>导出库设置…</button>
-      <button type="button" disabled={busy} onClick={() => void run(openImport)}>导入库设置…</button>
+      <button type="button" disabled={busy} onClick={() => { reset(); setSelected(DEFAULT_SECTIONS); setMode("export"); }}>导出…</button>
+      <button type="button" disabled={busy} onClick={() => void run(openImport)}>导入…</button>
     </div> : <>
       <fieldset disabled={busy}>
         <legend>{mode === "import" ? "选择要导入的设置" : "选择要导出的设置"}</legend>

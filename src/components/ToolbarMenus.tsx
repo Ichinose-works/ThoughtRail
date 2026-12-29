@@ -191,7 +191,7 @@ export function AiToolbarMenu({
           ] satisfies [AiJobKind, string, boolean, string, () => void][]).map(([kind, label, disabled, hint, action]) =>
             <div className="ai-task-menu-row" key={kind}>
               <button type="button" role="menuitem" disabled={disabled} title={hint} onClick={() => run(action)}>{label}</button>
-              {modelMenu && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
+              {modelMenu && (modelMenu.getSelection(kind).model || !hasFailure) && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
               {kind === "title" && libraryTitles && <button type="button" role="menuitem" className="ai-task-menu__library-titles"
                 disabled={libraryTitles.disabled} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>
                 {libraryTitles.label}

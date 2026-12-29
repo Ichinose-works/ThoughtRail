@@ -42,7 +42,6 @@ describe("TrashDialog", () => {
 
     expect(markup).toMatch(/<button[^>]*>恢复<\/button>/);
     expect(markup).toContain("彻底删除…");
-    expect(markup).toContain("清空均须明确确认");
     expect(markup).not.toContain("恢复到收件箱");
   });
 
@@ -76,14 +75,14 @@ it("uses an explicit selection mode, row toggles exclude actions, and confirmati
   try {
     await render(); expect(host.querySelector('input[type=checkbox]')).toBeNull();
     await click(host.querySelector("article strong")!); expect(host.querySelector(".is-selected")).toBeNull();
-    await click(button("多选文档")); await click(host.querySelectorAll("article p")[1]);
+    await click(button("多选")); await click(host.querySelectorAll("article p")[1]);
     expect(host.querySelectorAll("article.is-selected")).toHaveLength(1);
     await click(host.querySelectorAll("article button")[2]); expect(restore).toHaveBeenCalledWith("blank");
     expect(host.querySelectorAll("article.is-selected")).toHaveLength(1);
     await click(button("彻底删除所选…"));
     documents = [...documents, {...trashedDocument,id:"new",title:"后来回收"}]; await render();
     await click(button("确认彻底删除")); expect(remove).toHaveBeenCalledExactlyOnceWith(["blank"]);
-    await click(button("退出多选")); expect(host.querySelector('input[type=checkbox]')).toBeNull();
+    await click(button("完成")); expect(host.querySelector('input[type=checkbox]')).toBeNull();
     expect(host.querySelector(".is-selected")).toBeNull();
   } finally { await act(async()=>root.unmount()); vi.unstubAllGlobals(); }
 });

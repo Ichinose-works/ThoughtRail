@@ -92,7 +92,7 @@ describe("库设置文件与实际设置入口", () => {
     }));
     persistFolderMoveShortcutBindings(libraryId, [{ libraryId, folderId: "target-child", operation: "library", shortcut: "Alt+1" }]);
     await mount();
-    await click(button("导出库设置…"));
+    await click(button("导出…"));
     const models = [...host.querySelectorAll("label")].find(label => label.textContent === "通用 AI 模型选择")!.querySelector("input")!;
     await click(models);
     await click(button("选择位置并导出"));
@@ -116,7 +116,7 @@ describe("库设置文件与实际设置入口", () => {
       theme: THEME_PRESETS[1].colors
     });
     const refresh = await mount();
-    await click(button("导入库设置…"));
+    await click(button("导入…"));
     expect(host.textContent).toContain("20 → 42");
     const selects = host.querySelectorAll("select");
     expect([selects[0].value, selects[1].value]).toEqual(["target-child", ""]);

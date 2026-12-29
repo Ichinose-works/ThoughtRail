@@ -85,7 +85,7 @@ describe("TransferDialog", () => {
     expect(markup).toContain("雨.txt");
     expect(markup).toContain("UTF-8");
     expect(markup).toContain("创建/修改时间已保留");
-    expect(markup).toContain("建在目录最外层");
+    expect(markup).toContain("放在目录最外层");
     expect(markup).toContain("已保留 1 个文件夹");
     expect(markup).toContain("批次 018f0000");
     expect(markup).toContain("总集：2026-08-31 集合 01");
@@ -198,7 +198,7 @@ describe("TransferDialog", () => {
       />
     );
 
-    expect(markup).toContain("导入 Word");
+    expect(markup).toContain("Word 文档");
     expect(markup).toContain("DOCX 迁移报告");
     expect(markup).toContain("60,000 字符");
     expect(markup).toContain("2 张图片未导入");

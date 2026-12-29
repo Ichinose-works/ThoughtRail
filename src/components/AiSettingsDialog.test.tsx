@@ -113,34 +113,24 @@ describe("AiSettingsDialog", () => {
     expect(markup).toContain('value="gpt-5-mini"');
     expect(markup).toContain('value="careful-polish:9b"');
     expect(markup).toContain("Windows 凭据管理器");
-    expect(markup).toContain("已安全保存");
-    expect(markup).toContain("相应正文会发送给该提供器");
-    expect(markup).toContain("润色程度");
+    expect(markup).toContain("已保存");
+    expect(markup).toContain("正文会发送给对应的服务商");
     expect(markup).toMatch(/value="minimal" selected=""/);
     expect(markup).toContain("突出人物和地点");
     expect(markup).toContain("保留短句节奏");
     expect(markup).toContain("优先复用既有标签");
     expect(markup).toContain("7/1000");
-    expect(markup).toContain("任务与模型");
-    expect(markup).toContain("自定义任务指令");
-    expect(markup).toContain("输出格式由应用固定");
+    expect(markup).toContain("写给模型的指令");
     expect(markup).not.toContain("查看最终组合提示词");
     expect(markup).not.toContain("最终拼接");
-    expect(markup).toContain("受保护专有名词");
-    const polishSettings = markup.slice(
-      markup.indexOf('data-task-kind="polish"'),
-      markup.indexOf('data-task-kind="organization"')
-    );
-    expect(polishSettings).toContain("润色程度");
-    expect(polishSettings).toContain("保留短句节奏");
-    expect(polishSettings).toContain("受保护专有名词");
-    expect(markup).toContain("本地语义检索");
-    expect(markup).toContain("启用混合检索");
+    expect(markup.match(/data-task-kind=/g)).toHaveLength(3);
+    expect(markup).toContain("不许改动的名词 · 2 个");
+    expect(markup).toContain("语义搜索");
     expect(markup).toContain('value="embeddinggemma"');
     expect(markup).toContain("10 / 12");
-    expect(markup).toContain("2 篇尚未建立");
+    expect(markup).toContain("2 篇有变化");
     expect(markup).toContain("2/100");
-    expect(markup).toContain("词表只留在本机");
+    expect(markup).toContain("整份不采用");
     expect(markup).toContain("Google");
     expect(markup).toContain("Anthropic");
     expect(markup).toContain("高级控制");

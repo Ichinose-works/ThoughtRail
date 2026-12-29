@@ -36,11 +36,9 @@ describe("BackupDialog", () => {
       />
     );
 
-    expect(markup).toContain("整库副本，用于出错后找回");
-    expect(markup).toContain("数据库备份");
+    expect(markup).toContain("立即备份");
     expect(markup).toContain("导出整个想法库");
-    expect(markup).toContain("按普通文件夹导出为 Markdown，每篇只出现一次");
-    expect(markup).toContain("不能代替上面的备份");
+    expect(markup).toContain("不能代替备份");
     expect(markup).toContain("已导出 3/3 篇");
   });
 
@@ -68,6 +66,6 @@ describe("BackupDialog", () => {
 
     expect(markup).toContain("无法创建范围导出目录");
     expect(markup).toContain("立即备份");
-    expect(markup).toContain("选择位置并导出");
+    expect(markup).toContain("导出…");
   });
 });

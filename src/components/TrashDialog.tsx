@@ -77,7 +77,7 @@ export function TrashDialog({
           {documents.length > 0 && <div className="trash-batch-actions">
             <button type="button" aria-pressed={multiSelect} disabled={busy || !!confirming} onClick={() => {
               setMultiSelect(value => !value); setSelectedIds([]); setContextMenu(null);
-            }}>{multiSelect ? "退出多选" : "多选文档"}</button>
+            }}>{multiSelect ? "完成" : "多选"}</button>
             {multiSelect && <><label><input type="checkbox" aria-label="全选回收站文档" disabled={busy || !!confirming}
               checked={selectedIds.length === documents.length}
               onChange={event => setSelectedIds(event.target.checked ? documents.map(document => document.id) : [])} /> 全选</label>
@@ -88,7 +88,7 @@ export function TrashDialog({
           {confirming && <div className="trash-delete-confirmation" role="alert">
             <strong>确认彻底删除 {confirming.length} 篇文档？</strong>
             <p>{confirming.slice(0, 5).map(item => item.title).join("、")}{confirming.length > 5 ? "等" : ""}</p>
-            <p>正文、全部历史、标签关联和 AI 结果都会移除，不能通过普通撤销恢复。只能从删除前已有的库级备份中找回；确认后新进入回收站的文档不会被删除。</p>
+            <p>正文和全部历史都会删除，不能撤销，只能从已有的备份里找回。</p>
             <div>
               <button type="button" disabled={busy} onClick={() => setConfirming(null)}>取消</button>
               <button type="button" className="is-danger" disabled={busy} onClick={() => {
@@ -98,7 +98,7 @@ export function TrashDialog({
             </div>
           </div>}
           {documents.length === 0 ? (
-            <div className="dialog-empty"><Icon name="trash" size={28} /><strong>回收站是空的</strong><span>移入回收站的文档会留在这里，随时可以恢复。</span></div>
+            <div className="dialog-empty"><Icon name="trash" size={28} /><span>回收站是空的</span></div>
           ) : (
             documents.map((document) => (
               <article
@@ -148,7 +148,6 @@ export function TrashDialog({
             ))
           )}
         </div>
-        <footer className="vault-dialog__footer">不会自动清空回收站；彻底删除所选或清空均须明确确认。</footer>
       </section>
       {contextMenu && (() => {
         const document = documents.find((item) => item.id === contextMenu.documentId);

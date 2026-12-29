@@ -97,7 +97,7 @@ try {
       assert.equal(await page.locator('.editor-display-preview').count(),1);
       const preview=await page.locator('.editor-display-preview p').first().evaluate(el=>{const c=getComputedStyle(el);return {height:parseFloat(c.lineHeight),spacing:parseFloat(c.letterSpacing),font:parseFloat(c.fontSize)};});
       assert.ok(Math.abs(preview.height-preview.font*1.8*1.6)<0.1);assert.ok(Math.abs(preview.spacing-preview.font*0.2)<0.01);
-      await page.getByRole('button',{name:'恢复显示默认',exact:true}).click();await frame();
+      await page.getByRole('button',{name:'恢复默认外观',exact:true}).click();await frame();
       assert.equal(await page.evaluate(()=>window.displayProbe.prefs().letterSpacing),0);
       assert.equal(await page.evaluate(()=>window.displayProbe.prefs().lineHeightScale),1);
       await page.getByRole('button',{name:'完成',exact:true}).click();await frame();

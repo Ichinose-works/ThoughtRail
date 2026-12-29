@@ -30,9 +30,10 @@ import { DialogPresentation } from "./DialogPresentation";
 import "./AiModelPicker.css";
 import { curatedTextModels } from "../utils/aiModelCatalog";
 import { Icon } from "./Icon";
+import { SettingsGroup, ToggleRow } from "./SettingsRows";
 
 interface AiSettingsDialogProps {
-  onPickModel?: (kind: AiJobKind, anchor: HTMLElement) => void;
+  onPickModel?: (kind: AiJobKind, anchor?: HTMLElement, everyTask?: boolean) => void;
   settings: OllamaSettings;
   models: OllamaModel[];
   cloudModels: Record<CloudAiProvider, AiProviderModel[]>;
@@ -179,6 +180,14 @@ export function AiSettingsDialog({
       onModelChange: onOrganizationModelChange
     }
   ];
+  // Most people want one model for everything; separate ones are a choice, not a form to fill in.
+  const shared = taskRows.every(task => task.provider === taskRows[0].provider && task.model === taskRows[0].model);
+  const [separateWanted, setSeparateWanted] = useState(false);
+  const separate = separateWanted || !shared;
+  const changeControls = (kind: AiJobKind, controls: AiGenerationControls) => {
+    for (const row of separate ? taskRows.filter(task => task.kind === kind) : taskRows) onGenerationControlsChange(row.kind, controls);
+  };
+  const visibleModelRows = separate ? taskRows : taskRows.slice(0, 1);
   return (
     <DialogPresentation embedded={embedded} onClose={onClose}>
       <section
@@ -190,8 +199,7 @@ export function AiSettingsDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">每项任务可以用不同的提供器和模型，本机与云端可以混用</span>
-            <h2 id="ai-settings-title">AI 与提示词</h2>
+            <h2 id="ai-settings-title">AI</h2>
           </div>
           <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭 AI 设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
@@ -199,9 +207,9 @@ export function AiSettingsDialog({
           {notice}
           {error && <div className="ai-inline-error" role="alert">{error}</div>}
           <section className="settings-group" aria-labelledby="task-models-title">
-            <h4 id="task-models-title">任务与模型</h4>
+            <h4 id="task-models-title">模型</h4>
             <div className="settings-rows ai-task-model-grid">
-              {taskRows.map((task) => {
+              {visibleModelRows.map((task) => {
                 const localModels = models.map((model) => ({
                   name: model.name,
                   displayName: null
@@ -214,13 +222,13 @@ export function AiSettingsDialog({
                   task.model
                 );
                 return (
-                  <div className="ai-task-model-row" data-task-kind={task.kind} key={task.kind}>
-                    <strong id={`ai-task-${task.kind}`}>{TASK_LABELS[task.kind]}</strong>
+                  <div className={`ai-task-model-row${separate ? "" : " is-shared"}`} data-task-kind={task.kind} key={task.kind}>
+                    {separate && <strong id={`ai-task-${task.kind}`}>{TASK_LABELS[task.kind]}</strong>}
                     <label>
                       <span>提供器</span>
                       <select
                         value={task.provider}
-                        onChange={(event) => task.onProviderChange(event.target.value as AiProvider)}
+                        onChange={(event) => { for (const row of separate ? [task] : taskRows) row.onProviderChange(event.target.value as AiProvider); }}
                       >
                         {PROVIDERS.map((provider) => (
                           <option key={provider} value={provider}>{PROVIDER_LABELS[provider]}</option>
@@ -235,11 +243,11 @@ export function AiSettingsDialog({
                           value={task.model}
                           list={listId}
                           spellCheck={false}
-                          onChange={(event) => task.onModelChange(event.target.value)}
+                          onChange={(event) => { for (const row of separate ? [task] : taskRows) row.onModelChange(event.target.value); }}
                           placeholder={missingCredential ? "先在下方保存 API 密钥" : "输入或选择模型 ID"}
                         />
                         {onPickModel && <button type="button" aria-label={`为${TASK_LABELS[task.kind]}选择模型`} aria-haspopup="menu" aria-expanded="false"
-                          onClick={event => onPickModel(task.kind, event.currentTarget)}>
+                          onClick={event => onPickModel(task.kind, event.currentTarget, !separate)}>
                           选择…
                         </button>}
                       </div>
@@ -258,14 +266,14 @@ export function AiSettingsDialog({
                         <summary>高级控制</summary>
                         {!controlCapabilities.reasoningEffort &&
                           !controlCapabilities.outputVerbosity && (
-                          <span>当前模型没有已确认可稳定使用的额外控制，继续采用提供器默认值。</span>
+                          <span>这个模型没有可调的选项。</span>
                         )}
                         {controlCapabilities.reasoningEffort && (
                           <label>
                             <span>推理强度</span>
                             <select
                               value={task.controls.reasoningEffort}
-                              onChange={(event) => onGenerationControlsChange(task.kind, {
+                              onChange={(event) => changeControls(task.kind, {
                                 ...task.controls,
                                 reasoningEffort: event.target.value as AiGenerationControls["reasoningEffort"]
                               })}
@@ -282,7 +290,7 @@ export function AiSettingsDialog({
                             <span>输出详略度</span>
                             <select
                               value={task.controls.outputVerbosity}
-                              onChange={(event) => onGenerationControlsChange(task.kind, {
+                              onChange={(event) => changeControls(task.kind, {
                                 ...task.controls,
                                 outputVerbosity: event.target.value as AiGenerationControls["outputVerbosity"]
                               })}
@@ -294,14 +302,26 @@ export function AiSettingsDialog({
                             </select>
                           </label>
                         )}
-                        {(controlCapabilities.reasoningEffort || controlCapabilities.outputVerbosity) && (
-                          <span>仅影响新任务；加入队列后会保存本次设置快照。</span>
-                        )}
                       </details>
                     )}
+                  </div>
+                );
+              })}
+            <ToggleRow label="每项任务分别选模型" checked={separate} onToggle={() => {
+              if (separate) {
+                // Back to one: the first task's choice stands for all.
+                for (const row of taskRows.slice(1)) { row.onProviderChange(taskRows[0].provider); row.onModelChange(taskRows[0].model); }
+              }
+              setSeparateWanted(!separate);
+            }} />
+            </div>
+          </section>
+          <SettingsGroup title="指令">
+            {taskRows.map(task => <div className="ai-task-directions" key={task.kind}>
+              <strong>{TASK_LABELS[task.kind]}</strong>
                     {task.kind === "polish" && (
                       <label className="ai-setting-field ai-task-full-row">
-                        <span>润色程度</span>
+                        <span>程度</span>
                         <select
                           value={settings.polishStrength}
                           disabled={checking}
@@ -316,10 +336,10 @@ export function AiSettingsDialog({
                       </label>
                     )}
                     <details className="ai-task-instruction ai-task-full-row">
-                      <summary>任务指令{settings.taskInstructions[task.kind] !== AI_PROMPT_SPECS[task.kind].defaultInstruction && " · 已自定义"}</summary>
+                      <summary>写给模型的指令{settings.taskInstructions[task.kind] !== AI_PROMPT_SPECS[task.kind].defaultInstruction && " · 已自定义"}</summary>
                       <label className="ai-setting-field ai-polish-prompt-field">
                         <span>
-                          自定义任务指令
+                          指令
                           <small>
                             {settings.taskInstructions[task.kind].length}/
                             {AI_TASK_INSTRUCTION_CHARACTER_LIMIT}
@@ -334,9 +354,6 @@ export function AiSettingsDialog({
                         />
                       </label>
                       <div className="ai-prompt-actions">
-                        <span className="ai-setting-help">
-                          输出格式由应用固定。已经排队的任务沿用当时的指令。
-                        </span>
                         <button
                           type="button"
                           disabled={
@@ -354,10 +371,10 @@ export function AiSettingsDialog({
                     </details>
                     {task.kind === "polish" && (
                       <details className="ai-task-protected-terms ai-task-full-row" open={Boolean(protectedTermsError) || undefined}>
-                        <summary>受保护的专有名词 · {protectedTerms.length} 个</summary>
+                        <summary>不许改动的名词 · {protectedTerms.length} 个</summary>
                         <label className="ai-setting-field ai-polish-prompt-field">
                           <span>
-                            受保护专有名词
+                            每行一个，区分大小写
                             <small>{protectedTerms.length}/{PROTECTED_TERM_COUNT_LIMIT}</small>
                           </span>
                           <textarea
@@ -371,20 +388,16 @@ export function AiSettingsDialog({
                           />
                         </label>
                         <div className={protectedTermsError ? "ai-inline-error" : "ai-setting-help"}>
-                          {protectedTermsError ?? `每行一个，区分大小写；最多 ${PROTECTED_TERM_COUNT_LIMIT} 项、每项最多 ${PROTECTED_TERM_CHARACTER_LIMIT} 字。词表只留在本机，模型返回后若有增删或改名，整份候选会被拒绝。`}
+                          {protectedTermsError ?? "结果里这些词有出入时，整份不采用。"}
                         </div>
                       </details>
                     )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+            </div>)}
+          </SettingsGroup>
           <section className="settings-group" aria-labelledby="ollama-provider-title">
             <div className="semantic-index-heading">
               <div>
                 <h4 id="ollama-provider-title">本机 Ollama</h4>
-                <span>正文只在本机处理；语义检索始终使用这里的向量模型。</span>
               </div>
               <span className={`ai-connection-state is-${connectionState}`}>
                 {checking
@@ -409,7 +422,6 @@ export function AiSettingsDialog({
               />
             </label>
             <div className="ai-connection-row">
-              <span className="ai-setting-help">只接受你填写的 Ollama 根地址。</span>
               <button type="button" disabled={checking} onClick={onRefresh}>
                 {checking ? "检查中" : "检查连接"}
               </button>
@@ -419,8 +431,7 @@ export function AiSettingsDialog({
           <section className="settings-group" aria-labelledby="cloud-credentials-title">
             <div className="semantic-index-heading">
               <div>
-                <h4 id="cloud-credentials-title">云端 API 密钥</h4>
-                <span>密钥写入 Windows 凭据管理器；保存后输入框立即清空，前端不能读取原值。</span>
+                <h4 id="cloud-credentials-title" title="密钥存进 Windows 凭据管理器">云端密钥</h4>
               </div>
             </div>
             <div className="ai-provider-section">
@@ -432,7 +443,7 @@ export function AiSettingsDialog({
                   <div className="ai-credential-row" key={provider}>
                     <div>
                       <strong>{PROVIDER_LABELS[provider]}</strong>
-                      <span>{cloudCredentialsLoading ? "正在读取…" : configured ? "已安全保存" : "尚未保存"}</span>
+                      <span>{cloudCredentialsLoading ? "正在读取…" : configured ? "已保存" : "未设置"}</span>
                     </div>
                     <input
                       id={`ai-interface-${provider}`}
@@ -456,7 +467,7 @@ export function AiSettingsDialog({
                           setCredentialNotice(null);
                           if (await onSaveCloudCredential(provider, credentialDrafts[provider])) {
                             setCredentialDrafts((current) => ({ ...current, [provider]: "" }));
-                            setCredentialNotice(`${PROVIDER_LABELS[provider]} 密钥已安全保存；可从已读取列表选择模型，也可直接输入官方模型 ID。`);
+                            setCredentialNotice(`${PROVIDER_LABELS[provider]} 密钥已保存`);
                           }
                         })()}
                       >
@@ -493,15 +504,14 @@ export function AiSettingsDialog({
             </div>
             <OperationNotice notice={credentialNotice} className="ai-setting-help" />
             <div className="ai-setting-help">
-              选择云端提供器并主动运行任务时，相应正文会发送给该提供器；自动保存、关键词搜索和本地向量检索不会外发正文。
+              用云端模型运行任务时，正文会发送给对应的服务商。
             </div>
             </div>
           </section>
           <section className="settings-group" aria-labelledby="semantic-index-title">
             <div className="semantic-index-heading">
               <div>
-                <h4 id="semantic-index-title">本地语义检索</h4>
-                <span>可关闭、可删除重建的缓存；正文不存放在索引里作为唯一副本。</span>
+                <h4 id="semantic-index-title">语义搜索</h4>
               </div>
               <label className="semantic-index-toggle">
                 <input
@@ -510,7 +520,7 @@ export function AiSettingsDialog({
                   disabled={embeddingIndexBusy}
                   onChange={(event) => onSemanticSearchEnabledChange(event.target.checked)}
                 />
-                默认启用混合检索
+                搜索时默认使用
               </label>
             </div>
             <div className="ai-provider-section">
@@ -524,17 +534,10 @@ export function AiSettingsDialog({
                 {embeddingModels.map((model) => <option key={model.name} value={model.name} />)}
               </datalist>
             </label>
-            <div className="ai-setting-help">
-              显示接口返回的全部模型，也可手工填写 ID。向量任务需要提供器支持 embedding；接口不支持时会报告错误，不影响关键词搜索。
-            </div>
-            <div className="ai-setting-help">
-              {automaticEmbeddingMaintenanceAvailable
-                ? "启动时检查；保存后停止修改约一分钟，合并更新变化的文档。连接失败会有限重试，关键词搜索和有效旧索引仍可使用。"
-                : "当前为远程 Ollama 地址，不会自动发送正文；需要时请在此手动重建索引。"}
-            </div>
+            {!automaticEmbeddingMaintenanceAvailable && <div className="ai-setting-help">这个地址不在本机，正文不会自动发送；需要时手动重建索引。</div>}
             <div className="semantic-index-status">
               <div>
-                <span>当前模型有效文档</span>
+                <span>已建立</span>
                 <strong>
                   {embeddingIndexLoading
                     ? "读取中…"
@@ -542,7 +545,7 @@ export function AiSettingsDialog({
                 </strong>
               </div>
               <div>
-                <span>有效片段 / 维度</span>
+                <span>片段 / 维度</span>
                 <strong>
                   {embeddingIndexStatus?.chunkCount ?? 0} / {embeddingIndexStatus?.dimensions ?? "—"}
                 </strong>
@@ -554,19 +557,19 @@ export function AiSettingsDialog({
             </div>
             {Boolean(embeddingIndexStatus?.outdatedDocumentCount) && (
               <div className="ai-setting-help">
-                {embeddingIndexStatus?.outdatedDocumentCount} 篇尚未建立或已经因标题、正文、类型、系列、标签变化而失效，可重新构建。
+                {embeddingIndexStatus?.outdatedDocumentCount} 篇有变化，等待更新。
               </div>
             )}
             {(embeddingIndexBusy || embeddingIndexStatus?.maintenanceState === "updating") && (
               <div className="ai-setting-help" role="status">
-                索引更新中；旧索引与关键词搜索仍可使用。
+                正在更新，搜索照常可用。
               </div>
             )}
             {Boolean(embeddingIndexStatus?.storedChunkCount) &&
               settings.embeddingModel &&
               !embeddingIndexStatus?.storedModels.includes(settings.embeddingModel) && (
                 <div className="ai-setting-help">
-                  现有缓存由 {embeddingIndexStatus?.storedModels.join("、")} 生成；切换模型后必须重建。
+                  现有缓存由 {embeddingIndexStatus?.storedModels.join("、")} 生成，换模型后要重建。
                 </div>
               )}
             {embeddingIndexError && <div className="ai-inline-error" role="alert">{embeddingIndexError}</div>}
@@ -574,12 +577,12 @@ export function AiSettingsDialog({
               embeddingIndexStatus?.maintenanceState === "failed" &&
               embeddingIndexStatus.lastMaintenanceError && (
                 <div className="ai-inline-error" role="alert">
-                  自动更新失败：{embeddingIndexStatus.lastMaintenanceError}；仍有效的旧索引继续可用。
+                  自动更新失败：{embeddingIndexStatus.lastMaintenanceError}
                 </div>
               )}
             {embeddingIndexStatus?.maintenanceState === "failed" && <div className="ai-setting-help">
-              {embeddingIndexStatus.nextAttemptAt ? `下次自动尝试：${new Date(embeddingIndexStatus.nextAttemptAt).toLocaleString("zh-CN")}；持续失败时每五分钟再试。`
-                : "自动更新已暂停；请修正上述配置问题，或明确执行手动重建后恢复。"}
+              {embeddingIndexStatus.nextAttemptAt ? `下次自动尝试：${new Date(embeddingIndexStatus.nextAttemptAt).toLocaleString("zh-CN")}`
+                : "自动更新已暂停，修正后手动重建一次即可恢复。"}
             </div>}
             <div className="semantic-index-actions">
               <button type="button" disabled={embeddingIndexLoading || embeddingIndexBusy} onClick={onRefreshEmbeddingIndex}>
@@ -604,7 +607,6 @@ export function AiSettingsDialog({
             </div>
             </div>
           </section>
-          <p className="settings-note">设置只保存在这台电脑，云端密钥存于 Windows 凭据管理器。AI 不可用时，写作、保存和关键词搜索照常使用。</p>
         </div>
       </section>
     </DialogPresentation>

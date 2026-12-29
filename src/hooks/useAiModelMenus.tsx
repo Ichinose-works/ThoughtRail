@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { AiModelPicker, type TaskModelMenu } from "../components/AiModelPicker";
-import type { AiJobKind, AiProvider } from "../types";
+import type { AiJobKind, AiProvider, OllamaSettings } from "../types";
 import { defaultTaskModel } from "../utils/aiQueue";
 import type { useLocalAi } from "./useLocalAi";
 import { useTaskModelChoices } from "./useTaskModelChoices";
 
 type Source = "toolbar" | "manual" | "import" | "settings";
-interface PickerTarget { source: Source; kind: AiJobKind; scope: string | null; anchor: HTMLElement }
+interface PickerTarget { source: Source; kind: AiJobKind; scope: string | null; anchor: HTMLElement; everyTask: boolean }
+const TASKS: readonly AiJobKind[] = ["title", "polish", "organization"];
+
+/** One choice also serves the tasks that have no model yet, so the first use needs only one. */
+export function tasksForDefault(settings: Pick<OllamaSettings, "titleModel" | "polishModel" | "organizationModel">, kind: AiJobKind, everyTask: boolean): AiJobKind[] {
+  return TASKS.filter(task => task === kind || everyTask || !settings[`${task}Model`].trim());
+}
 
 export function useAiModelMenus(
   ai: ReturnType<typeof useLocalAi>,
@@ -30,13 +36,13 @@ export function useAiModelMenus(
     return {
       getSelection: (kind) => context?.choices[kind] ?? defaultTaskModel(ai.settings, kind),
       hasChoice: (kind) => Boolean(context?.choices[kind]),
-      open: (kind, trigger) => {
+      open: (kind, trigger, everyTask = false) => {
         // A shortcut can reach the task after its action menu has already closed.
         const anchor = trigger ?? document.querySelector<HTMLElement>(".toolbar-menu--ai > button:not([hidden])")
           ?? document.querySelector<HTMLElement>(".quick-tools-trigger");
         if (!anchor) return;
         setTarget(previous => previous?.anchor === anchor && previous.kind === kind ? null
-          : { source, kind, scope: scopes[source], anchor });
+          : { source, kind, scope: scopes[source], anchor, everyTask });
       }
     };
   }
@@ -60,7 +66,7 @@ export function useAiModelMenus(
       setTarget(null);
     } : undefined}
     onDefault={(selection) => {
-      ai.changeTaskModel(target.kind, selection);
+      for (const task of tasksForDefault(ai.settings, target.kind, target.everyTask)) ai.changeTaskModel(task, selection);
       context?.select(target.kind, null);
       setTarget(null);
     }}

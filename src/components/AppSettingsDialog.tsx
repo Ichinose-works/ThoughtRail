@@ -16,6 +16,10 @@ export const settingsFitsTwoPanes = () => window.innerWidth > 860;
 
 interface AppSettingsDialogProps {
   librarySettingsTransfer?: ReactNode;
+  /** Backup, shown under the library it protects. */
+  backup?: ReactNode;
+  /** Editing preferences, shown among the writing ones. */
+  writing?: ReactNode;
   onPreferenceToggle?: (key: "collapseOnLocate" | "newWindowSidebarHidden" | "createOutsideResolved" | "autoDraftTitles" | "showDraftTitles") => void;
   warningNotices?: ReactNode;
   activeSection: AppSettingsSection | null;
@@ -51,7 +55,7 @@ interface AppSettingsDialogProps {
 }
 
 export function AppSettingsDialog({
-  warningNotices, onPreferenceToggle, librarySettingsTransfer,
+  warningNotices, onPreferenceToggle, librarySettingsTransfer, backup, writing,
   activeSection,
   editorPreferences,
   themePreferences,
@@ -147,14 +151,18 @@ export function AppSettingsDialog({
     summary: string;
     warning?: boolean;
   }> = [
-    { id: "editor", icon: "type", label: "编辑与显示", summary: `${themeLabel} · ${fontLabel} · 正文 ${Math.round(editorPreferences.fontScale * 100)}%` },
+    { id: "editor", icon: "type", label: "外观", summary: `${themeLabel} · ${fontLabel} · 正文 ${Math.round(editorPreferences.fontScale * 100)}%` },
+    { id: "other", icon: "toggles", label: "写作与目录", summary: "标签、新建、编辑辅助与工具栏" },
     { id: "shortcuts", icon: "keyboard", label: "快捷键", summary: `新建 ${shortcuts.newDocument} · 搜索 ${shortcuts.focusSearch}` },
-    { id: "ai", icon: "sparkle", label: "AI 与提示词", summary: aiStatus, warning: aiHasError },
-    { id: "library", icon: "library", label: "想法库", summary: libraryName ?? "当前想法库", warning: Boolean(vaultError) },
-    { id: "backup", icon: "database", label: "数据库备份", summary: backupWarning ?? "自动备份、手动备份与恢复验证", warning: Boolean(backupWarning) },
-    { id: "other", icon: "toggles", label: "其他偏好", summary: editorPreferences.multiTabEnabled ? "单篇窗口标签已开启" : "单篇窗口标签已关闭" },
-    { id: "about", icon: "info", label: "关于", summary: "ThoughtRail · 帮助手册与版本迭代" }
+    { id: "ai", icon: "sparkle", label: "AI", summary: aiStatus, warning: aiHasError },
+    { id: "library", icon: "library", label: "想法库与备份", summary: vaultError ?? backupWarning ?? libraryName ?? "当前想法库", warning: Boolean(vaultError || backupWarning) },
+    { id: "about", icon: "info", label: "关于", summary: "版本、帮助与诊断" }
   ];
+  // Backup lives on the library's page; reminders and saved sessions may still name it.
+  const shownSection = activeSection === "backup" ? "library" : activeSection;
+  useEffect(() => {
+    if (activeSection === "backup") dialog.current?.querySelector(".backup-dialog")?.scrollIntoView?.({ block: "start" });
+  }, [activeSection]);
   // Windows returns verbatim paths; the prefix means nothing to a reader.
   const readableVaultPath = vaultPath?.replace(/^\\\\\?\\(UNC\\)?/u, (_all, unc) => unc ? "\\\\" : "");
   const vaultSummary = (
@@ -188,8 +196,8 @@ export function AppSettingsDialog({
               <button
                 type="button"
                 key={section.id}
-                className={`settings-section-row${activeSection === section.id ? " is-active" : ""}${section.warning ? " has-warning" : ""}`}
-                aria-current={activeSection === section.id ? "page" : undefined}
+                className={`settings-section-row${shownSection === section.id ? " is-active" : ""}${section.warning ? " has-warning" : ""}`}
+                aria-current={shownSection === section.id ? "page" : undefined}
                 title={section.summary}
                 onClick={() => onSectionChange(section.id)}
               >
@@ -208,12 +216,11 @@ export function AppSettingsDialog({
                 {vaultSummary}
               </div>
             )}
-            {activeSection === "library" && (
+            {shownSection === "library" && (
               <section className="settings-other-pane" aria-labelledby="library-settings-title">
                 <header className="settings-detail-header">
                   <div>
-                    <h3 id="library-settings-title">想法库</h3>
-                    <span>只影响当前打开的库</span>
+                    <h3 id="library-settings-title">想法库与备份</h3>
                   </div>
                   <button type="button" className="dialog-close" aria-label="返回设置首页" onClick={() => onSectionChange(null)}><Icon name="chevronLeft" size={18} /></button>
                 </header>
@@ -282,7 +289,7 @@ export function AppSettingsDialog({
                                   setLibraryRenameEditing(true);
                                 }}
                               >
-                                修改名称
+                                改名
                               </button>
                             )}
                             {onOpenLibrarySwitcher && (
@@ -305,6 +312,7 @@ export function AppSettingsDialog({
                     <FolderCreationSettings libraryId={libraryId} />
                     {librarySettingsTransfer}
                   </SettingsGroup>
+                  {backup}
                 </div>
               </section>
             )}
@@ -312,52 +320,48 @@ export function AppSettingsDialog({
               <section className="settings-other-pane" aria-labelledby="other-settings-title">
                 <header className="settings-detail-header">
                   <div>
-                    <h3 id="other-settings-title">其他偏好</h3>
-                    <span>更改即时生效</span>
+                    <h3 id="other-settings-title">写作与目录</h3>
                   </div>
                   <button type="button" className="dialog-close" aria-label="返回设置首页" onClick={() => onSectionChange(null)}><Icon name="chevronLeft" size={18} /></button>
                 </header>
                 <div className="settings-other-body">
                   <SettingsGroup title="窗口与目录">
-                    <ToggleRow titleId="window-preferences-title" label="单篇窗口标签" checked={editorPreferences.multiTabEnabled}
-                      hint={multiTabBusy ? "正在保存…" : `关闭后只保留当前一篇，已固定的标签会收起；${shortcuts.newDocument || "新建"} 会在新的完整窗口中创建想法。`}
+                    <ToggleRow titleId="window-preferences-title" label="多标签" checked={editorPreferences.multiTabEnabled}
+                      tip={multiTabBusy ? "正在保存…" : `关闭后每个窗口只留一篇，${shortcuts.newDocument || "新建"} 会另开窗口`}
                       disabled={multiTabBusy} onToggle={onToggleMultiTab} />
-                    <ToggleRow label="新窗口默认收起侧栏" checked={!!editorPreferences.newWindowSidebarHidden}
+                    <ToggleRow label="新窗口收起目录" checked={!!editorPreferences.newWindowSidebarHidden}
                       onToggle={() => onPreferenceToggle?.("newWindowSidebarHidden")} />
-                    <ToggleRow label="单击侧栏文档立即打开" checked={editorPreferences.sidebarSingleClickOpens !== false}
-                      hint="关闭后普通单击不操作文档；Ctrl+单击可多选，双击、右键打开和拖放仍然有效。" onToggle={onToggleSidebarSingleClick} />
-                    <ToggleRow label="定位文档时折叠其他文件夹" checked={!!editorPreferences.collapseOnLocate}
+                    <ToggleRow label="单击目录即打开文稿" checked={editorPreferences.sidebarSingleClickOpens !== false}
+                      tip="关闭后改用双击打开；Ctrl+单击始终用来多选" onToggle={onToggleSidebarSingleClick} />
+                    <ToggleRow label="定位时折叠其他文件夹" checked={!!editorPreferences.collapseOnLocate}
                       onToggle={() => onPreferenceToggle?.("collapseOnLocate")} />
-                    <ToggleRow label="始终显示文档路径" checked={editorPreferences.alwaysShowDocumentPath === true}
-                      hint="在编辑区底部显示完整的库／文件夹路径；关闭时仍按下面的临时文档提示显示草稿路径。" onToggle={onToggleAlwaysDocumentPath} />
+                    <ToggleRow label="底部显示完整路径" checked={editorPreferences.alwaysShowDocumentPath === true} onToggle={onToggleAlwaysDocumentPath} />
                   </SettingsGroup>
-                  <SettingsGroup title="新建与草稿">
-                    <ToggleRow label="显示临时文档提示" checked={editorPreferences.temporaryDraftIndicator !== false}
-                      hint="显示首次会话草稿所在的文件夹和 Windows 标题里的临时标记；不影响保存或自动删除。" onToggle={onToggleTemporaryDraftIndicator} />
-                    <ToggleRow label="自动删除首次关闭时仍为空白的草稿" checked={editorPreferences.autoDiscardClearedDrafts}
-                      hint="只清理没有正文、没有改过标题也没整理过的新稿，连同历史一起删除，不进回收站。最后一个窗口或标签关闭时判断；留下来的草稿永久退出自动删除资格。"
-                      onToggle={onToggleAutoDiscardDrafts} />
-                    <ToggleRow label="在「已解决」内新建时使用母文件夹" checked={!!editorPreferences.createOutsideResolved}
+                  <SettingsGroup title="新建">
+                    <ToggleRow label="关闭时删除空白新稿" checked={editorPreferences.autoDiscardClearedDrafts}
+                      hint="只限没写过、没改名也没整理过的新稿，不进回收站。" onToggle={onToggleAutoDiscardDrafts} />
+                    <ToggleRow label="标出还可能被清理的新稿" checked={editorPreferences.temporaryDraftIndicator !== false}
+                      tip="在标签、窗口标题和底部注明「临时」" onToggle={onToggleTemporaryDraftIndicator} />
+                    <ToggleRow label="在「已解决」里新建时放到上一层" checked={!!editorPreferences.createOutsideResolved}
                       onToggle={() => onPreferenceToggle?.("createOutsideResolved")} />
                   </SettingsGroup>
-                  <SettingsGroup title="拟定标题">
-                    <ToggleRow label="空闲时用本机模型拟定无标题文档的标题" checked={!!editorPreferences.autoDraftTitles}
+                  {writing}
+                  <SettingsGroup title="拟题">
+                    <ToggleRow label="空闲时用本机模型给未命名的稿子拟题" checked={!!editorPreferences.autoDraftTitles}
                       onToggle={() => onPreferenceToggle?.("autoDraftTitles")} />
-                    <ToggleRow label="用拟定标题显示文档名" checked={!!editorPreferences.showDraftTitles}
+                    <ToggleRow label="未命名的稿子显示拟题" checked={!!editorPreferences.showDraftTitles}
                       onToggle={() => onPreferenceToggle?.("showDraftTitles")} />
-                    <ToggleRow label="显示 AI 标题来源" checked={editorPreferences.showAiTitleOrigin === true}
-                      hint="在侧栏标出当前由 AI 写入的标题，不改变标题和人工锁。" onToggle={onToggleAiTitleOrigin} />
+                    <ToggleRow label="标出由 AI 写的标题" checked={editorPreferences.showAiTitleOrigin === true} onToggle={onToggleAiTitleOrigin} />
                   </SettingsGroup>
                   <SettingsGroup title="导出">
-                    <ToggleRow label="导出时转换 ThoughtRail 扩展语法" checked={editorPreferences.convertMarkdownExtensions !== false}
-                      hint={<>只改 Markdown 副本：下划线转为 &lt;u&gt;，绿色注释保留文字，分隔线受保护；折叠块保留 details/summary。关闭时仍复制附件并改写相对路径。</>}
-                      onToggle={onToggleMarkdownConversion} />
+                    <ToggleRow label="转换为通用 Markdown" checked={editorPreferences.convertMarkdownExtensions !== false}
+                      tip="下划线、绿色注释、分隔线和折叠块改写成其他软件能识别的写法；只影响导出的副本" onToggle={onToggleMarkdownConversion} />
                   </SettingsGroup>
                 </div>
               </section>
             )}
             {activeSection === "about" && <AboutSettings shortcuts={shortcuts} onBack={() => onSectionChange(null)} />}
-            {activeSection !== null && !["library", "other", "about"].includes(activeSection) && children}
+            {activeSection !== null && !["library", "backup", "other", "about"].includes(activeSection) && children}
           </div>
         </div>
       </section>

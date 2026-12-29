@@ -54,6 +54,7 @@ import { adoptableProposals, ProposedTitleReviewDialog, unchangedSinceShown, typ
 import { DocumentTabs } from "./components/DocumentTabs";
 import { WindowLoading } from "./components/WindowLoading";
 import { EditorDisplayDialog } from "./components/EditorDisplayDialog";
+import { WritingSettings } from "./components/WritingSettings";
 import { AggregateMergeDialog } from "./components/AggregateMergeDialog";
 import { FLOW_SORT_LABELS as SORT_MODE_LABELS, FlowRangeTitle, FlowView, type FlowNavigationRequest } from "./components/FlowView";
 import { Icon } from "./components/Icon";
@@ -370,8 +371,6 @@ export function DesktopApp({
   const lastSettingsSection = useRef<AppSettingsSection>("editor");
   if (settingsSection) lastSettingsSection.current = settingsSection;
   const [settingsVisit, setSettingsVisit] = useState(0);
-  const unsavedShortcuts = useRef(false);
-  const maySettingsLeave = () => !unsavedShortcuts.current || window.confirm("快捷键的更改还没有保存。放弃这些更改？");
   useEffect(() => {
     if (!openSemanticSettingsRef.current || !settingsOpen || settingsSection !== "ai") return;
     const section = document.getElementById("semantic-index-title")?.closest("section");
@@ -5393,8 +5392,8 @@ export function DesktopApp({
     { label: "合并标签", icon: "tag", words: "融合 别名", run: () => void openTagManager() },
     { label: "切换想法库…", icon: "library", shortcut: shortcutPreferences.switchLibrary, run: openLibrarySwitcher },
     closeWindowsCommand,
-    ...([["editor", "编辑与显示", "主题 字体 字号 图标 颜色"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"], ["library", "想法库", "路径 改名"],
-      ["backup", "备份", "数据库 恢复"], ["other", "其他偏好", "标签 草稿 导出"], ["about", "关于", "帮助 版本 诊断"]] as const).map(([section, label, words]) =>
+    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示"], ["other", "写作与目录", "标签 草稿 导出 工具栏 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
+      ["library", "想法库", "路径 改名"], ["backup", "备份", "数据库 恢复"], ["about", "关于", "帮助 版本 诊断"]] as const).map(([section, label, words]) =>
       ({ label: `设置：${label}`, icon: "settings" as const, words, run: () => openSettingsAt(section) })),
     { label: "记下刚才的问题", icon: "info", words: "诊断 反馈", shortcut: shortcutPreferences.markDiagnosticMoment, run: () => setDiagnosticMarkOpen(true) }
   ];
@@ -6018,6 +6017,27 @@ export function DesktopApp({
             <LibrarySettingsTransfer key={windowLibraryContext.libraryId} libraryId={windowLibraryContext.libraryId}
               targets={folderMoveTargets} onLibraryChange={syncFromVault} />
           )}
+          writing={<WritingSettings preferences={editorDisplayPreferences} onChange={setEditorDisplayPreferences} />}
+          backup={<BackupDialog
+              notice={warningNotices(appWarnings.filter(warning => warning.section === "backup"))}
+              libraryId={windowLibraryContext?.libraryId}
+              embedded
+              backups={backup.backups}
+              loading={backup.loading}
+              creating={backup.creating}
+              verifyingId={backup.verifyingId}
+              warning={null}
+              error={null}
+              lastDrill={backup.lastDrill}
+              libraryExportBusy={libraryExportBusy}
+              libraryExportReport={libraryExportReport}
+              libraryExportError={libraryExportError}
+              onClose={leaveSettingsSection}
+              onCreate={() => void createManualBackup()}
+              onVerify={(backupId) => void backup.verify(backupId)}
+              onOpenDirectory={() => void backup.openDirectory()}
+              onExportLibrary={() => void exportLibraryScope({ kind: "library" }, false)}
+            />}
           libraryId={windowLibraryContext?.libraryId}
           activeSection={settingsSection}
           editorPreferences={editorDisplayPreferences}
@@ -6036,7 +6056,7 @@ export function DesktopApp({
           libraryRenameError={libraryRenameError}
           libraryRenameNotice={libraryRenameNotice}
           multiTabBusy={singleViewPreferenceBusy}
-          onSectionChange={section => { if (section === settingsSection || maySettingsLeave()) setSettingsSection(section); }}
+          onSectionChange={setSettingsSection}
           onToggleMultiTab={() => void toggleMultiTabMode()}
           onPreferenceToggle={key => setEditorDisplayPreferences(current => ({ ...current, [key]: !current[key] }))}
           onToggleSidebarSingleClick={() => setEditorDisplayPreferences(current => ({
@@ -6063,7 +6083,6 @@ export function DesktopApp({
           onCreateLibrary={openLibraryCreatorFromSettings}
           onRenameLibrary={(name) => void renameCurrentLibrary(name)}
           onClose={() => {
-            if (!maySettingsLeave()) return;
             setSettingsOpen(false);
             setSettingsSection(null);
           }}
@@ -6090,7 +6109,6 @@ export function DesktopApp({
               libraryId={windowLibraryContext?.libraryId}
               folderMoveTargets={folderMoveTargets}
               folderMoveBindings={folderMoveBindings}
-              onDirtyChange={dirty => { unsavedShortcuts.current = dirty; }}
               onSaveFolderMoveBindings={(bindings) => {
                 if (!windowLibraryContext) return;
                 setFolderMoveBindings(bindings);
@@ -6102,35 +6120,13 @@ export function DesktopApp({
               onSave={(preferences) => {
                 persistShortcutPreferences(preferences);
                 setShortcutPreferences(preferences);
-                leaveSettingsSection();
               }}
-            />
-          )}
-          {settingsSection === "backup" && (
-            <BackupDialog
-              notice={warningNotices(appWarnings.filter(warning => warning.section === "backup"))}
-              libraryId={windowLibraryContext?.libraryId}
-              embedded
-              backups={backup.backups}
-              loading={backup.loading}
-              creating={backup.creating}
-              verifyingId={backup.verifyingId}
-              warning={null}
-              error={null}
-              lastDrill={backup.lastDrill}
-              libraryExportBusy={libraryExportBusy}
-              libraryExportReport={libraryExportReport}
-              libraryExportError={libraryExportError}
-              onClose={leaveSettingsSection}
-              onCreate={() => void createManualBackup()}
-              onVerify={(backupId) => void backup.verify(backupId)}
-              onOpenDirectory={() => void backup.openDirectory()}
-              onExportLibrary={() => void exportLibraryScope({ kind: "library" }, false)}
             />
           )}
           {settingsSection === "ai" && (
             <AiSettingsDialog
-              notice={warningNotices(aiWarnings)}
+              // An empty model field says as much as a reminder to fill it.
+              notice={warningNotices(aiWarnings.filter(warning => !onlyModelsUnset(warning.message)))}
               embedded
               onPickModel={modelMenus.menu("settings").open}
               settings={ai.settings}
