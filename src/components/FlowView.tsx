@@ -346,6 +346,17 @@ export function FlowView({
     explicitTargetRef.current = null;
   }, [collectionKey]);
 
+  // Arriving is not reading on: the draft the writer came from stays the open one until the page is scrolled.
+  const entered = useRef(false);
+  function keepActiveOnEntry() {
+    if (entered.current) return;
+    entered.current = true;
+    const element = scrollRef.current, item = virtualizer.getVirtualItems().find(candidate => documents[candidate.index]?.id === activeDocumentId);
+    if (!element || !item || item.end <= element.scrollTop || item.start >= element.scrollTop + element.clientHeight) return;
+    const index = closestFlowDocumentIndex(virtualizer.getVirtualItems(), element.scrollTop, element.clientHeight);
+    lastViewportDocumentRef.current = index === null ? null : documents[index]?.id ?? null;
+  }
+
   function settleImageAnchor() {
     cancelAnimationFrame(imageRestoreFrame.current);
     let previous = "", stable = 0;
@@ -365,6 +376,7 @@ export function FlowView({
       if (view?.dom.dataset.imagesPending === "true") return;
       restoringAnchorRef.current = false;
       setLayoutPinnedIndices([]);
+      keepActiveOnEntry();
       updateViewportState();
     };
     imageRestoreFrame.current = requestAnimationFrame(settle);
@@ -486,6 +498,7 @@ export function FlowView({
 
   useEffect(() => {
     lastViewportDocumentRef.current = null;
+    entered.current = false;
     setNavigationIndex(-1);
     if (documents.length === 0) {
       setOverviewViewport({ top: 0, height: 100 });
@@ -510,7 +523,7 @@ export function FlowView({
           element.scrollTop = scrollTopForFlowAnchor(item.start, initialFlowAnchor.anchorOffset);
         }
         if (initialFlowAnchor?.bodyAnchor || parseThoughtRailImageReferences(documents[targetIndex].body).length) settleImageAnchor();
-        else { restoringAnchorRef.current = false; updateViewportState(); }
+        else { restoringAnchorRef.current = false; keepActiveOnEntry(); updateViewportState(); }
       });
     });
     return () => {
@@ -580,7 +593,7 @@ export function FlowView({
     );
     const documentId = index === null ? null : documents[index]?.id ?? null;
     const editingTitle = element.ownerDocument.activeElement?.closest(".inline-title-editor");
-    if (!explicitTargetRef.current && !sidebarLayoutActive.current && !editingTitle && documentId && documentId !== lastViewportDocumentRef.current) {
+    if (!explicitTargetRef.current && !sidebarLayoutActive.current && entered.current && !editingTitle && documentId && documentId !== lastViewportDocumentRef.current) {
       lastViewportDocumentRef.current = documentId;
       onViewportChange?.(documentId);
     }

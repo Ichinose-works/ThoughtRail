@@ -167,8 +167,12 @@ export function FlowSearchPanel({
   }
 
   // One at a time: swap the match in view, then go on to the next once the text has caught up.
-  const advance = useRef(false);
-  useEffect(() => { if (advance.current) { advance.current = false; revealRelativeMatch(1); } }, [preview.matches]);
+  const advanceFrom = useRef<readonly FlowSearchMatch[] | null>(null);
+  useEffect(() => {
+    if (busy || !advanceFrom.current || advanceFrom.current === preview.matches) return;
+    advanceFrom.current = null;
+    revealRelativeMatch(1);
+  }, [preview.matches, busy]);
   async function replaceCurrent() {
     const match = preview.matches[currentMatchIndex], doc = match && documents.find(item => item.id === match.documentId);
     if (busy || !preview.matches.length) return;
@@ -176,10 +180,10 @@ export function FlowSearchPanel({
     const newBody = doc.body.slice(0, match.anchor) + replacement + doc.body.slice(match.head);
     if (newBody === doc.body) { revealRelativeMatch(1); return; }
     if (scope === "text") expectSelectionSearchReplacement(doc.id, doc.body, newBody, [{ from: match.anchor, to: match.head, insert: replacement }]);
-    advance.current = true;
+    advanceFrom.current = preview.matches;
     let done: void | boolean = false;
     try { done = await onReplaceAll([{ documentId: doc.id, expectedBody: doc.body, newBody, matchCount: 1 }], 1); } catch { /* The panel shows why. */ }
-    if (done === false) { advance.current = false; clearExpectedSearchReplacement(doc.id); }
+    if (done === false) { advanceFrom.current = null; clearExpectedSearchReplacement(doc.id); }
   }
 
   async function requestReplaceAll() {
@@ -256,7 +260,8 @@ export function FlowSearchPanel({
             placeholder="替换为"
             onChange={(event) => setReplacement(event.target.value)}
           />
-          <button type="button" disabled={preview.replacements.length === 0 || busy} onClick={() => void replaceCurrent()}>替换</button>
+          {/* Stays enabled while it works: losing the focus would send the next match to the text instead of here. */}
+          <button type="button" disabled={preview.replacements.length === 0} onClick={() => void replaceCurrent()}>替换</button>
           <button
             type="button"
             disabled={preview.replacements.length === 0 || busy}

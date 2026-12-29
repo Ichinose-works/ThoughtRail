@@ -29,6 +29,6 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
       {labels || <Icon name="tag" size={13} />}</button> : labels && <span>{labels}</span>}
     {related?.slice(0, 2).map(item => <button type="button" key={item.id} className="document-relation" title={`${item.label}《${item.title}》`} onClick={item.open}>
       {item.label} <span>{item.title}</span></button>)}
-    {onOpenAlone && <button type="button" aria-label="单独打开" title="单独打开" onClick={onOpenAlone}><Icon name="page" size={13} /></button>}
+    {onOpenAlone && <button type="button" aria-label="单独打开" title="单独打开" onMouseDown={event => event.stopPropagation()} onClick={onOpenAlone}><Icon name="page" size={13} /></button>}
   </div>;
 }

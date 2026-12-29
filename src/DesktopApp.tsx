@@ -551,6 +551,7 @@ export function DesktopApp({
   const [titleActionError, setTitleActionError] = useState<string | null>(null);
   const [titleForceApplyAvailable, setTitleForceApplyAvailable] = useState(false);
   const [organizeTargetId, setOrganizeTargetId] = useState<string | null>(initialSession?.panels?.organizeId ?? null);
+  const [organizeOnPage, setOrganizeOnPage] = useState(false);
   const [organizeSaving, setOrganizeSaving] = useState(false);
   const [organizeError, setOrganizeError] = useState<string | null>(null);
   const [organizationSuggestionOpen, setOrganizationSuggestionOpen] = useState(false);
@@ -1786,6 +1787,8 @@ export function DesktopApp({
     );
   }
   const restoredFlowAnchorAppliedRef = useRef(false);
+  const enteringFlowRef = useRef<{ from: string | null; left: string | null } | null>(null);
+  const flowLeftWithRef = useRef<string | null>(null);
   if (!restoredFlowAnchorAppliedRef.current && !loading) {
     restoredFlowAnchorAppliedRef.current = true;
     const restored = initialWorkspace?.flowAnchor;
@@ -1796,6 +1799,12 @@ export function DesktopApp({
   if (!quickPair && viewMode === "flow" && returningPairAnchor.current) {
     sessionFlowAnchorsRef.current.set(flowViewKey, returningPairAnchor.current);
     returningPairAnchor.current = null;
+  }
+  // Coming from another draft than the one the flow was left with, start at that draft instead of the old place.
+  if (viewMode === "flow" && enteringFlowRef.current) {
+    const { from, left } = enteringFlowRef.current;
+    enteringFlowRef.current = null;
+    if (from !== left && folderDocuments.some(document => document.id === from)) sessionFlowAnchorsRef.current.delete(flowViewKey);
   }
   const initialFlowAnchor = sessionFlowAnchorsRef.current.get(flowViewKey) ?? null;
   const activeFolderName =
@@ -2921,6 +2930,8 @@ export function DesktopApp({
       const showMode = () => {
         clearEditorNavigation();
         setQuickPair(undefined);
+        if (mode === "flow" && viewMode !== "flow") enteringFlowRef.current = { from: activeDocumentId, left: flowLeftWithRef.current };
+        else if (mode !== "flow") flowLeftWithRef.current = activeDocumentId;
         setViewMode(mode);
       };
       try {
@@ -2950,7 +2961,7 @@ export function DesktopApp({
         setWindowClosing(false);
       }
     },
-    [activeDocument, clearEditorNavigation, editorDisplayPreferences.autoDiscardClearedDrafts, editorDisplayPreferences.multiTabEnabled,
+    [activeDocument, activeDocumentId, clearEditorNavigation, editorDisplayPreferences.autoDiscardClearedDrafts, editorDisplayPreferences.multiTabEnabled,
       flushActiveDocument, flushFolderFlowViewStates, flushAll, quickPair, syncFromVault, viewMode]
   );
 
@@ -3474,8 +3485,9 @@ export function DesktopApp({
     if (!document || document.isDraft) return;
     setOrganizeError(null);
     setOrganizeTargetId(documentId);
+    setOrganizeOnPage(documentId === activeDocumentId && viewMode === "single" && !editorDisplayPreferences.quickIdeaMode);
     void openDocumentRelations(documentId);
-  }, [documentMap, openDocumentRelations]);
+  }, [documentMap, openDocumentRelations, activeDocumentId, viewMode, editorDisplayPreferences.quickIdeaMode]);
   const closeDocumentInfo = useCallback(() => {
     relationsRequestRef.current += 1;
     setOrganizeTargetId(null);
@@ -3484,6 +3496,11 @@ export function DesktopApp({
     setDocumentRelations([]);
     setRelationsError(null);
   }, []);
+
+  // Fields on the page go with the page; what was typed is kept as they leave.
+  const infoVisible = Boolean(organizeTargetId) && (!organizeOnPage ||
+    organizeTargetId === activeDocumentId && viewMode === "single" && !editorDisplayPreferences.quickIdeaMode);
+  useEffect(() => { if (organizeTargetId && !infoVisible) closeDocumentInfo(); }, [organizeTargetId, infoVisible, closeDocumentInfo]);
 
   const openRelatedDocument = useCallback(async (documentId: string) => {
     const document = documentMap.get(documentId);
@@ -5924,7 +5941,7 @@ export function DesktopApp({
             onEditTitle={openManualTitle}
             onOpenHistory={id => void openHistory(id)}
             onOrganize={openDocumentInfo}
-            onOpenAlone={quickPair ? undefined : id => { activateFromFlow(id); void changeViewMode("single"); }}
+            onOpenAlone={quickPair ? undefined : id => void activateFromFlow(id).then(() => changeViewMode("single"))}
             searchHitDocumentIds={overviewSearchHitDocumentIds}
             viewKey={flowViewKey}
             activeDocumentId={activeDocumentId}
@@ -6367,13 +6384,13 @@ export function DesktopApp({
           window.dispatchEvent(new Event("thoughtrail:focus-search"));
         }}
         onClose={() => setPaletteOpen(false)} />}
-      {organizeTargetId && documentMap.has(organizeTargetId) && (
+      {infoVisible && organizeTargetId && documentMap.has(organizeTargetId) && (
         <DocumentInfoPanel
           key={organizeTargetId}
           document={documentMap.get(organizeTargetId)!}
           documents={documents}
           anchor={infoAnchor}
-          slot={organizeTargetId === activeDocumentId && viewMode === "single" ? document.querySelector(`[data-properties-for="${CSS.escape(organizeTargetId)}"]`) : null}
+          slot={organizeOnPage ? document.querySelector(`[data-properties-for="${CSS.escape(organizeTargetId)}"]`) : null}
           folderName={id => folders.find(folder => folder.id === id)?.name}
           showTitle={organizeTargetId !== activeDocumentId}
           saving={organizeSaving}

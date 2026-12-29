@@ -6496,6 +6496,7 @@ body.is-document-reordering * {
 
 .flow-card:not(:hover, :focus-within, .is-active) .flow-card__meta:not(.has-labels),
 .flow-card:not(:hover, :focus-within, .is-active) .flow-card__meta > :not(.document-labels) { opacity: 0; }
+.flow-card:not(:hover, :focus-within, .is-active) .document-labels::before { opacity: 0; }
 
 .flow-card__meta {
   padding-top: 7px;
