@@ -223,6 +223,17 @@ describe("editor display preferences", () => {
     expect(stepEditorFontScale(1.02, 1)).toBe(1.1);
   });
 
+  it("moves an earlier version's untouched toolbar to the present default and keeps a chosen one", () => {
+    const hidden = (quickToolbarHidden: string[], extra = {}) => parseEditorDisplayPreferences(JSON.stringify({ quickToolbarHidden, ...extra })).quickToolbarHidden;
+    const present = DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden;
+    expect(hidden(["more", "pair"])).toEqual(present);
+    expect(hidden(["transfer", "more", "pair"])).toEqual(present);
+    expect(hidden(["organize", "history", "transfer", "more", "pair"])).toEqual(present);
+    expect(hidden(["ai", "more", "pair"])).toEqual(["more", "ai", "pair"]);
+    // Showing the flow button again leaves exactly an earlier default; from now on that is a choice.
+    expect(hidden(["transfer", "history", "organize", "more", "pair"], { toolbarRevision: 2 })).toEqual(["transfer", "history", "organize", "more", "pair"]);
+  });
+
   it("restores custom fonts and toolbar choices while rejecting malformed names and unknown items", () => {
     const preferences = parseEditorDisplayPreferences(JSON.stringify({ fontFamily: "custom", customFontName: "本机字体", quickToolbarHidden: ["ai", "ai", "unknown", "history"] }));
     expect(preferences.customFontName).toBe("本机字体");

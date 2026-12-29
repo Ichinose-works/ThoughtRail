@@ -15,7 +15,7 @@
 .private-vault-dialog h2 { margin: 0; }
 .private-vault-dialog label { display: inline-flex; align-items: center; gap: .4rem; }
 .private-vault-dialog button, .private-vault-dialog input, .private-vault-dialog select, .private-vault-dialog textarea {
-  font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--line); padding: .35rem .55rem; border-radius: .3rem;
+  font: inherit; color: inherit; background-color: var(--paper); border: 1px solid var(--line); padding: .35rem .55rem; border-radius: .3rem;
 }
 .private-vault-dialog button { cursor: pointer; }
 .private-vault-dialog input[type=checkbox] { width: auto; }
@@ -27,4 +27,4 @@
 .private-editor { flex: 1; display: grid; gap: .65rem; }
 .private-editor label { display: grid; }
 .private-editor textarea { resize: vertical; width: min(44rem, 54vw); min-height: 32vh; line-height: 1.65; box-sizing: border-box; }
-.private-vault-dialog [role=alert] { color: var(--danger, #a6382a); }
+.private-vault-dialog [role=alert] { color: var(--danger, var(--danger)); }

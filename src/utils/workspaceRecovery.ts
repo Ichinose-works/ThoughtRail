@@ -16,6 +16,8 @@ export interface WorkspaceRecovery {
   /** One-time creation handoff; ordinary workspace captures omit this field. */
   newDocumentFolderId?: string;
   pinnedIds: string[];
+  /** Places whose flow has a tab. Absent in records of earlier versions. */
+  flowPlaces?: string[];
   documentViews: DocumentViewState[];
   flowAnchor: { key: string; anchor: FlowViewAnchor } | null;
 }
@@ -25,12 +27,12 @@ export function workspaceForTargetDocument(workspace: WorkspaceRecovery | undefi
   if (!workspace || !documentId) return workspace;
   return { ...workspace, activeDocumentId: documentId, viewMode: "single",
     pinnedIds: workspace.display.multiTabEnabled ? [documentId] : [],
-    documentViews: workspace.documentViews.filter(view => view.documentId === documentId), flowAnchor: null };
+    documentViews: workspace.documentViews.filter(view => view.documentId === documentId), flowPlaces: [], flowAnchor: null };
 }
 export function workspaceForTargetFolder(workspace: WorkspaceRecovery | undefined, folderId: string | null): WorkspaceRecovery | undefined {
   if (!workspace || !folderId) return workspace;
   return { ...workspace, activeFolderId: folderId, lastOrdinaryFolderId: folderId,
-    newDocumentFolderId: folderId, activeDocumentId: null, pinnedIds: [], documentViews: [], flowAnchor: null };
+    newDocumentFolderId: folderId, activeDocumentId: null, pinnedIds: [], documentViews: [], flowPlaces: [], flowAnchor: null };
 }
 const validId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 2048;
 
@@ -60,6 +62,7 @@ export function parseWorkspaceRecovery(value: unknown): WorkspaceRecovery | unde
     activeDocumentId: item.activeDocumentId, activeFolderId: item.activeFolderId,
     ...(id(item.lastOrdinaryFolderId) ? { lastOrdinaryFolderId: item.lastOrdinaryFolderId } : {}),
     ...(id(item.newDocumentFolderId) ? { newDocumentFolderId: item.newDocumentFolderId } : {}),
+    ...(Array.isArray(item.flowPlaces) && item.flowPlaces.length <= 1000 && item.flowPlaces.every(id) ? { flowPlaces: [...new Set(item.flowPlaces)] } : {}),
     pinnedIds: [...new Set(item.pinnedIds)], documentViews: item.documentViews.map((view) => ({ ...view,
       scrollAnchor: parseEditorScrollAnchor(view.scrollAnchor) })),
     flowAnchor: parseWorkspaceFlowAnchor(item.flowAnchor)

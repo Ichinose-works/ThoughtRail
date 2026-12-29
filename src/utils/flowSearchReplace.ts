@@ -3,10 +3,18 @@ export interface FlowSearchDocument {
   body: string;
 }
 
+/** Editor positions: a Windows line break stored as two characters counts as one, as it does on screen. */
 export interface FlowSearchMatch {
   documentId: string;
   anchor: number;
   head: number;
+}
+
+/** What replacing one match does to the stored text, where a Windows line break is two characters. */
+export interface FlowSearchEdit {
+  from: number;
+  to: number;
+  insert: string;
 }
 
 export interface FlowReplacePlanItem {
@@ -18,71 +26,79 @@ export interface FlowReplacePlanItem {
 
 export interface FlowSearchPreview {
   matches: FlowSearchMatch[];
+  /** One for each match, in the same order. */
+  edits: FlowSearchEdit[];
   matchCount: number;
   affectedDocumentCount: number;
   replacements: FlowReplacePlanItem[];
+  /** The pattern is not a valid regular expression. */
+  invalid?: boolean;
 }
 
-function escapeRegularExpression(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export interface FlowSearchOptions {
+  caseSensitive?: boolean;
+  wholeWord?: boolean;
+  regexp?: boolean;
 }
+
+const WORD = /[\p{L}\p{N}_]/u;
+const wordBefore = (text: string, at: number) => WORD.test(Array.from(text.slice(Math.max(0, at - 2), at)).at(-1) ?? "");
+const wordAfter = (text: string, at: number) => WORD.test(String.fromCodePoint(text.codePointAt(at) ?? 32));
+
+function searchPattern(query: string, { caseSensitive, regexp }: FlowSearchOptions): RegExp | null {
+  try {
+    return new RegExp(regexp ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), `gmu${caseSensitive ? "" : "i"}${regexp ? "d" : ""}`);
+  } catch { return null; }
+}
+
+/** `$1` and `$&` stand for what was found, as in the single draft's own search. `found` reads it as it is stored. */
+const expand = (match: RegExpMatchArray, template: string, found: (range?: [number, number]) => string) => template.replace(/\$(?:([$&])|(\d{1,2}))/gu, (whole, sign, group) =>
+  sign === "$" ? "$" : sign === "&" ? found(match.indices![0]) : Number(group) && Number(group) < match.length ? found(match.indices![Number(group)]) : whole);
+
+export const applyFlowEdit = (body: string, { from, to, insert }: FlowSearchEdit) => body.slice(0, from) + insert + body.slice(to);
 
 export function buildFlowSearchPreview(
   documents: readonly FlowSearchDocument[],
   includedDocumentIds: ReadonlySet<string> | null,
   query: string,
   replacement: string,
-  caseSensitive: boolean,
+  options: FlowSearchOptions,
   selection?: { documentId: string; from: number; to: number }
 ): FlowSearchPreview {
-  if (!query) {
-    return {
-      matches: [],
-      matchCount: 0,
-      affectedDocumentCount: 0,
-      replacements: []
-    };
-  }
-
-  const flags = caseSensitive ? "gu" : "giu";
-  const pattern = escapeRegularExpression(query);
-  const matches: FlowSearchMatch[] = [];
-  const replacements: FlowReplacePlanItem[] = [];
+  const preview: FlowSearchPreview = { matches: [], edits: [], matchCount: 0, affectedDocumentCount: 0, replacements: [] };
+  if (!query) return preview;
+  const pattern = searchPattern(query, options);
+  if (!pattern) return { ...preview, invalid: true };
 
   for (const document of documents) {
     if (selection && selection.documentId !== document.id) continue;
     if (includedDocumentIds && !includedDocumentIds.has(document.id)) continue;
-    const expression = new RegExp(pattern, flags);
-    const documentMatches = [...document.body.matchAll(expression)].filter(match => !selection ||
-      (match.index >= selection.from && match.index + match[0].length <= selection.to));
-    if (documentMatches.length === 0) continue;
-
-    for (const match of documentMatches) {
-      const anchor = match.index ?? 0;
-      matches.push({
-        documentId: document.id,
-        anchor,
-        head: anchor + match[0].length
-      });
+    const { body } = document, text = body.replaceAll("\r\n", "\n"), edits: FlowSearchEdit[] = [];
+    // Searched as the editor shows it; each Windows break before a position moves it on by one in the stored text.
+    const breaks: number[] = [];
+    for (let at = body.indexOf("\r\n"); at >= 0; at = body.indexOf("\r\n", at + 2)) breaks.push(at - breaks.length);
+    const stored = (position: number) => {
+      let low = 0, high = breaks.length;
+      while (low < high) { const middle = (low + high) >> 1; if (breaks[middle] < position) low = middle + 1; else high = middle; }
+      return position + low;
+    };
+    const found = (range?: [number, number]) => range ? body.slice(stored(range[0]), stored(range[1])) : "";
+    for (const match of text.matchAll(pattern)) {
+      const anchor = match.index, head = anchor + match[0].length;
+      if (anchor === head) continue;
+      if (options.wholeWord && (wordBefore(text, anchor) && wordAfter(text, anchor) || wordBefore(text, head) && wordAfter(text, head))) continue;
+      if (selection && (anchor < selection.from || head > selection.to)) continue;
+      preview.matches.push({ documentId: document.id, anchor, head });
+      edits.push({ from: stored(anchor), to: stored(head), insert: options.regexp ? expand(match, replacement, found) : replacement });
     }
-    let newBody = document.body;
-    for (const match of [...documentMatches].reverse()) {
-      newBody = newBody.slice(0, match.index) + replacement + newBody.slice(match.index + match[0].length);
-    }
-    if (newBody !== document.body) {
-      replacements.push({
-        documentId: document.id,
-        expectedBody: document.body,
-        newBody,
-        matchCount: documentMatches.length
-      });
-    }
+    if (!edits.length) continue;
+    let from = 0;
+    const parts: string[] = [];
+    for (const edit of edits) { preview.edits.push(edit); parts.push(body.slice(from, edit.from), edit.insert); from = edit.to; }
+    const newBody = parts.join("") + body.slice(from);
+    if (newBody !== body) preview.replacements.push({ documentId: document.id, expectedBody: body, newBody, matchCount: edits.length });
   }
-
-  return {
-    matches,
-    matchCount: matches.length,
-    affectedDocumentCount: replacements.length,
-    replacements
-  };
+  preview.matchCount = preview.matches.length;
+  preview.affectedDocumentCount = preview.replacements.length;
+  return preview;
 }

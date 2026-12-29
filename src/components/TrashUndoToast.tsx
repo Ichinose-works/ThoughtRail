@@ -1,16 +1,18 @@
+import { Icon } from "./Icon";
 interface TrashUndoToastProps {
   titles?: readonly string[];
   message?: string;
   busyMessage?: string;
   actionLabel?: string;
+  shortcut?: string;
   busy: boolean;
-  onUndo: () => void;
+  onUndo?: () => void;
   onDismiss: () => void;
 }
 
 export function trashUndoMessage(titles: readonly string[]): string {
   if (titles.length === 0) return "文档已移入回收站";
-  if (titles.length === 1) return `“${titles[0]}”已移入回收站`;
+  if (titles.length === 1) return `《${titles[0]}》已移入回收站`;
   return `${titles.length} 篇文档已移入回收站`;
 }
 
@@ -19,6 +21,7 @@ export function TrashUndoToast({
   message,
   busyMessage = "正在撤销…",
   actionLabel = "撤销",
+  shortcut,
   busy,
   onUndo,
   onDismiss
@@ -26,11 +29,11 @@ export function TrashUndoToast({
   return (
     <div className="trash-undo-toast" role="status" aria-live="polite">
       <span>{busy ? busyMessage : message ?? trashUndoMessage(titles)}</span>
-      <button type="button" className="trash-undo-toast__undo" disabled={busy} onClick={onUndo}>
+      {onUndo && <button type="button" className="trash-undo-toast__undo" title={shortcut} disabled={busy} onClick={onUndo}>
         {actionLabel}
-      </button>
-      <button type="button" aria-label="关闭回收提示" disabled={busy} onClick={onDismiss}>
-        ×
+      </button>}
+      <button type="button" aria-label="关闭提示" disabled={busy} onClick={onDismiss}>
+        <Icon name="close" size={16} />
       </button>
     </div>
   );

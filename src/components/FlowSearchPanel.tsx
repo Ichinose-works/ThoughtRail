@@ -1,12 +1,17 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FloatingSearchPanel } from "./FloatingSearchPanel";
+import { Icon } from "./Icon";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import type { ThoughtDocument } from "../types";
+import { markSearchMatches, resetSearchHit, sameMatch, searchStepBase, seekSearchHit, shownSearchHit, subscribeSearchHit, unmarkSearchHit } from "../searchHit";
+import { ask } from "./AskDialog";
 import { captureDocumentSearchSelection, clearExpectedSearchReplacement, expectSelectionSearchReplacement,
   listenSelectionSearch, type SearchSelectionRange } from "../selectionSearch";
 import {
+  applyFlowEdit,
   buildFlowSearchPreview,
   type FlowReplacePlanItem,
+  type FlowSearchOptions,
   type FlowSearchMatch
 } from "../utils/flowSearchReplace";
 
@@ -23,6 +28,7 @@ interface FlowSearchPanelProps {
   onClose: () => void;
   onReplaceExpandedChange: (expanded: boolean) => void;
   onReveal: (match: FlowSearchMatch) => void;
+  onHitsChange?: (documentIds: string[]) => void;
   onReplaceAll: (
     replacements: readonly FlowReplacePlanItem[],
     matchCount: number
@@ -42,18 +48,19 @@ export function FlowSearchPanel({
   onClose,
   onReplaceExpandedChange,
   onReveal,
+  onHitsChange,
   onReplaceAll
 }: FlowSearchPanelProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [replacement, setReplacement] = useState("");
-  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [options, setOptions] = useState<FlowSearchOptions>({});
   const [scope, setScope] = useState<"selected" | "all" | "text">("all");
   const [selectionScope, setSelectionScope] = useState<{ documentId: string; range: SearchSelectionRange | null } | null>(null);
   const activeIdRef = useRef(activeDocumentId);
   activeIdRef.current = activeDocumentId;
-  const [currentMatchIndex, setCurrentMatchIndex] = useState(-1);
+  const hit = useSyncExternalStore(subscribeSearchHit, shownSearchHit);
   const visibleDocumentIds = useMemo(
     () => new Set(documents.map((document) => document.id)),
     [documents]
@@ -73,14 +80,26 @@ export function FlowSearchPanel({
       includedDocumentIds,
       query,
       replacement,
-      caseSensitive,
+      options,
       scope === "text" && selectionScope?.range ? { documentId: selectionScope.documentId, ...selectionScope.range } : undefined
     ),
-    [caseSensitive, documents, includedDocumentIds, query, replacement, scope, selectionScope]
+    [options, documents, includedDocumentIds, query, replacement, scope, selectionScope]
   );
+
+  const hitDocumentIds = useMemo(() => [...new Set(preview.matches.map(match => match.documentId))], [preview.matches]);
+  // Every match is marked in the cards on screen, and the overview shows which documents have any.
+  useEffect(() => {
+    onHitsChange?.(open ? hitDocumentIds : []);
+    markSearchMatches(open ? preview.matches : []);
+  }, [open, preview.matches]);
+  useEffect(() => () => { markSearchMatches([]); onHitsChange?.([]); }, []);
+
+  const currentMatchIndex = useMemo(() => hit ? preview.matches.findIndex(match => sameMatch(match, hit)) : -1, [hit, preview.matches]);
+  useEffect(() => { if (hit && currentMatchIndex < 0) unmarkSearchHit(); }, [hit, currentMatchIndex]);
 
   useEffect(() => {
     if (!open) return;
+    resetSearchHit();
     setScope(selectedIdsInFlow.length > 0 ? "selected" : "all");
     setSelectionScope(activeDocumentId ? { documentId: activeDocumentId,
       range: captureDocumentSearchSelection(activeDocumentId).range } : null);
@@ -94,11 +113,28 @@ export function FlowSearchPanel({
     if (!open) return;
     setSelectionScope(current => current && current.documentId !== activeDocumentId ? { ...current, range: null } : current);
   }, [activeDocumentId, open]);
+  const takeRange = () => {
+    const documentId = activeIdRef.current;
+    const range = documentId ? captureDocumentSearchSelection(documentId).range : null;
+    if (documentId && range) setSelectionScope({ documentId, range });
+  };
+  // Without a range, the next passage the author selects in a card becomes it. A range lost to an
+  // outside change is not replaced by whatever the editor still has selected.
+  const awaitingRange = open && scope === "text" && !selectionScope?.range;
+  useEffect(() => {
+    if (!awaitingRange) return;
+    const capture = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.(".flow-card")) requestAnimationFrame(takeRange);
+    };
+    window.addEventListener("pointerup", capture);
+    window.addEventListener("keyup", capture);
+    return () => { window.removeEventListener("pointerup", capture); window.removeEventListener("keyup", capture); };
+  }, [awaitingRange]);
 
   useEffect(() => {
     if (!open || !focusRequest) return;
     const frame = requestAnimationFrame(() => {
-      const target = focusRequest.action === "replace"
+      const target = focusRequest.action === "replace" && searchInputRef.current?.value
         ? replaceInputRef.current
         : searchInputRef.current;
       target?.focus();
@@ -107,33 +143,61 @@ export function FlowSearchPanel({
     return () => cancelAnimationFrame(frame);
   }, [focusRequest?.requestId, open]);
 
-  useEffect(() => {
-    setCurrentMatchIndex((current) => {
-      if (preview.matches.length === 0) return -1;
-      return Math.min(Math.max(current, 0), preview.matches.length - 1);
-    });
-  }, [preview.matches]);
+  function chooseScope(next: typeof scope) {
+    setScope(next);
+    if (next === "text" && !selectionScope?.range) takeRange();
+    resetSearchHit();
+  }
 
-  function revealRelativeMatch(direction: -1 | 1) {
-    if (preview.matches.length === 0) return;
-    const nextIndex = currentMatchIndex < 0
-      ? direction > 0 ? 0 : preview.matches.length - 1
-      : (currentMatchIndex + direction + preview.matches.length) % preview.matches.length;
-    setCurrentMatchIndex(nextIndex);
-    onReveal(preview.matches[nextIndex]);
+  /** `from` is where the text just put in ends, so that a match inside it is not taken for the next one. */
+  function revealRelativeMatch(direction: -1 | 1, from?: { documentId: string; anchor: number }) {
+    const { matches } = preview;
+    if (matches.length === 0) return;
+    const visited = from ? null : searchStepBase(), base = from ?? visited;
+    let nextIndex = visited ? matches.findIndex(match => sameMatch(match, visited)) : -1;
+    if (nextIndex >= 0) nextIndex += direction;
+    else {
+      // The match is gone from the results, or none was visited yet: go on from where it was.
+      const rank = new Map(documents.map((document, index) => [document.id, index]));
+      const found = base ? matches.findIndex(match =>
+        (rank.get(match.documentId)! - (rank.get(base.documentId) ?? -1) || match.anchor - base.anchor) >= 0) : 0;
+      const after = found < 0 ? matches.length : found;
+      nextIndex = direction > 0 ? after : after - 1;
+    }
+    const next = matches[(nextIndex + matches.length) % matches.length];
+    seekSearchHit(next);
+    onReveal(next);
+  }
+
+  // One at a time: swap the match in view, then go on to the next once the text has caught up.
+  const advanceFrom = useRef<{ matches: readonly FlowSearchMatch[]; documentId: string; anchor: number } | null>(null);
+  useEffect(() => {
+    if (busy || !advanceFrom.current || advanceFrom.current.matches === preview.matches) return;
+    const from = advanceFrom.current;
+    advanceFrom.current = null;
+    revealRelativeMatch(1, from);
+  }, [preview.matches, busy]);
+  async function replaceCurrent() {
+    const match = preview.matches[currentMatchIndex], edit = preview.edits[currentMatchIndex], doc = match && documents.find(item => item.id === match.documentId);
+    if (busy || !preview.matches.length) return;
+    if (!match || !doc) { revealRelativeMatch(1); return; }
+    const newBody = applyFlowEdit(doc.body, edit);
+    if (newBody === doc.body) { revealRelativeMatch(1); return; }
+    if (scope === "text") expectSelectionSearchReplacement(doc.id, doc.body, newBody, [{ from: match.anchor, to: match.head, insert: edit.insert }]);
+    advanceFrom.current = { matches: preview.matches, documentId: doc.id, anchor: match.anchor + edit.insert.replace(/\r\n?/g, "\n").length };
+    let done: void | boolean = false;
+    try { done = await onReplaceAll([{ documentId: doc.id, expectedBody: doc.body, newBody, matchCount: 1 }], 1); } catch { /* The panel shows why. */ }
+    if (done === false) { advanceFrom.current = null; clearExpectedSearchReplacement(doc.id); }
   }
 
   async function requestReplaceAll() {
     if (preview.replacements.length === 0 || busy) return;
     const replacementCount = preview.replacements.reduce((total, item) => total + item.matchCount, 0);
-    const accepted = window.confirm(
-      `将在当前一图流范围内替换 ${replacementCount} 处，影响 ${preview.affectedDocumentCount} 篇文档。每篇原文都会写入正文历史，是否继续？`
-    );
-    if (!accepted) return;
+    if (!await ask({ title: `替换 ${preview.affectedDocumentCount} 篇中的 ${replacementCount} 处？`, detail: "原文会先存入历史。", confirm: "全部替换" })) return;
     if (scope === "text") for (const item of preview.replacements) {
       expectSelectionSearchReplacement(item.documentId, item.expectedBody, item.newBody,
-        preview.matches.filter(match => match.documentId === item.documentId)
-          .map(match => ({ from: match.anchor, to: match.head, insert: replacement })));
+        preview.matches.flatMap((match, index) => match.documentId === item.documentId
+          ? [{ from: match.anchor, to: match.head, insert: preview.edits[index].insert }] : []));
     }
     try {
       const result = await onReplaceAll(preview.replacements, replacementCount);
@@ -147,7 +211,7 @@ export function FlowSearchPanel({
     <FloatingSearchPanel open={open} title="一图流搜索替换" replaceExpanded={replaceExpanded}
       onReplaceExpandedChange={onReplaceExpandedChange} onClose={onClose}
       onReady={() => {
-        const field = focusRequest?.action === "replace" ? replaceInputRef.current : searchInputRef.current;
+        const field = focusRequest?.action === "replace" && searchInputRef.current?.value ? replaceInputRef.current : searchInputRef.current;
         field?.focus(); field?.select();
       }}>
     <section
@@ -161,10 +225,10 @@ export function FlowSearchPanel({
           autoComplete="off"
           value={query}
           aria-label="搜索当前一图流"
-          placeholder="搜索当前一图流"
+          placeholder="查找"
           onChange={(event) => {
             setQuery(event.target.value);
-            setCurrentMatchIndex(-1);
+            resetSearchHit();
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -173,51 +237,24 @@ export function FlowSearchPanel({
             }
           }}
         />
-        <button type="button" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(-1)}>
-          上一个
-        </button>
-        <button type="button" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(1)}>
-          下一个
-        </button>
-        <span className="flow-search-panel__count" aria-live="polite">
-          {!query ? "请输入查找内容" : scope === "text" && !selectionScope?.range ? "选区已失效" : preview.matches.length === 0
-            ? "没有匹配"
-            : `${Math.max(0, currentMatchIndex) + 1} / ${preview.matchCount} 处`}
+        {([["caseSensitive", "Aa", "区分大小写"], ["regexp", ".*", "正则表达式"], ["wholeWord", "词", "全词匹配"]] as const).map(([key, sign, label]) =>
+          <label className="search-toggle" key={key} title={label}><input type="checkbox" checked={!!options[key]}
+            onChange={event => { const checked = event.target.checked; setOptions(current => ({ ...current, [key]: checked })); resetSearchHit(); }} />
+            <b aria-hidden="true" className={key === "wholeWord" ? "is-word" : undefined}>{sign}</b><span>{label}</span></label>)}
+        <select aria-label="查找范围" value={scope} onChange={event => chooseScope(event.target.value as typeof scope)}>
+          <option value="all">全部 {documents.length} 篇</option>
+          <option value="selected" disabled={selectedIdsInFlow.length === 0}>选中 {selectedIdsInFlow.length} 篇</option>
+          <option value="text">仅选区</option>
+        </select>
+        <span className="flow-search-panel__count" role="status">
+          {scope === "text" && !selectionScope?.range ? "在正文里选中一段"
+            : scope === "selected" && selectedIdsInFlow.length === 0 ? "没有选中文档" : !query ? ""
+            : preview.invalid ? "正则有误"
+            : preview.matches.length === 0 ? "没有匹配"
+            : `${currentMatchIndex < 0 ? `${preview.matchCount} 处` : `${currentMatchIndex + 1} / ${preview.matchCount}`} · ${hitDocumentIds.length} 篇`}
         </span>
-      </div>
-
-      <div className="flow-search-panel__options">
-        <label><input type="radio" name="flow-search-scope" checked={scope === "text"}
-          disabled={scope !== "text" && !selectionScope?.range} onChange={() => setScope("text")} />仅选区（当前卡片）</label>
-        <label>
-          <input
-            type="radio"
-            name="flow-search-scope"
-            checked={scope === "selected"}
-            disabled={selectedIdsInFlow.length === 0}
-            onChange={() => setScope("selected")}
-          />
-          仅选中文档（{selectedIdsInFlow.length}）
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="flow-search-scope"
-            checked={scope === "all"}
-            onChange={() => setScope("all")}
-          />
-          当前一图流全部（{documents.length}）
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={caseSensitive}
-            onChange={(event) => setCaseSensitive(event.target.checked)}
-          />
-          区分大小写
-        </label>
-        <span>{query && preview.matchCount ? `${preview.matchCount} 处 · ${new Set(preview.matches.map(match => match.documentId)).size} 篇` : ""}</span>
-        {scope === "text" && !selectionScope?.range && <span role="status">选区已失效，请重新选择后打开查找</span>}
+        <button type="button" className="icon-button" aria-label="上一个" title="上一个（Shift+Enter）" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(-1)}><Icon name="arrowUp" /></button>
+        <button type="button" className="icon-button" aria-label="下一个" title="下一个（Enter）" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(1)}><Icon name="arrowDown" /></button>
       </div>
 
       {replaceExpanded && (
@@ -230,15 +267,15 @@ export function FlowSearchPanel({
             placeholder="替换为"
             onChange={(event) => setReplacement(event.target.value)}
           />
+          {/* Stays enabled while it works: losing the focus would send the next match to the text instead of here. */}
+          <button type="button" disabled={preview.replacements.length === 0} onClick={() => void replaceCurrent()}>替换</button>
           <button
             type="button"
-            className="is-primary"
             disabled={preview.replacements.length === 0 || busy}
             onClick={requestReplaceAll}
           >
-            {busy ? "正在安全替换…" : "全部替换"}
+            {busy ? "正在替换…" : "全部替换"}
           </button>
-          <span className="flow-search-panel__safety">执行前确认；整批失败时不会保留部分修改</span>
         </div>
       )}
       {error ? <div className="flow-search-panel__message is-error" role="alert">{error}</div>

@@ -7,6 +7,7 @@ import { FileReferenceMenu } from "./FileReferenceMenu";
 import { hasSnapshotContent } from "../services/fileSnapshots";
 import { listenForVaultChanges } from "../services/windowing";
 import { onDocumentHidden, resourceEditorOwner } from "../services/privatePanel";
+import { Icon } from "./Icon";
 
 /** One modal in the owning webview; all opens/updates require a distinct user action. */
 export function FileReferenceDialog() {
@@ -120,7 +121,7 @@ export function FileReferenceDialog() {
     <button type="button" role="menuitem" disabled={busy || !snapshot?.sourcePath} onClick={() => menuAction(() => revealFileSnapshot(snapshot!.id))}>在资源管理器中定位原文件</button>
     <button type="button" role="menuitem" ref={moreTrigger} aria-haspopup="menu" aria-expanded={more}
       aria-controls={more ? moreId : undefined} disabled={pending.current} onClick={() => setMore(!more)}>
-      <span>更多…</span><span aria-hidden="true">{more ? "‹" : "›"}</span>
+      <span>更多…</span><Icon name={more ? "chevronLeft" : "chevronRight"} size={14} />
     </button>
     <div className="sidebar-context-menu__separator" />
     <button type="button" role="menuitem" disabled={!request.deleteObject || pending.current} onClick={() => menuAction(async () => request.deleteObject?.())}>删除此处文件引用</button>
@@ -138,7 +139,7 @@ export function FileReferenceDialog() {
   return createPortal(<div className="dialog-backdrop" onMouseDown={close}>
     <section ref={dialog} className="vault-dialog file-reference-dialog" role="dialog" aria-modal="true" aria-labelledby="file-reference-title" onMouseDown={event => event.stopPropagation()}>
       <header className="vault-dialog__header"><h2 id="file-reference-title">{request.snapshotId ? "文件引用与快照" : "插入文件引用"}</h2>
-        <button className="dialog-close" aria-label="关闭文件引用" disabled={busy} onClick={close}>×</button></header>
+        <button className="dialog-close" aria-label="关闭文件引用" disabled={busy} onClick={close}><Icon name="close" size={18} /></button></header>
       {snapshot && <><strong>{snapshot.fileName}</strong><dl><dt>源文件</dt><dd>{snapshot.sourcePath || "库内文本附件"}</dd>
         <dt>记录时间</dt><dd>{new Date(snapshot.createdAt).toLocaleString()}</dd><dt>{hasSnapshotContent(snapshot) ? "快照大小" : "原件记录大小"}</dt><dd>{snapshot.sizeBytes.toLocaleString()} 字节</dd></dl>
         <div className="transfer-actions"><button className="secondary-dialog-action" disabled={busy} onClick={() => run(async () => {
@@ -147,9 +148,9 @@ export function FileReferenceDialog() {
           {snapshot.sourcePath && hasSnapshotContent(snapshot) && <button className="secondary-dialog-action" disabled={busy} onClick={() => run(async () => {
             await openFileSnapshot(snapshot.id, true); setNotice("已打开快照的临时副本；编辑不会自动回写库内快照。");
           })}>打开快照</button>}</div></>}
-      {snapshot?.sourcePath && <p role="status">{!hasSnapshotContent(snapshot) ? (snapshot.contentState === "released" ? "仅链接原文件：快照内容已主动释放，历史保留引用与原路径。" : "仅链接原文件：超过快照阈值，未复制文件内容。") : !comparison ? "正在比对原件与快照…" : comparison.status === "equal" ? "原件与快照内容一致" : comparison.status === "changed" ? "原件内容已变化，库内快照保持不变" : `无法检查：${comparison.reason}`}</p>}
+      {snapshot?.sourcePath && <p role="status">{!hasSnapshotContent(snapshot) ? (snapshot.contentState === "released" ? "仅链接原文件：快照内容已主动释放，历史保留引用与原路径。" : "仅链接原文件：超过快照大小上限，未复制文件内容。") : !comparison ? "正在比对原件与快照…" : comparison.status === "equal" ? "原件与快照内容一致" : comparison.status === "changed" ? "原件内容已变化，库内快照保持不变" : `无法检查：${comparison.reason}`}</p>}
       {request.editSource && <button className="secondary-dialog-action" disabled={busy} onClick={() => { request.editSource?.(); close(); }}>编辑引用源码</button>}
-      <p>{snapshot && !hasSnapshotContent(snapshot) ? "原件移动或删除后需要找回原文件；备份不会复制该外部文件，也不会自动补建快照。" : "文件超过设置中的阈值时只链接原文件。已有快照不会随源文件变化自动更新；编辑临时副本不会回写快照。"}</p>
+      <p>{snapshot && !hasSnapshotContent(snapshot) ? "原件移动或删除后需要找回原文件；备份不会复制该外部文件，也不会自动补建快照。" : "文件超过设置中的快照大小上限时只链接原文件。已有快照不会随源文件变化自动更新；编辑临时副本不会回写快照。"}</p>
       {(!snapshot || (snapshot.sourcePath && hasSnapshotContent(snapshot))) && <div className="transfer-actions"><button className="primary-dialog-action" disabled={busy || Boolean(request.snapshotId && !snapshot)} onClick={save}>
         {snapshot ? "从原文件更新快照" : "选择本地文件…"}</button></div>}
       {busy && <p role="status">正在处理文件，请稍候…</p>}

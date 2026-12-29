@@ -5,6 +5,7 @@ import { EditorDisplayDialog } from "../../src/components/EditorDisplayDialog";
 import { ShortcutSettingsDialog } from "../../src/components/ShortcutSettingsDialog";
 import { AiSettingsDialog } from "../../src/components/AiSettingsDialog";
 import { BackupDialog } from "../../src/components/BackupDialog";
+import { WritingSettings } from "../../src/components/WritingSettings";
 import { DEFAULT_EDITOR_DISPLAY_PREFERENCES } from "../../src/utils/editorDisplayPreferences";
 import { DEFAULT_SHORTCUT_PREFERENCES } from "../../src/utils/shortcutPreferences";
 import { DEFAULT_OLLAMA_SETTINGS } from "../../src/utils/aiSettings";
@@ -23,6 +24,17 @@ function Fixture({ initial, theme }: { initial: AppSettingsSection | null; theme
   const themePreferences = THEME_PRESETS[theme].colors;
   return <div style={themeCssVariables(themePreferences)}>
     <AppSettingsDialog activeSection={section} editorPreferences={preferences}
+      writing={<WritingSettings preferences={preferences} onChange={setPreferences} />}
+      writingMore={<WritingSettings more preferences={preferences} onChange={setPreferences} />}
+      backup={<BackupDialog embedded
+        backups={Array.from({ length: 12 }, (_, i) => ({ id: String(i), kind: "migration" as const,
+          createdAt: 1788652800000, documentCount: 10000, assetCount: 1000, sizeBytes: 5000000,
+          assetSizeBytes: 1000000, schemaVersion: 22, databaseSha256: longValue, periodKey: 20260906,
+          fileName: longValue, assetDirectory: null, assetManifestSha256: null }))}
+        loading={false} creating={false} verifyingId={null} warning={`备份提醒 ${longValue}`} error={null}
+        lastDrill={{ backupId: "0", valid: false, message: `演练反馈 ${longValue}`, documentCount: null, schemaVersion: null }} libraryExportBusy={false}
+        libraryExportReport={null} libraryExportError={`导出反馈 ${longValue}`}
+        onClose={back} onCreate={noop} onVerify={noop} onOpenDirectory={noop} onExportLibrary={noop} />}
       themePreferences={themePreferences} shortcuts={DEFAULT_SHORTCUT_PREFERENCES}
       aiStatus={longValue} aiHasError backupWarning={`备份提醒 ${longValue}`} documentCount={10000}
       vaultPath={`C:\\验收\\${longValue}\\测试.idea-vault`} libraryName={longValue}
@@ -47,15 +59,6 @@ function Fixture({ initial, theme }: { initial: AppSettingsSection | null; theme
         onProtectedTermsChange={noop} onRefresh={noop} onRefreshCloudModels={noop}
         onSaveCloudCredential={async () => false} onDeleteCloudCredential={async () => false}
         onRefreshEmbeddingIndex={noop} onRebuildEmbeddingIndex={noop} onDeleteEmbeddingIndex={noop} onClose={back} />}
-      {section === "backup" && <BackupDialog embedded
-        backups={Array.from({ length: 12 }, (_, i) => ({ id: String(i), kind: "migration" as const,
-          createdAt: 1788652800000, documentCount: 10000, assetCount: 1000, sizeBytes: 5000000,
-          assetSizeBytes: 1000000, schemaVersion: 22, databaseSha256: longValue, periodKey: 20260906,
-          fileName: longValue, assetDirectory: null, assetManifestSha256: null }))}
-        loading={false} creating={false} verifyingId={null} warning={`备份提醒 ${longValue}`} error={null}
-        lastDrill={{ backupId: "0", valid: false, message: `演练反馈 ${longValue}`, documentCount: null, schemaVersion: null }} libraryExportBusy={false}
-        libraryExportReport={null} libraryExportError={`导出反馈 ${longValue}`}
-        onClose={back} onCreate={noop} onVerify={noop} onOpenDirectory={noop} onExportLibrary={noop} />}
     </AppSettingsDialog>
   </div>;
 }

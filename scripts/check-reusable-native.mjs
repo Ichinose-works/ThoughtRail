@@ -219,9 +219,9 @@ async function readBack(page, folder, expectedNames = {}) {
 function ui(page) {
   const button = name => page.getByRole('button', { name, exact: true });
   const tree = page.getByRole('region', { name: '想法库文件树' });
-  const search = page.getByRole('textbox', { name: '搜索想法', exact: true });
+  const search = page.getByRole('textbox', { name: '搜索文档', exact: true });
   const field = page.getByRole('combobox', { name: '搜索字段' });
-  const whole = page.getByRole('checkbox', { name: '全库', exact: true });
+  const whole = page.getByRole('combobox', { name: '搜索范围' });
   const scope = page.locator('.sidebar-search-scope');
   const results = page.getByRole('region', { name: '全库搜索结果' });
   const folder = id => tree.locator(`[data-reorder-id="${id}"] .folder-row`).first();
@@ -231,7 +231,6 @@ function ui(page) {
   const body = sample => page.getByRole('textbox', { name: sample.title + ' 正文', exact: true });
   const enterFolder = async id => {
     const target = folder(id);
-    if (!(await target.evaluate(element => element.classList.contains('is-active')))) await target.click();
     if ((await target.getAttribute('aria-expanded')) === 'false') await target.click();
     assert.equal(await target.getAttribute('aria-expanded'), 'true');
   };
@@ -241,7 +240,7 @@ function ui(page) {
     await heading(sample).waitFor();
   };
   const searchBody = async () => {
-    if (!(await search.isVisible())) await button('搜索资料库').click();
+    if (!(await search.isVisible())) await page.keyboard.press('Control+Shift+F');
     await field.selectOption('body');
   };
   return { button, tree, search, field, whole, scope, results, folder, row, result, heading, body, enterFolder, open, searchBody };
@@ -299,7 +298,7 @@ async function searchLong(page, controls) {
   assert.ok(max > 900, 'The opening and ending cannot already fit in one viewport');
   await open(proposal);
   await searchBody();
-  await whole.check();
+  await whole.selectOption('library');
   await search.fill(ending);
   await result(long).click();
   const last = await hitInViewport(page, ending, long);
@@ -314,17 +313,17 @@ async function searchLong(page, controls) {
   await body(long).press('Control+End');
   await readingPosition(page, max);
   await search.fill('');
-  await whole.uncheck();
+  await whole.selectOption('here');
   await search.press('Escape');
   await open(proposal);
   await searchBody();
-  await whole.check();
+  await whole.selectOption('library');
   await search.fill(opening);
   await result(long).click();
   const first = await hitInViewport(page, opening, long);
   await screenshot(page, 'long-opening-hit');
   await search.fill('');
-  await whole.uncheck();
+  await whole.selectOption('here');
   await search.press('Escape');
 
   const before = await leaveLongAtReadingPosition(page, controls);
@@ -339,11 +338,12 @@ async function searchLong(page, controls) {
 }
 
 async function searchScopes(page, controls, fixtureFolder) {
-  const { button, enterFolder, folder, result, results, row, scope, search, searchBody, whole } = controls;
-  await enterFolder('inbox');
+  const { button, enterFolder, folder, open, result, results, row, scope, search, searchBody, whole } = controls;
+  // 「当前范围」 is the open document's folder.
+  await open(purchase);
   await searchBody();
-  await scope.getByText('未整理', { exact: true }).waitFor();
-  assert.equal(await whole.isChecked(), false);
+  await scope.getByText('未整理', { exact: true }).waitFor({ state: 'attached' });
+  await whole.selectOption('here');
   await search.fill(localTerm);
   await row(purchase).getByText(localTerm, { exact: true }).waitFor();
   await row(proposal).waitFor({ state: 'hidden' });
@@ -356,14 +356,16 @@ async function searchScopes(page, controls, fixtureFolder) {
   await page.getByText('此范围内没有匹配文档', { exact: true }).waitFor();
   await button('搜全库').click();
   assert.equal(await search.inputValue(), ending);
-  assert.equal(await whole.isChecked(), true);
+  assert.equal(await whole.inputValue(), 'library');
   assert.equal(await search.evaluate(el => el === document.activeElement), true);
-  await scope.getByText('全库 · ' + name, { exact: true }).waitFor();
+  assert.ok((await scope.textContent()).includes('全库 · ' + name));
   await result(long).getByText(ending, { exact: true }).waitFor();
   await screenshot(page, 'whole-library-result');
   await search.fill(absent);
   await page.getByText('整个想法库中没有匹配文档', { exact: true }).waitFor();
-  await whole.uncheck();
+  await search.fill('');
+  await open(long);
+  await whole.selectOption('here');
   await enterFolder(fixtureFolder.id);
   await folder(fixtureFolder.id).click();
   assert.equal(await folder(fixtureFolder.id).getAttribute('aria-expanded'), 'false');
@@ -400,7 +402,7 @@ async function checkSearchScroll(page, controls, scrollFolder) {
   await settled(page);
   const before = await offset();
   await screenshot(page, 'sidebar-scroll-before-search');
-  await whole.check();
+  await whole.selectOption('library');
   const afterCheckingWhole = await offset();
   await search.fill(ending);
   await result(long).waitFor();
@@ -427,21 +429,22 @@ async function checkSearchScroll(page, controls, scrollFolder) {
 }
 
 async function searchFlow(page, controls) {
-  const { button, enterFolder, field, result, row, search, searchBody, whole } = controls;
-  await enterFolder('inbox');
+  const { button, field, open, result, row, search, searchBody, whole } = controls;
+  await open(purchase);
   await searchBody();
+  await whole.selectOption('here');
   await search.fill(localTerm);
   await row(purchase).getByText(localTerm, { exact: true }).waitFor();
   await row(purchase).click();
   await hitInViewport(page, localTerm, purchase);
   await search.fill('');
-  await button('一图流').click();
+  await page.locator('.document-flow').click();
   const flow = page.getByRole('main', { name: '一图流编辑', exact: true });
   await flow.waitFor();
   await search.fill(ending);
   await page.getByText('此范围内没有匹配文档', { exact: true }).waitFor();
   assert.equal(await flow.locator('.flow-card').count(), 0);
-  assert.equal(await whole.isChecked(), false);
+  await whole.selectOption('here');
   await screenshot(page, 'flow-local-zero');
   await page.evaluate(() => {
     const monitor = { frames: 0, loadingFrames: 0, blankFrames: 0, done: false };
@@ -494,9 +497,9 @@ async function searchFlow(page, controls) {
   await search.fill(ending);
   await flow.locator('.flow-card').waitFor();
   await result(long).waitFor();
-  await button('单篇').click();
+  await page.getByRole('button', { name: /^关闭一图流/ }).click();
   await search.fill('');
-  await whole.uncheck();
+  await whole.selectOption('here');
   await search.press('Escape');
   return { position, subsequentInputStayedInSearch: true };
 }
@@ -508,7 +511,7 @@ async function renameSidebar(page, controls, fixtureFolder) {
   const expectedNames = {};
   const cases = [
     { row: folder(fixtureFolder.id), id: fixtureFolder.id, name: fixtureFolder.name, action: '重命名', photo: 'dark-folder-rename' },
-    { row: row(purchase), id: purchase.id, name: purchase.title, action: '修改标题', photo: 'dark-document-rename' },
+    { row: row(purchase), id: purchase.id, name: purchase.title, action: '重命名', photo: 'dark-document-rename' },
   ];
   const checks = [];
   for (const item of cases) {

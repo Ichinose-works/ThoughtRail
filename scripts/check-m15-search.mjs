@@ -24,8 +24,8 @@ try {
   for (const mode of ["single", "quick", "flow"]) {
     await page.evaluate(mode => window.searchProbe.reset(mode), mode); await frames();
     await page.evaluate(() => { const view = window.searchProbe.view(); view.dispatch({ selection: { anchor: 14, head: 7 } }); view.focus(); window.searchProbe.open(); }); await frames();
-    const scope = mode === "flow" ? page.getByRole("radio", { name: "仅选区（当前卡片）" }) : page.getByRole("checkbox", { name: "仅选区", exact: true });
-    await scope.check();
+    if (mode === "flow") await page.getByRole("combobox", { name: "查找范围" }).selectOption({ label: "仅选区" });
+    else await page.getByRole("checkbox", { name: "仅选区", exact: true }).check();
     const find = mode === "flow" ? page.getByRole("searchbox", { name: "搜索当前一图流" }) : page.locator(".single-search-content input[name=search]");
     const replace = mode === "flow" ? page.getByRole("textbox", { name: "替换为" }) : page.locator(".single-search-content input[name=replace]");
     await find.fill("cat"); await replace.fill("dogs");
@@ -39,7 +39,7 @@ try {
     await panel.getByRole("button", { name: "全部替换", exact: true }).click(); await frames();
     assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].body), "cat xx X X yy cat");
     await page.evaluate(() => window.searchProbe.external()); await frames();
-    assert.ok((await panel.textContent()).includes("选区已失效"));
+    assert.ok((await panel.textContent()).includes(mode === "flow" ? "在正文里选中一段" : "选区已失效"));
     await find.fill("cat");
     const button = panel.getByRole("button", { name: "全部替换", exact: true });
     if (await button.isEnabled()) await button.click();
@@ -79,7 +79,7 @@ try {
   await page.evaluate(() => window.searchProbe.windowsText());
   const windowsRow = page.locator(".sidebar-search-results .document-row").first();
   await windowsRow.getByRole("button", { name: "展开 4 处命中" }).click();
-  assert.equal(await windowsRow.locator(".document-row__hit-fields").textContent(), "标题 1 · 正文 3");
+  assert.equal(await windowsRow.locator(".document-row__hit-count").getAttribute("title"), "标题 1 · 正文 3");
   await windowsRow.getByRole("button", { name: /^第 4 处 · 正文/ }).click();
   await page.waitForFunction(() => {
     const { doc, selection } = window.searchProbe.view().state;
@@ -88,20 +88,22 @@ try {
   results.push({ windowsLineEndings: true, fieldCounts: "标题 1 · 正文 3", thirdBodySelection: "针" });
   for (const mode of ["single", "flow"]) {
     await page.evaluate(mode => window.searchProbe.titleSample(mode), mode);
-    const heading = page.locator(".workspace [title='双击修改标题']").first();
-    await page.getByRole("tab", { name: /窗外的雨/ }).waitFor();
+    const heading = page.locator(".workspace [title='修改标题']").first();
+    await heading.waitFor();
     assert.equal(await heading.textContent(), "窗外的雨");
-    await heading.dblclick();
+    await heading.click();
     const input = page.locator(".workspace .inline-title-editor input").first();
     assert.equal(await input.inputValue(), "窗外的雨");
     await input.press("Enter"); await frames();
     assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].title), "无标题 29");
-    await heading.dblclick(); await input.fill("取消的标题"); await input.press("Escape"); await frames();
+    await heading.click(); await page.waitForFunction(() => document.activeElement?.matches(".inline-title-editor input"));
+    await input.fill("取消的标题"); await input.press("Escape"); await frames();
     assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].title), "无标题 29");
     await page.evaluate(() => window.searchProbe.showDraftTitles(false)); await frames();
     assert.equal(await heading.textContent(), "无标题 29");
     await page.evaluate(() => window.searchProbe.showDraftTitles(true)); await frames();
-    await heading.dblclick(); await input.fill("窗外的第一场雨"); await input.press("Enter"); await frames();
+    await heading.click(); await page.waitForFunction(() => document.activeElement?.matches(".inline-title-editor input"));
+    await input.fill("窗外的第一场雨"); await input.press("Enter"); await frames();
     const saved = await page.evaluate(() => window.searchProbe.docs()[0]);
     assert.equal(saved.title, "窗外的第一场雨"); assert.equal(saved.proposedTitle, null);
     results.push({ mode, proposalPrefilled: true, unchangedAndEscapeKeptFormalTitle: true, savedTitle: saved.title });

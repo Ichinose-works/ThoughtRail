@@ -18,6 +18,7 @@ import {
   type AiQueueItemLayout,
   type AiQueueScrollPosition
 } from "../utils/aiQueueScroll";
+import { Icon } from "./Icon";
 
 interface AiQueueDialogProps {
   modelMenu?: TaskModelMenu;
@@ -229,10 +230,10 @@ export function AiQueueDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">单请求串行 · 审核不阻塞其他文档</span>
+            <span className="vault-dialog__eyebrow">一次处理一项，审核不耽误其他文档</span>
             <h2 id="ai-queue-dialog-title">AI 处理队列</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭 AI 队列" onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭 AI 队列" onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
 
         <div className="ai-queue-summary" aria-label="AI 队列摘要">

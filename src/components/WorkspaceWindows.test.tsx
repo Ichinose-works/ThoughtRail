@@ -22,7 +22,7 @@ const action = vi.fn<(input: WorkspaceAction) => Promise<boolean>>();
 const close = vi.fn();
 let root: Root, host: HTMLElement;
 async function render(overview = data()) {
-  await act(async () => root.render(<WorkspaceWindows overview={overview} currentDocumentId="a" showDraftTitles
+  await act(async () => root.render(<WorkspaceWindows overview={overview} showDraftTitles
     busy={false} error={null} onAction={action} onClose={close} />));
 }
 function button(name: string, scope: Element = host) {
@@ -53,7 +53,7 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi
 it("opens on the current group and window, showing all live and parked windows once", async () => {
   const overview = data();
   await render(overview);
-  expect([...host.querySelectorAll("nav button")].map(el => el.textContent)).toEqual(["工作组", "最近关闭"]);
+  expect([...host.querySelectorAll("nav button")].map(el => el.textContent)).toEqual(["打开的", "最近关闭"]);
   expect(host.querySelector("input[type=search]")).toBe(document.activeElement);
   const groups = () => [...host.querySelectorAll<HTMLElement>(".workspace-group")];
   expect(groups().map(group => group.ariaLabel)).toEqual(["写作", "阅读", "未分组"]);
@@ -77,32 +77,15 @@ it("opens on the current group and window, showing all live and parked windows o
 it("finds background tabs by their formal title or current proposal, including another library and parked windows", async () => {
   await render();
   await search("无标题");
-  expect([...host.querySelectorAll(".workspace-window-tabs button")].map(el => el.textContent)).toEqual(["共享草稿后台标签", "共享草稿活动标签", "共享草稿后台标签"]);
+  expect([...host.querySelectorAll(".workspace-window-tabs button")].map(el => el.textContent)).toEqual(["共享草稿后台页签", "共享草稿活动页签", "共享草稿后台页签"]);
   await search("共享");
-  await click(button("共享草稿后台标签"));
+  await click(button("共享草稿后台页签"));
   expect(action).toHaveBeenLastCalledWith({ action: "activate", windowId: "w1", documentId: "b" });
   expect(close).toHaveBeenCalledTimes(1);
-  await click(button("共享草稿后台标签", host.querySelector('article[aria-label$="已暂存"]')!));
+  await click(button("共享草稿后台页签", host.querySelector('article[aria-label$="已暂存"]')!));
   expect(action).toHaveBeenLastCalledWith({ action: "activate", windowId: "w3", documentId: "b" });
   await search("乙库");
   expect(host.querySelectorAll("article")).toHaveLength(1);
-});
-
-it("opens a pinned document in one list and keeps its ordering controls available", async () => {
-  await render();
-  await click(button("置顶文档"));
-  await click(menuItem("管理置顶"));
-  const manager = () => host.querySelector<HTMLElement>('[role="menu"][aria-label="管理置顶"]')!;
-  await click(manager().querySelector<HTMLButtonElement>('button[data-menu-key="b"]')!);
-  await click(menuItem("上移"));
-  expect(action).toHaveBeenLastCalledWith({ action: "movePin", documentId: "b", direction: "up" });
-  expect(close).not.toHaveBeenCalled();
-  await click(button("置顶文档"));
-  await click(menuItem("取消置顶当前文档"));
-  expect(action).toHaveBeenLastCalledWith({ action: "setPin", documentId: "a", pinned: false });
-  await click(button("置顶文档"));
-  await click(menuItem("共享草稿"));
-  expect(action).toHaveBeenLastCalledWith({ action: "openDocument", documentId: "b" });
 });
 
 it("exposes park and group assignment on each window row", async () => {

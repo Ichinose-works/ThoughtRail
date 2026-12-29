@@ -24,7 +24,7 @@ export function FolderCreationSettings({ libraryId }: { libraryId?: string }) {
     finally { setBusy(false); }
   }
   return <section className="settings-inline-section folder-creation-settings" aria-label="新建文件夹的默认文档排序">
-    <div><strong>新建文件夹的默认文档排序</strong><small>用于此库以后新建的文件夹（含自动创建的总集子文件夹），以及明确执行总集合并后的目标。不会批量修改已有文件夹或文件夹彼此顺序。</small></div>
+    <div><strong title="只用于以后新建的文件夹">新文件夹的排序</strong></div>
     {value && <div className="folder-creation-settings__choices">{([
       ["ordinaryDocumentSort", "普通文件夹"], ["aggregateDocumentSort", "总集子文件夹"]
     ] as const).map(([key, label]) => <label key={key}>{label}

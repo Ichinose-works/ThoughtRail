@@ -5,13 +5,17 @@ export type TitleFontFamily = "serif" | "system" | "body" | "custom";
 export const TITLE_FONT_SIZES = [20, 24, 28, 32, 36, 40] as const;
 type TitleFontSize = "auto" | typeof TITLE_FONT_SIZES[number];
 export type FlowOverviewMode = "compressed" | "proportional";
+/** Tools that can sit on the toolbar, in every view. */
 export const QUICK_TOOLBAR_ITEMS = [
-  { id: "sidebar", label: "目录开关" }, { id: "view", label: "视图模式" },
-  { id: "transfer", label: "导入／导出" }, { id: "history", label: "历史" },
-  { id: "organize", label: "整理" }, { id: "relations", label: "关系" },
-  { id: "navigation", label: "返回与前进" }, { id: "more", label: "批量关闭窗口" }, { id: "ai", label: "AI 菜单" },
-  { id: "pair", label: "临时拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
+  { id: "sidebar", label: "目录" }, { id: "view", label: "一图流" },
+  { id: "transfer", label: "导出" }, { id: "history", label: "历史" },
+  { id: "organize", label: "标签与关系" },
+  { id: "navigation", label: "返回与前进" }, { id: "more", label: "关闭全部窗口" }, { id: "ai", label: "AI" },
+  { id: "pair", label: "拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
 ] as const;
+/** Defaults of earlier versions. Left as they were, they follow the present default instead. */
+const EARLIER_DEFAULTS_HIDDEN = [["more", "pair"], ["transfer", "more", "pair"], ["transfer", "history", "organize", "more", "pair"]];
+const TOOLBAR_REVISION = 2;
 export type QuickToolbarItem = typeof QUICK_TOOLBAR_ITEMS[number]["id"];
 
 export interface EditorDisplayPreferences {
@@ -46,6 +50,9 @@ export interface EditorDisplayPreferences {
   titleFontSize?: TitleFontSize;
   titleDividerVisible?: boolean;
   quickToolbarHidden?: QuickToolbarItem[];
+  /** Set once the hidden tools were chosen for the toolbar all views share. */
+  /** Which default the hidden tools were last weighed against. */
+  toolbarRevision?: number;
 }
 
 interface PreferenceStorage {
@@ -92,7 +99,7 @@ export const EDITOR_FONT_FAMILIES: ReadonlyArray<{
     value: "serif",
     label: "衬线阅读",
     description: "接近宋体与明朝体的长文阅读感",
-    css: '"Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, "Yu Mincho", serif'
+    css: '"Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", SimSun, "Yu Mincho", serif'
   },
   {
     value: "monospace",
@@ -134,8 +141,16 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   titleCustomFontName: "",
   titleFontSize: "auto",
   titleDividerVisible: true,
-  quickToolbarHidden: ["more", "pair"]
+  quickToolbarHidden: ["view", "transfer", "history", "organize", "more", "pair"],
+  toolbarRevision: TOOLBAR_REVISION
 };
+
+function parseHiddenTools(value: unknown, revision: unknown): QuickToolbarItem[] | undefined {
+  if (!Array.isArray(value)) return DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden;
+  const hidden = QUICK_TOOLBAR_ITEMS.filter(({ id }) => value.includes(id)).map(({ id }) => id);
+  const untouched = revision !== TOOLBAR_REVISION && EARLIER_DEFAULTS_HIDDEN.some(earlier => hidden.length === earlier.length && earlier.every(id => value.includes(id)));
+  return untouched ? DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden : hidden;
+}
 
 function validFontScale(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) &&
@@ -180,9 +195,8 @@ export function parseEditorDisplayPreferences(raw: string | null): EditorDisplay
       titleCustomFontName: validCustomFontName(candidate.titleCustomFontName),
       titleFontSize: TITLE_FONT_SIZES.find(size => size === candidate.titleFontSize) ?? "auto",
       titleDividerVisible: candidate.titleDividerVisible !== false,
-      quickToolbarHidden: Array.isArray(candidate.quickToolbarHidden)
-        ? QUICK_TOOLBAR_ITEMS.filter(({ id }) => candidate.quickToolbarHidden!.includes(id)).map(({ id }) => id)
-        : DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden,
+      quickToolbarHidden: parseHiddenTools(candidate.quickToolbarHidden, candidate.toolbarRevision),
+      toolbarRevision: TOOLBAR_REVISION,
       quickIdeaMode:
         typeof candidate.quickIdeaMode === "boolean"
           ? candidate.quickIdeaMode

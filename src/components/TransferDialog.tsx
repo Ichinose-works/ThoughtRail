@@ -10,18 +10,19 @@ import type {
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import { AiBatchTaskOptions } from "./AiBatchTaskOptions";
 import type { TaskModelMenu } from "./AiModelPicker";
+import { Icon } from "./Icon";
 
 interface TransferDialogProps {
   modelMenu?: TaskModelMenu;
-  targetFolderName: string;
-  folderImportParentName?: string | null;
+  /** Every folder that can take the import, in directory order; a folder import becomes a subfolder there. */
+  destinations: { id: string; name: string; depth: number }[];
+  destinationId: string;
+  onDestinationChange: (id: string) => void;
   allowDuplicates: boolean;
   busy: boolean;
   error: string | null;
   importReport: ImportReport | null;
   docxImportReport: DocxImportReport | null;
-  exportReport: ExportMarkdownReport | null;
-  exportDocumentTitle: string | null;
   aiImportDocumentCount: number;
   aiImportPromptVisible: boolean;
   aiQueueBusy: boolean;
@@ -31,8 +32,6 @@ interface TransferDialogProps {
   onImportFiles: () => void;
   onImportFolder: () => void;
   onImportDocx: () => void;
-  onInsertFileReference?: () => void;
-  onExport: () => void;
   onAiPreferencesChange: (preferences: AiBatchPreferences) => void;
   onEnqueueImported: () => void;
   onDeferImported: () => void;
@@ -58,6 +57,16 @@ function timestampSummary(timestamps: TimestampPreservationReport | null): strin
   ].filter(Boolean).join("；");
 }
 
+/** One line for the toast after an export; losses first, since they need action. */
+export function exportSummary(report: ExportMarkdownReport): string {
+  return [
+    `已导出到 ${report.path}`,
+    (report.externalFileCount ?? 0) > 0 && `${report.externalFileCount} 个外部文件只保留了路径`,
+    ...(report.compatibilityNotes ?? []),
+    report.timestamps && !(report.timestamps.creationTimePreserved && report.timestamps.modificationTimePreserved) && timestampSummary(report.timestamps)
+  ].filter(Boolean).join(" · ");
+}
+
 function importItemDetails(item: ImportItemReport): string {
   return [item.encoding, item.message, timestampSummary(item.timestamps)]
     .filter((value): value is string => Boolean(value))
@@ -72,15 +81,14 @@ function formatBytes(bytes: number): string {
 
 export function TransferDialog({
   modelMenu,
-  targetFolderName,
-  folderImportParentName = null,
+  destinations,
+  destinationId,
+  onDestinationChange,
   allowDuplicates,
   busy,
   error,
   importReport,
   docxImportReport,
-  exportReport,
-  exportDocumentTitle,
   aiImportDocumentCount,
   aiImportPromptVisible,
   aiQueueBusy,
@@ -90,19 +98,12 @@ export function TransferDialog({
   onImportFiles,
   onImportFolder,
   onImportDocx,
-  onInsertFileReference,
-  onExport,
   onAiPreferencesChange,
   onEnqueueImported,
   onDeferImported,
   onClose
 }: TransferDialogProps) {
   const anyAiTaskSelected = aiPreferences.title || aiPreferences.polish || aiPreferences.organization;
-  const exportTimeWarning = Boolean(
-    exportReport?.timestamps &&
-      (!exportReport.timestamps.creationTimePreserved ||
-        !exportReport.timestamps.modificationTimePreserved)
-  );
   return (
     <div className="dialog-backdrop" role="presentation" onMouseDown={onClose}>
       <section
@@ -114,94 +115,33 @@ export function TransferDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">原文件保持不变</span>
-            <h2 id="transfer-dialog-title">导入与导出</h2>
+            <h2 id="transfer-dialog-title">导入</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭导入与导出" onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭导入" onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
 
-        {onInsertFileReference && <div className="transfer-section">
-          <div className="transfer-section__heading"><strong>文件引用与完整快照</strong></div>
-          <p>在当前文档光标处插入文件卡片，保留来源路径和完整快照；可通过 Windows 默认程序打开。</p>
-          <button type="button" className="secondary-dialog-action" disabled={busy || !exportDocumentTitle} onClick={onInsertFileReference}>插入文件引用…</button>
-        </div>}
-        <div className="transfer-section">
-          <div className="transfer-section__heading">
-            <div>
-              <strong>导入 TXT / Markdown</strong>
-              <span>目标：{targetFolderName}</span>
-            </div>
-            <label className="transfer-duplicate-option">
-              <input
-                type="checkbox"
-                checked={allowDuplicates}
-                disabled={busy}
-                onChange={(event) => onAllowDuplicatesChange(event.target.checked)}
-              />
-              允许导入重复内容（所有导入）
-            </label>
-          </div>
-          <div className="transfer-actions">
-            <button type="button" className="primary-dialog-action" disabled={busy} onClick={onImportFiles}>
-              选择文件
-            </button>
-            <button type="button" className="secondary-dialog-action" disabled={busy} onClick={onImportFolder}>
-              递归导入文件夹…
-            </button>
-          </div>
-          <p>
-            支持 UTF-8、UTF-16 以及自动识别的 GBK、Shift_JIS 等常见编码；单文件上限 16 MB。
-            文件夹导入会保留 TXT、Markdown、DOCX、子目录和空目录，所选顶层
-            {folderImportParentName ? `建立在“${folderImportParentName}”内` : "默认建立在资料树根层"}；其他格式会列入报告。
-            可读取的创建与修改时间会一并保留，无法读取时在逐文件报告中说明回退。
-          </p>
+        <div className="import-sources">
+          {([["page", "文本文件", "TXT、Markdown", onImportFiles],
+            ["folder", "文件夹", "连同子目录", onImportFolder],
+            ["page", "Word 文档", "只取文字和标题", onImportDocx]] as const).map(([icon, name, detail, run]) =>
+            <button type="button" key={name} disabled={busy} onClick={run}><Icon name={icon} size={20} /><strong>{name}</strong><span>{detail}</span><Icon name="chevronRight" size={14} /></button>)}
+        </div>
+        <div className="transfer-destination">
+          <label><span>导入到</span><select value={destinationId} disabled={busy} onChange={event => onDestinationChange(event.target.value)}>
+            {destinations.map(folder => <option key={folder.id} value={folder.id}>{"\u3000".repeat(folder.depth)}{folder.name}</option>)}
+          </select></label>
+          <label className="transfer-duplicate-option">
+            <input
+              type="checkbox"
+              checked={allowDuplicates}
+              disabled={busy}
+              onChange={(event) => onAllowDuplicatesChange(event.target.checked)}
+            />
+            已有的也再导入一份
+          </label>
         </div>
 
-        <div className="transfer-section">
-          <div className="transfer-section__heading">
-            <div>
-              <strong>迁移 Word DOCX</strong>
-              <span>提取正文与标题层级 · 目标：{targetFolderName}</span>
-            </div>
-          </div>
-          <div className="transfer-actions">
-            <button type="button" className="primary-dialog-action" disabled={busy} onClick={onImportDocx}>
-              选择 DOCX 文件…
-            </button>
-          </div>
-          <p>不还原字体、页眉页脚等 Word 版式；内嵌图片本阶段暂不导入，并会在报告中计数。一级标题会转为 ThoughtRail 中视觉最大的“######标题”；源文件创建与修改时间按同一规则保留。</p>
-        </div>
-
-        <div className="transfer-section">
-          <div className="transfer-section__heading">
-            <div>
-              <strong>导出 UTF-8 Markdown</strong>
-              <span>{exportDocumentTitle ?? "当前没有可导出的文档"}</span>
-            </div>
-          </div>
-          <div className="transfer-actions">
-            <button
-              type="button"
-              className="secondary-dialog-action"
-              disabled={busy || !exportDocumentTitle}
-              onClick={onExport}
-            >
-              导出当前文档…
-            </button>
-          </div>
-          {exportReport && !exportReport.cancelled && (
-            <div className={`transfer-result ${exportTimeWarning ? "has-warning" : "is-success"}`}>
-              已导出 {formatBytes(exportReport.sizeBytes)}
-              {exportReport.assetCount > 0 && ` · ${exportReport.assetCount} 个资源已复制`}
-              {(exportReport.externalFileCount ?? 0) > 0 && ` · ${exportReport.externalFileCount} 个文件仅保留外部原路径，未复制原文件`}
-              {timestampSummary(exportReport.timestamps) && ` · ${timestampSummary(exportReport.timestamps)}`}
-              {exportReport.compatibilityNotes?.map(note => <span key={note}> · {note}</span>)}
-              {` · ${exportReport.path}`}
-            </div>
-          )}
-        </div>
-
-        {busy && <div className="dialog-message">正在处理，请稍候…</div>}
+        {busy && <div className="dialog-message">正在导入…</div>}
         {error && <div className="dialog-message is-error">{error}</div>}
 
         {importReport && !importReport.cancelled && (
@@ -297,8 +237,7 @@ export function TransferDialog({
         {aiImportPromptVisible && aiImportDocumentCount > 0 && (
           <section className="transfer-ai-prompt" aria-labelledby="transfer-ai-prompt-title">
             <div>
-              <span className="vault-dialog__eyebrow">可选 · 不会自动批准结果</span>
-              <strong id="transfer-ai-prompt-title">处理刚导入的 {aiImportDocumentCount} 篇文档？</strong>
+                            <strong id="transfer-ai-prompt-title">处理刚导入的 {aiImportDocumentCount} 篇文档？</strong>
             </div>
             <AiBatchTaskOptions preferences={aiPreferences} onChange={onAiPreferencesChange}
               menu={modelMenu} disabled={aiQueueBusy} importing />
@@ -312,8 +251,8 @@ export function TransferDialog({
                   onChange={() => onAiPreferencesChange({ ...aiPreferences, executionMode: "review_gated" })}
                 />
                 <span>
-                  <strong>逐步确认（推荐）</strong>
-                  <small>每篇按润色 → 标题 → 标签依次确认，避免候选互相失效。</small>
+                  <strong>逐步确认</strong>
+                  <small>一篇一篇来，润色、标题、标签依次确认</small>
                 </span>
               </label>
               <label>
@@ -326,7 +265,7 @@ export function TransferDialog({
                 />
                 <span>
                   <strong>连续生成</strong>
-                  <small>不等待确认，先生成全部候选。</small>
+                  <small>先全部生成，再一起看</small>
                 </span>
               </label>
             </div>
@@ -348,15 +287,11 @@ export function TransferDialog({
                 稍后处理
               </button>
             </div>
-            <p>两种方式都只会逐个调用模型；标题、标签和润色结果仍分别等待人工确认。</p>
           </section>
         )}
 
         <OperationNotice notice={aiQueueNotice} />
 
-        <footer className="vault-dialog__footer">
-          导入只读取源文件并创建新的 UUID；取消文件选择不会修改想法库或原件。
-        </footer>
       </section>
     </div>
   );

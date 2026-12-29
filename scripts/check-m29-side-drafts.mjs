@@ -25,7 +25,7 @@ try {
   const page=await context.newPage();
   page.on("pageerror",error=>{errors.push(error.message); console.error(error.message);});
   await page.goto(url);
-  await page.getByText("这篇文档还没有侧稿").waitFor();
+  await page.getByText("在旁边写一份侧稿").waitFor();
   console.log("已挂载空侧稿面板");
   await page.evaluate(()=>window.sideFixture.seedSession());
   await page.locator(".workspace .single-view").hover();
@@ -50,9 +50,10 @@ try {
   }
   const receivedReading=await page.evaluate(()=>window.sideFixture.reading("side"));
   assert(Math.abs(receivedReading.position-reading.position)<=8, "侧稿首个可见正文行与原阅读位置应一致");
-  await page.getByRole("button",{name:"快速记录模式",exact:true}).click();
+  await page.getByRole("button",{name:"侧稿更多",exact:true}).click();
+  await page.getByRole("menuitemcheckbox",{name:"专注",exact:true}).click();
   await page.waitForFunction(position => Math.abs(window.sideFixture.reading("side").position - position) <= 8,receivedReading.position);
-  await page.getByRole("button",{name:"返回标准视图",exact:true}).click();
+  await page.getByRole("button",{name:"退出专注",exact:true}).click();
   await page.waitForFunction(position => Math.abs(window.sideFixture.reading("side").position - position) <= 8,receivedReading.position);
   await page.getByRole("button",{name:"撤回整稿转移"}).click();
   await page.waitForFunction(()=>!document.querySelector(".side-draft-content")&&window.sideFixture.status("main").redo===1);
@@ -80,6 +81,16 @@ try {
   const reopened=await page.evaluate(()=>window.sideFixture.status("side"));
   assert.equal(reopened.undo,0); assert.equal(reopened.redo,0); assert.equal(reopened.text,"新写正式稿增补");
   assert((await page.evaluate(()=>window.sideFixture.status("main").text)).startsWith("版本乙"));
+  // With another side draft on screen, the text that just moved is still what opens.
+  const openTab=page.getByRole("tab",{selected:true});
+  const previousTab=await openTab.innerText();
+  await page.getByRole("button",{name:"正文转为新侧稿"}).click();
+  await page.waitForFunction(()=>!window.sideFixture.status("main").text && window.sideFixture.status("side").text.startsWith("版本乙"));
+  assert.notEqual(await openTab.innerText(),previousTab);
+  await page.locator("output").getByText(`全文已移到《${await openTab.innerText()}》`).waitFor();
+  await page.getByRole("button",{name:"撤回整稿转移"}).click();
+  await page.waitForFunction(()=>window.sideFixture.status("main").text.startsWith("版本乙") && window.sideFixture.status("side").text==="新写正式稿增补");
+  assert.equal(await openTab.innerText(),previousTab);
   const grip=page.getByRole("separator",{name:"调整侧稿宽度"});
   await grip.focus(); await page.keyboard.press("ArrowLeft");
   assert.equal(await grip.getAttribute("aria-valuenow"),"358");
@@ -124,15 +135,19 @@ try {
   const primary=await second.newPage(), peer=await second.newPage();
   primary.on("pageerror",error=>errors.push(error.message));
   await Promise.all([primary.goto(url),peer.goto(url)]);
-  await primary.getByText("这篇文档还没有侧稿").waitFor();
+  await primary.getByText("在旁边写一份侧稿").waitFor();
   // The shortcut cuts since M37; repeated copies go through the right-click menu.
   const copy=async()=>{
     await primary.evaluate(()=>window.sideFixture.range(0,2));
     await primary.locator(".workspace .single-view .cm-line").first().click({button:"right",position:{x:4,y:8}});
-    await primary.getByRole("menuitem",{name:"更多"}).click();
+    await primary.getByRole("menuitem").first().waitFor();
     const items=await primary.getByRole("menuitem").allTextContents();
-    assert.deepEqual(items.filter(name=>name.endsWith("上次侧稿")),["剪切到上次侧稿","复制到上次侧稿"]);
-    await primary.getByRole("menuitem",{name:"复制到上次侧稿"}).click();
+    // Once there is a side draft the menu names the one it will land in.
+    const names=await primary.evaluate(()=>window.sideFixture.data().state.drafts.map(draft=>`《${draft.name}》`));
+    const commands=items.filter(name=>/^(移|复制)到/.test(name)), target=commands[0]?.replace(/^移到/,"");
+    assert.deepEqual(commands,[`移到${target}`,`复制到${target}`]);
+    assert.ok(names.length?names.includes(target):target==="侧稿",`${target} / ${names}`);
+    await primary.getByRole("menuitem",{name:/^复制到/}).click();
   };
   await copy();
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[0]?.body==="开头");
@@ -159,7 +174,8 @@ try {
   assert.equal(await primary.getByText("全部侧稿",{exact:true}).count(),0);
   assert.equal(await primary.locator(".side-draft-panel .tab__close").count(),2);
   assert.equal(await primary.locator(".side-draft-panel .tab__pin").count(),0);
-  await primary.getByRole("button",{name:"快速记录模式",exact:true}).click();
+  await primary.getByRole("button",{name:"侧稿更多",exact:true}).click();
+  await primary.getByRole("menuitemcheckbox",{name:"专注",exact:true}).click();
   assert.equal(await primary.locator(".side-draft-panel .single-view--quick").count(),1);
   assert.equal(await primary.locator(".workspace .single-view--quick").count(),0);
   assert.equal(await primary.locator(".side-draft-panel .document-title-row").count(),0);
@@ -177,13 +193,13 @@ try {
   await rename.fill("晚班提纲");
   await rename.press("Enter");
   await primary.getByRole("tab",{name:"晚班提纲",exact:true}).waitFor();
-  await primary.getByRole("button",{name:"返回标准视图",exact:true}).click();
+  await primary.getByRole("button",{name:"退出专注",exact:true}).click();
   await primary.getByRole("heading",{name:"晚班提纲"}).waitFor();
   assert.equal(await primary.locator(".side-draft-content").evaluate(el=>el.scrollTop),0);
   await primary.locator(".side-draft-content .cm-content").click();
   await primary.keyboard.press("Control+w");
   await primary.getByRole("tab",{name:"草稿 1",selected:true}).waitFor();
-  const archive=primary.getByRole("button",{name:"归档",exact:true});
+  const archive=primary.getByRole("button",{name:"已关闭的侧稿",exact:true});
   await archive.click();
   await primary.getByRole("menuitem",{name:"晚班提纲",exact:true}).click();
   await primary.getByRole("tab",{name:"晚班提纲",selected:true}).waitFor();
@@ -193,15 +209,15 @@ try {
   await primary.evaluate(()=>window.sideFixture.range(0,2));
   await primary.keyboard.press("Control+Alt+j");
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头" && window.sideFixture.status("main").text.startsWith("\n"));
-  await primary.getByText("选中文字已剪切到《晚班提纲》").first().waitFor();
+  await primary.getByText("选中文字已移到《晚班提纲》").first().waitFor();
   await primary.keyboard.press("Control+z");
   await primary.waitForFunction(text=>window.sideFixture.status("main").text===text,beforeCut);
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头" && window.sideFixture.status("side").text==="开头");
-  await primary.getByText("已撤回剪切，《晚班提纲》里的这段也已移除").first().waitFor();
+  await primary.getByText("已放回正文，《晚班提纲》里的这段也已移除").first().waitFor();
   await primary.keyboard.press("Control+y");
   await primary.waitForFunction(()=>window.sideFixture.status("main").text.startsWith("\n"));
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头" && window.sideFixture.status("side").text==="开头\n开头");
-  await primary.getByText("已重新剪切到《晚班提纲》").first().waitFor();
+  await primary.getByText("已重新移到《晚班提纲》").first().waitFor();
   // Once the side draft was written in after the cut, Ctrl+Z restores only the body and says so.
   await primary.locator(".side-draft-content .cm-content").click();
   await primary.keyboard.press("Control+End");
@@ -210,7 +226,7 @@ try {
   await primary.evaluate(()=>window.sideFixture.range(0,0));
   await primary.keyboard.press("Control+z");
   await primary.waitForFunction(text=>window.sideFixture.status("main").text===text,beforeCut);
-  await primary.getByText("《晚班提纲》在剪切后有改动，只恢复了正文；剪切的文字仍留在侧稿").first().waitFor();
+  await primary.getByText("《晚班提纲》后来有改动，只恢复了正文；移过去的文字仍留在侧稿").first().waitFor();
   assert.equal(await primary.evaluate(()=>window.sideFixture.data().state.drafts[1].body),"开头\n开头。");
   // Redo cuts the body again without adding the text a second time.
   await primary.keyboard.press("Control+y");
@@ -235,11 +251,10 @@ try {
   // Several passages move together in document order, the later one selected first (M36).
   assert.equal(await primary.evaluate(()=>window.sideFixture.ranges([[40,44],[21,23]])),2);
   await primary.locator(".workspace .single-view .cm-line").first().click({button:"right",position:{x:4,y:8}});
-  await primary.getByRole("menuitem",{name:"更多"}).click();
-  await primary.getByRole("menuitem",{name:"剪切到上次侧稿"}).click();
+  await primary.getByRole("menuitem",{name:/^移到《/}).click();
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头。\n手稿\n一行正文");
   assert.ok((await primary.evaluate(()=>window.sideFixture.status("main").text)).startsWith("\n:::fold 样例\n折叠内容\n:::\n的一行正文\n手稿的一行正文\n手稿的\n"));
-  await primary.getByText("2 段选中文字已剪切到《晚班提纲》").first().waitFor();
+  await primary.getByText("2 段选中文字已移到《晚班提纲》").first().waitFor();
   await peer.evaluate(()=>window.sideFixture.remote());
   await primary.getByRole("button",{name:"正文转为新侧稿"}).click();
   await primary.getByRole("alert").filter({hasText:"正文已变化"}).waitFor();
@@ -273,17 +288,17 @@ try {
   assert.equal(await primary.evaluate(()=>window.sideFixture.status("side").text),"");
   await primary.getByRole("tab",{name:"草稿 1",exact:true}).click({button:"right"});
   await primary.getByRole("menuitem",{name:/删除/}).click();
-  await deletion.getByRole("button",{name:"确认删除",exact:true}).click();
+  await deletion.getByRole("button",{name:"删除",exact:true}).click();
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts.length===2);
   assert.equal(await activeTab.innerText(),archivedName);
   await primary.getByRole("button",{name:`关闭 ${archivedName}`,exact:true}).click();
   await archive.click();
   await archivedEntry.click({button:"right"});
   await primary.getByRole("menuitem",{name:/删除/}).click();
-  await deletion.getByRole("button",{name:"确认删除",exact:true}).click();
+  await deletion.getByRole("button",{name:"删除",exact:true}).click();
   await primary.waitForFunction(()=>window.sideFixture.data().state.archived.length===0);
   await add.click();
-  const created=primary.locator(".side-draft-tabbar [role=tab][aria-selected=true]");
+  const created=primary.locator(".side-draft-toolbar [role=tab][aria-selected=true]");
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts.length===2);
   await created.click({button:"right"});
   await primary.getByRole("menuitem",{name:"改名",exact:true}).click();

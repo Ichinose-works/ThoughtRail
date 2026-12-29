@@ -10,6 +10,7 @@ import {
   formatByteSize,
   type TextStatistics
 } from "../utils/textStatistics";
+import { Icon } from "./Icon";
 
 type StatisticsDocument = Pick<ThoughtDocument, "title" | "proposedTitle" | "titleLocked" | "titleOrigin" |
   "body" | "viewState" | "createdAt" | "updatedAt">;
@@ -40,31 +41,11 @@ function formatTimestamp(value: number | undefined): string {
 function StatisticsGrid({ statistics }: { statistics: TextStatistics }) {
   return (
     <dl className="document-statistics-grid">
-      <div>
-        <dt>字数</dt>
-        <dd>{statistics.nonWhitespaceGraphemes.toLocaleString()}</dd>
-        <small>不含空白，包含标点</small>
-      </div>
-      <div>
-        <dt>含空白</dt>
-        <dd>{statistics.graphemes.toLocaleString()}</dd>
-        <small>空格、制表符和换行均计入</small>
-      </div>
-      <div>
-        <dt>行数</dt>
-        <dd>{statistics.lineCount.toLocaleString()}</dd>
-        <small>Windows 换行按一次计算</small>
-      </div>
-      <div>
-        <dt>段落</dt>
-        <dd>{statistics.paragraphCount.toLocaleString()}</dd>
-        <small>连续非空行视为同一段</small>
-      </div>
-      <div>
-        <dt>UTF-8 大小</dt>
-        <dd>{formatByteSize(statistics.utf8Bytes)}</dd>
-        <small>{statistics.utf8Bytes.toLocaleString()} 字节</small>
-      </div>
+      <div title="包含标点，不含空格和换行"><dt>字数</dt><dd>{statistics.nonWhitespaceGraphemes.toLocaleString()}</dd></div>
+      <div title="包含空格和换行"><dt>含空白</dt><dd>{statistics.graphemes.toLocaleString()}</dd></div>
+      <div><dt>行</dt><dd>{statistics.lineCount.toLocaleString()}</dd></div>
+      <div title="相连的非空行算一段"><dt>段</dt><dd>{statistics.paragraphCount.toLocaleString()}</dd></div>
+      <div title={`UTF-8 编码，${statistics.utf8Bytes.toLocaleString()} 字节`}><dt>大小</dt><dd>{formatByteSize(statistics.utf8Bytes)}</dd></div>
     </dl>
   );
 }
@@ -110,8 +91,7 @@ export function DocumentStatisticsPanel({
     >
       <header className="document-statistics-popover__header">
         <div className="document-statistics-drag" {...floating.dragProps} aria-label="移动详细统计面板" title="拖动移动；方向键微调位置">
-          <span>只读 · 不改变正文或选区</span>
-          <h2 id={`${panelId}-title`}>文档详细统计</h2>
+          <h2 id={`${panelId}-title`}>统计</h2>
         </div>
         <button
           type="button"
@@ -119,7 +99,7 @@ export function DocumentStatisticsPanel({
           aria-label="关闭详细统计"
           onClick={onClose}
         >
-          ×
+          <Icon name="close" size={16} />
         </button>
       </header>
       <div className="document-statistics-body">
@@ -130,26 +110,14 @@ export function DocumentStatisticsPanel({
           </div>
           <StatisticsGrid statistics={fullStatistics} />
         </section>
-        <section>
-          <div className="document-statistics-heading">
-            <strong>当前选区</strong>
-            <span>
-              {selection.hasSelection
-                ? "已选择文字，统计见下方"
-                : "当前没有选中文字"}
-            </span>
-          </div>
-          {selection.hasSelection
-            ? <StatisticsGrid statistics={selection.statistics} />
-            : <p className="document-statistics-empty">在正文中选择文字后，这里会显示选区统计。</p>}
-        </section>
+        {selection.hasSelection && <section>
+          <div className="document-statistics-heading"><strong>选区</strong></div>
+          <StatisticsGrid statistics={selection.statistics} />
+        </section>}
         <section className="document-statistics-times">
-          <div><span>创建时间</span><strong>{formatTimestamp(document.createdAt)}</strong></div>
-          <div><span>修改时间</span><strong>{formatTimestamp(document.updatedAt)}</strong></div>
+          <div><span>创建</span><strong>{formatTimestamp(document.createdAt)}</strong></div>
+          <div><span>修改</span><strong>{formatTimestamp(document.updatedAt)}</strong></div>
         </section>
-        <p className="document-statistics-note">
-          字数按 Unicode 字素簇计算：组合字符、日文假名组合和 emoji 尽量按一个可见字计数；默认字数排除空白但保留标点。
-        </p>
       </div>
     </section>
   );

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { StoredTag, TagMergeRevisionEntry } from "../types";
+import { ask } from "./AskDialog";
+import { Icon } from "./Icon";
 
 interface TagManagerDialogProps {
   tags: StoredTag[];
@@ -60,12 +62,10 @@ export function TagManagerDialog({
     setNewAlias("");
   }, [managedTag]);
 
-  const confirmMerge = () => {
+  const confirmMerge = async () => {
     if (!source || !target || source.id === target.id) return;
-    const confirmed = window.confirm(
-      `将“#${source.name}”融合进“#${target.name}”？\n\n旧名称会成为别名，${source.documentCount} 篇文档会改用目标规范标签。可以在下方历史中撤回，但融合后又修改过的文档不会被强行覆盖。`
-    );
-    if (confirmed) onMerge(source.id, target.id);
+    if (await ask({ title: `把 #${source.name} 并入 #${target.name}？`, detail: `${source.documentCount} 篇文档会改用 #${target.name}。`, confirm: "合并" }))
+      onMerge(source.id, target.id);
   };
 
   return (
@@ -82,7 +82,7 @@ export function TagManagerDialog({
             <span className="vault-dialog__eyebrow">规范标签与近义写法</span>
             <h2 id="tag-manager-title">标签融合</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="关闭标签管理" disabled={busy} onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="关闭标签管理" disabled={busy} onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body">
           <section className="tag-maintenance" aria-labelledby="tag-maintenance-title">
@@ -139,11 +139,11 @@ export function TagManagerDialog({
                         <button
                           type="button"
                           aria-label={`移除别名 ${alias}`}
-                          title={`移除别名“${alias}”`}
+                          title={`移除别名「${alias}」`}
                           disabled={busy}
                           onClick={() => onRemoveAlias(managedTag.id, alias)}
                         >
-                          ×
+                          <Icon name="close" size={16} />
                         </button>
                       </span>
                     ))}

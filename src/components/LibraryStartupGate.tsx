@@ -209,7 +209,7 @@ export function LibraryStartupGate({ windowLabel, children }: LibraryStartupGate
                     onOpen={(item) => void run(() => openLibraryInWindow(item.path, item.libraryId))}
                   />
                   {canRelocateLibrary(library) && <button type="button" className="library-relocate-action" disabled={busy}
-                    onClick={() => void chooseExistingLibrary(library.libraryId)}>重新定位“{library.name ?? "该想法库"}”…</button>}
+                    onClick={() => void chooseExistingLibrary(library.libraryId)}>重新定位「{library.name ?? "该想法库"}」…</button>}
                   </div>
                 ))}
               </div>

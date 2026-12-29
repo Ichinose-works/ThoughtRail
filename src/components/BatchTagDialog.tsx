@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ThoughtDocument } from "../types";
+import { Icon } from "./Icon";
 
 export function parseBatchTagInput(value: string): string[] {
   const seen = new Set<string>();
@@ -36,10 +37,10 @@ export function BatchTagDialog({ documents, busy, error, onClose, onConfirm }: B
       <section className="vault-dialog batch-tag-dialog" role="dialog" aria-modal="true" aria-labelledby="batch-tag-title" onMouseDown={(event) => event.stopPropagation()}>
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">保留已有分类与标签来源</span>
+            <span className="vault-dialog__eyebrow">保留文档已有的分类和标签</span>
             <h2 id="batch-tag-title">为 {documents.length} 篇文档添加标签</h2>
           </div>
-          <button type="button" className="dialog-close" disabled={busy} onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" disabled={busy} onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body">
           <label className="batch-tag-dialog__field">

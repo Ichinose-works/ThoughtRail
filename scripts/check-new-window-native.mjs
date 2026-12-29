@@ -126,7 +126,7 @@ if(mode==='verify') {
   assert.ok(empty);
   await empty.getByRole('heading',{name:'尚未打开文档',exact:true}).waitFor();
   await guard(empty);
-  const {page,id}=await newWindow(()=>empty.getByRole('button',{name:'快速记录',exact:true}).click());
+  const {page,id}=await newWindow(()=>empty.getByRole('button',{name:'新建文档',exact:true}).click());
   await page.waitForTimeout(700);
   assert.equal(await page.locator('.single-view .cm-content').count(),1);
   assert.equal((await invoke(page,'get_active_document',{input:{id}})).folderId,samples.parent);

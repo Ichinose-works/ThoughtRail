@@ -1294,14 +1294,11 @@ export function useVaultDocuments({
   );
 
   const updateManualOrganization = useCallback(
-    async (input: ManualOrganizationInput) => {
+    async (input: ManualOrganizationInput, base: ManualOrganizationInput) => {
       const saved = await flushDocument(input.documentId);
       if (!saved) return null;
       const resolvedId = aliasesRef.current.get(input.documentId) ?? input.documentId;
-      const updated = await updateVaultManualOrganization({
-        ...input,
-        documentId: resolvedId
-      });
+      const updated = await updateVaultManualOrganization({ ...input, documentId: resolvedId }, { ...base, documentId: resolvedId });
       const merged = applyStoredDocument(updated);
       notifyVaultChange(updated.id, "organization");
       return merged;

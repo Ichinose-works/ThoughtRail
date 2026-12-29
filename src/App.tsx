@@ -6,7 +6,7 @@ import { EditorDisplayDialog } from "./components/EditorDisplayDialog";
 import { FileReferenceDialog } from "./components/FileReferenceDialog";
 import { ImageViewer } from "./components/ImageViewer";
 import { ResourceObjectMenu } from "./components/ResourceObjectMenu";
-import { FlowRangeTitle, FlowView } from "./components/FlowView";
+import { FlowView } from "./components/FlowView";
 import { Sidebar } from "./components/Sidebar";
 import { SidebarResizeHandle } from "./components/SidebarResizeHandle";
 import { SingleDocumentView } from "./components/SingleDocumentView";
@@ -293,7 +293,7 @@ export function PrototypeApp() {
             </div>
           )}
           {viewMode === "flow" ? (
-            <FlowRangeTitle name={activeFolderName} />
+            <strong className="toolbar-spacer">{activeFolderName}</strong>
           ) : (
             <div className="toolbar-spacer" />
           )}

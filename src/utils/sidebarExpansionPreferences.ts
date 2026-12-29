@@ -90,7 +90,8 @@ export function persistSidebarExpansion(libraryId: string, state: SidebarExpansi
 export function defaultSidebarExpansion(views: SidebarExpansionViews, activeFolderId: string): SidebarExpansionSnapshot {
   return {
     folders: views.folders.map(({ id }) => id),
-    aggregateRoot: true,
+    // A second listing of the same drafts; open it when it is wanted.
+    aggregateRoot: activeFolderId.startsWith("aggregate"),
     aggregateFolders: views.aggregate?.folders.map(({ id }) => id) ?? [],
     tags: activeFolderId.startsWith("tag:") ? [activeFolderId] : [],
     recent: activeFolderId === "recent",

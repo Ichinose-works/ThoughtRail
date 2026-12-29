@@ -38,7 +38,7 @@ function Fixture(){
     theme:(id:string)=>{for(const [key,value] of Object.entries(themeCssVariables(THEME_PRESETS.find(theme=>theme.id===id)!.colors)))
       (document.querySelector('.app-shell') as HTMLElement).style.setProperty(key,value);}}});
   return <div className="app-shell app-shell--sidebar-hidden"><section className="workspace">
-    {tabs && <DocumentTabs documentMap={new Map(docs.slice(0,2).map((d,i)=>[d.id,{...d,temporaryDraft:i===1}]))}
+    {tabs && <DocumentTabs documentMap={new Map(docs.slice(0,2).map((d,i)=>[d.id,{...d,temporaryDraft:i===1,body:i===1?"":d.body}]))}
       previewId="doc-0" pinnedIds={["doc-1"]} activeId="doc-1" onActivate={()=>{}} onClosePinned={()=>{}} />}
     <FlowView searchRevealRequest={reveal} documents={docs} viewKey="m18" activeDocumentId={active} imageAssets={[asset]} onActivate={setActive}
       overviewMode={overviewMode} onOverviewModeChange={setOverviewMode}

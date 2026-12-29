@@ -1226,6 +1226,15 @@ pub struct UpdateManualOrganizationInput {
     tags: Vec<String>,
 }
 
+/// `base` is what the editing window had read: whatever was left as it was follows the stored document.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditManualOrganizationInput {
+    #[serde(flatten)]
+    edited: UpdateManualOrganizationInput,
+    base: Option<UpdateManualOrganizationInput>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AddManualTagsInput {
@@ -7883,19 +7892,98 @@ fn prepare_ai_organization_at(
     })
 }
 
+/// Another window may have saved since `base` was read; only the differences from it are applied.
+fn rebase_manual_organization(
+    transaction: &Transaction<'_>,
+    edited: &UpdateManualOrganizationInput,
+    base: &UpdateManualOrganizationInput,
+) -> Result<UpdateManualOrganizationInput, String> {
+    let mut stored = transaction
+        .query_row(
+            "SELECT document_type, type_locked, series_name, series_locked FROM documents WHERE id = ?1",
+            [&edited.document_id],
+            |row| {
+                Ok(UpdateManualOrganizationInput {
+                    document_id: edited.document_id.clone(),
+                    document_type: row.get(0)?,
+                    type_locked: row.get(1)?,
+                    series_name: row.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                    series_locked: row.get(3)?,
+                    tags: Vec::new(),
+                })
+            },
+        )
+        .map_err(|error| format!("无法读取当前整理：{error}"))?;
+    if edited.document_type != base.document_type {
+        stored.document_type = edited.document_type.clone();
+    }
+    if edited.type_locked != base.type_locked {
+        stored.type_locked = edited.type_locked;
+    }
+    if edited.series_name != base.series_name {
+        stored.series_name = edited.series_name.clone();
+    }
+    if edited.series_locked != base.series_locked {
+        stored.series_locked = edited.series_locked;
+    }
+    let keys = |tags: &[String]| -> HashSet<String> {
+        tags.iter().map(|tag| normalize_tag_key(tag)).collect()
+    };
+    let (before, after) = (keys(&base.tags), keys(&edited.tags));
+    let mut statement = transaction
+        .prepare(
+            "SELECT t.name FROM document_tags dt JOIN tags t ON t.id = dt.tag_id \
+             WHERE dt.document_id = ?1 ORDER BY t.name COLLATE NOCASE, t.id",
+        )
+        .map_err(|error| format!("无法准备当前标签查询：{error}"))?;
+    let current = statement
+        .query_map([&edited.document_id], |row| row.get::<_, String>(0))
+        .map_err(|error| format!("无法读取当前标签：{error}"))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("无法解析当前标签：{error}"))?;
+    stored.tags = current
+        .into_iter()
+        .filter(|tag| {
+            let key = normalize_tag_key(tag);
+            after.contains(&key) || !before.contains(&key)
+        })
+        .chain(
+            edited
+                .tags
+                .iter()
+                .filter(|tag| !before.contains(&normalize_tag_key(tag)))
+                .cloned(),
+        )
+        .collect();
+    Ok(stored)
+}
+
+#[cfg(test)]
 fn update_manual_organization_at(
     vault_path: &Path,
     input: &UpdateManualOrganizationInput,
 ) -> Result<StoredDocument, String> {
-    Uuid::parse_str(&input.document_id).map_err(|_| "文档 UUID 无效".to_string())?;
-    let document_type = validate_document_type(&input.document_type)?;
-    let series_name = validate_series_name(&input.series_name)?;
-    let tags = validate_tag_names(&input.tags)?;
+    edit_manual_organization_at(vault_path, input, None)
+}
+
+fn edit_manual_organization_at(
+    vault_path: &Path,
+    edited: &UpdateManualOrganizationInput,
+    base: Option<&UpdateManualOrganizationInput>,
+) -> Result<StoredDocument, String> {
+    Uuid::parse_str(&edited.document_id).map_err(|_| "文档 UUID 无效".to_string())?;
     crate::storage::ensure_vault_ready_at(vault_path)?;
     let mut connection = open_database(vault_path)?;
     let transaction = connection
-        .transaction()
+        .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|error| format!("无法开始人工整理事务：{error}"))?;
+    let rebased = base
+        .map(|base| rebase_manual_organization(&transaction, edited, base))
+        .transpose()?;
+    let input = rebased.as_ref().unwrap_or(edited);
+    let document_type = validate_document_type(&input.document_type)?;
+    let series_name = validate_series_name(&input.series_name)?;
+    let tags = validate_tag_names(&input.tags)?;
     let timestamp = now_millis()?;
     insert_organization_revision(
         &transaction,
@@ -10373,14 +10461,14 @@ pub async fn apply_manual_title(
 #[tauri::command]
 pub async fn update_manual_organization(
     window: WebviewWindow,
-    input: UpdateManualOrganizationInput,
+    input: EditManualOrganizationInput,
     diagnostic: Option<crate::diagnostics::RequestTrace>,
 ) -> Result<StoredDocument, String> {
     crate::diagnostics::blocking_request(
         window,
         "update_manual_organization",
         diagnostic,
-        move |root| update_manual_organization_at(&root, &input),
+        move |root| edit_manual_organization_at(&root, &input.edited, input.base.as_ref()),
     )
     .await
 }
@@ -15389,6 +15477,30 @@ mod tests {
             .unwrap();
         assert_eq!(job_status, "applied");
         drop(connection);
+        fs::remove_dir_all(path).unwrap();
+    }
+
+    #[test]
+    fn keeps_what_another_window_saved_unless_it_was_edited_here() {
+        let path = test_vault("organization-two-windows");
+        let id = create_document_at(&path, "渡口晚班\n\n正文").unwrap().id;
+        let input = |kind: &str, series: &str, tags: &[&str]| UpdateManualOrganizationInput {
+            document_id: id.clone(),
+            document_type: kind.to_string(),
+            type_locked: false,
+            series_name: series.to_string(),
+            series_locked: false,
+            tags: tags.iter().map(|tag| tag.to_string()).collect(),
+        };
+        let base = input("未分类", "", &["渡口", "夜班"]);
+        update_manual_organization_at(&path, &base).unwrap();
+        // The other window adds 船工, drops 夜班 and names a series; this one still shows the older labels.
+        edit_manual_organization_at(&path, &input("未分类", "末班船", &["渡口", "船工"]), Some(&base)).unwrap();
+        let saved =
+            edit_manual_organization_at(&path, &input("资料", "", &["夜班", "采写"]), Some(&base)).unwrap();
+        assert_eq!(saved.kind, "资料");
+        assert_eq!(saved.series_name, "末班船");
+        assert_eq!(saved.tags.iter().collect::<HashSet<_>>(), HashSet::from([&"船工".to_string(), &"采写".to_string()]));
         fs::remove_dir_all(path).unwrap();
     }
 

@@ -44,11 +44,12 @@ describe("shortcutPreferences", () => {
   });
   it("adds Ctrl+W without replacing an older custom binding and checks conflicts", () => {
     expect(DEFAULT_SHORTCUT_PREFERENCES.closeDocumentTab).toBe("Ctrl+W");
-    const old = { ...DEFAULT_SHORTCUT_PREFERENCES, focusSearch: "Ctrl+W" } as Partial<typeof DEFAULT_SHORTCUT_PREFERENCES>;
-    delete old.closeDocumentTab;
+    const old = { ...DEFAULT_SHORTCUT_PREFERENCES, focusSearch: "Ctrl+W", polish: "Ctrl+Alt+R" } as Partial<typeof DEFAULT_SHORTCUT_PREFERENCES>;
+    delete old.closeDocumentTab; delete old.openFlow;
     const loaded = loadShortcutPreferences({ getItem: () => JSON.stringify(old) });
     expect(loaded.focusSearch).toBe("Ctrl+W");
     expect(loaded.closeDocumentTab).toBe("Ctrl+Alt+W");
+    expect([loaded.polish, loaded.openFlow]).toEqual(["Ctrl+Alt+R", "Ctrl+Alt+Shift+R"]);
     expect(validateShortcutPreferences(loaded)).toEqual({});
     expect(validateShortcutPreferences({ ...loaded, closeDocumentTab: "Ctrl+W" }).closeDocumentTab).toContain("冲突");
   });

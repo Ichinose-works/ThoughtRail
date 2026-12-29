@@ -29,23 +29,27 @@ export function ResourceMaintenanceSettings({ libraryId }: { libraryId?: string 
       dirty.current = false;
       signalSettingChange(key);
       setLimit(stored.snapshotLimitBytes / 1048576);
-      setNotice("已保存；仅影响以后引用的文件，不处理已有快照。");
+      setNotice("已保存，用于以后引用的文件");
     } catch (reason) { setError(String(reason)); }
     finally { setBusy(false); }
   };
   return <section className="resource-maintenance" aria-label="文件资源设置">
-    <h3>文件快照</h3>
-    <p>外部文件超过阈值时仅链接原路径，不复制内容；图片粘贴不受此限制。路径引用的原件需要另外保管，备份不会携带原件。</p>
-    <div className="backup-dialog__actions">
-      <label>快照大小上限（MiB） <input type="number" min={1} max={4096} step={1}
-        value={limit ?? ""} disabled={busy || limit === null} onChange={event => { dirty.current = true; setLimit(Number(event.target.value)); }} /></label>
-      <button disabled={busy || limit === null || !Number.isInteger(limit) || limit < 1 || limit > 4096}
-        onClick={() => { if (limit !== null) void save(limit); }}>保存阈值</button>
-      <button disabled={busy || limit === null} onClick={() => void save(64)}>恢复默认（64 MiB）</button>
+    <div className="settings-inline-section">
+      <div><strong>引用文件时留副本的上限</strong><small>更大的文件只记录路径，原件要自己保管。</small></div>
+      <div className="resource-maintenance__limit">
+        <label><input type="number" min={1} max={4096} step={1} aria-label="快照大小上限（MiB）"
+          value={limit ?? ""} disabled={busy || limit === null} onChange={event => { dirty.current = true; setLimit(Number(event.target.value)); }}
+          onBlur={() => { if (dirty.current && limit !== null) { if (Number.isInteger(limit) && limit >= 1 && limit <= 4096) void save(limit); else setError("填写 1 到 4096 之间的整数"); } }}
+          onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />MB</label>
+        <button type="button" disabled={busy || limit === null || limit === 64} onClick={() => void save(64)} title="恢复为 64 MiB">恢复默认</button>
+      </div>
+      {error && <p role="alert" className="dialog-error">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
     </div>
-    {error && <p role="alert" className="dialog-error">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    <button className="secondary-dialog-action" onClick={() => setOpen(true)}>资源占用与清理…</button>
+    <div className="settings-inline-section">
+      <div><strong>图片与文件占用</strong></div>
+      <button type="button" onClick={() => setOpen(true)}>查看与清理…</button>
+    </div>
     {open && <ResourceMaintenanceDialog onClose={() => setOpen(false)} />}
   </section>;
 }

@@ -13,6 +13,8 @@ import {
   type ShortcutPreferences
 } from "../utils/shortcutPreferences";
 import { DialogPresentation } from "./DialogPresentation";
+import { SettingsGroup } from "./SettingsRows";
+import { Icon } from "./Icon";
 
 interface ShortcutSettingsDialogProps {
   preferences: ShortcutPreferences;
@@ -24,6 +26,9 @@ interface ShortcutSettingsDialogProps {
   folderMoveBindings?: readonly FolderMoveShortcutBinding[];
   onSaveFolderMoveBindings?: (bindings: FolderMoveShortcutBinding[]) => void;
 }
+
+const shortcutLabel = (shortcut: string) => shortcut.replace(/Arrow(Left|Right|Up|Down)/u,
+  (_key, direction: string) => ({ Left: "←", Right: "→", Up: "↑", Down: "↓" })[direction]!);
 
 type CapturedShortcut = { kind: "action"; id: ShortcutActionId } | { kind: "folder" | "prefix"; id: string };
 
@@ -64,12 +69,24 @@ export function ShortcutSettingsDialog({
       return [...merged.values()];
     });
   }, [folderMoveBindings, libraryId]);
+  const savedFolders = useMemo(() => folderMoveBindings.filter(item => item.libraryId === libraryId), [folderMoveBindings, libraryId]);
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(preferences) ||
+    JSON.stringify(folderDraft) !== JSON.stringify(savedFolders), [draft, preferences, folderDraft, savedFolders]);
   const [folderSearch, setFolderSearch] = useState("");
   const [capturing, setCapturing] = useState<CapturedShortcut | null>(null);
   const errors = useMemo(() => validateShortcutPreferences(draft), [draft]);
   const prefixes=draft.linePrefixes??DEFAULT_LINE_PREFIX_PRESETS;
   const folderErrors = useMemo(() => validateFolderMoveShortcutBindings(folderDraft,draft), [folderDraft, draft]);
   const valid = Object.keys(errors).length === 0 && Object.keys(folderErrors).length === 0;
+  // Every change counts at once. A clash is explained on its row, and nothing is saved until it is settled.
+  useEffect(() => {
+    if (!valid || !dirty) return;
+    onSaveFolderMoveBindings?.(folderDraft);
+    onSave(draft);
+  }, [valid, dirty, draft, folderDraft]);
+  const [beforeReset, setBeforeReset] = useState<{ draft: ShortcutPreferences; folders: FolderMoveShortcutBinding[] } | null>(null);
+  const [filter, setFilter] = useState("");
+  const needle = filter.trim().toLocaleLowerCase();
   const folderRows = useMemo(() => {
     const targets = new Map(folderMoveTargets.map(target => [getFolderMoveShortcutId(target), target]));
     const bindings = new Map(folderDraft.map(binding => [getFolderMoveShortcutId(binding), binding]));
@@ -125,21 +142,19 @@ export function ShortcutSettingsDialog({
       >
         <header className="vault-dialog__header">
           <div>
-            <span className="vault-dialog__eyebrow">仅 ThoughtRail 获得焦点时生效</span>
             <h2 id="shortcut-dialog-title">快捷键</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭快捷键设置"} onClick={onClose}>{embedded ? "‹" : "×"}</button>
+          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭快捷键设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
         <div className="vault-dialog__body shortcut-dialog__body">
-          <p className="shortcut-dialog__intro">点击右侧按键后直接按下新组合。输入法正在组字时不会触发；系统、常用编辑和日文输入法保留键会被阻止。</p>
-          {(["导航与窗口", "标题与 AI", "编辑器"] as const).map((group) => (
-            <section className="shortcut-group" key={group}>
-              <h3>{group}</h3>
-              {SHORTCUT_DEFINITIONS.filter((item) => item.group === group).map((definition) => (
-                <div className={`shortcut-row${errors[definition.id] ? " is-invalid" : ""}`} key={definition.id}>
+          <input type="search" className="shortcut-filter" aria-label="查找快捷键" placeholder="查找" value={filter} onChange={event => setFilter(event.target.value)} />
+          {(["导航与窗口", "标题与 AI", "编辑器"] as const).map((group) => ({ group, rows: SHORTCUT_DEFINITIONS.filter((item) => item.group === group &&
+            (!needle || `${item.label}${item.description}${draft[item.id]}`.toLocaleLowerCase().includes(needle))) })).filter(({ rows }) => rows.length).map(({ group, rows }) => (
+            <SettingsGroup title={group} key={group}>
+              {rows.map((definition) => (
+                <div className={`shortcut-row${errors[definition.id] ? " is-invalid" : ""}`} key={definition.id} title={definition.description}>
                   <div>
                     <strong>{definition.label}</strong>
-                    <span>{definition.description}</span>
                     {errors[definition.id] && <small role="alert">{errors[definition.id]}</small>}
                   </div>
                   <button
@@ -148,15 +163,14 @@ export function ShortcutSettingsDialog({
                     aria-label={`修改${definition.label}快捷键`}
                     onClick={() => setCapturing({ kind: "action", id: definition.id })}
                   >
-                    {capturing?.kind === "action" && capturing.id === definition.id ? "请按新组合…" : draft[definition.id]}
+                    {capturing?.kind === "action" && capturing.id === definition.id ? "按下新组合…" : shortcutLabel(draft[definition.id])}
                   </button>
                 </div>
               ))}
-            </section>
+            </SettingsGroup>
           ))}
           <section className="shortcut-group">
-            <h3>行前缀预设</h3>
-            <p className="shortcut-dialog__intro">前缀中的 {"{n}"} 表示递增编号；无选区处理当前行，空行跳过。再次执行同一预设可移除。</p>
+            <h4 title="{n} 表示递增编号；再按一次移除前缀">行前缀</h4>
             {prefixes.map(prefix=><div className="line-prefix-setting" key={prefix.id}>
               <label>名称<input aria-label={`预设名称 ${prefix.name}`} value={prefix.name} maxLength={80} onChange={event=>setDraft(current=>({...current,linePrefixes:prefixes.map(item=>item.id===prefix.id?{...item,name:event.target.value}:item)}))}/></label>
               <label>前缀<input aria-label={`前缀 ${prefix.name}`} value={prefix.template} maxLength={80} onChange={event=>setDraft(current=>({...current,linePrefixes:prefixes.map(item=>item.id===prefix.id?{...item,template:event.target.value}:item)}))}/></label>
@@ -170,10 +184,8 @@ export function ShortcutSettingsDialog({
           </section>
           {libraryId && onSaveFolderMoveBindings && (
             <section className="shortcut-group">
-              <h3>移动到文件夹 · 当前想法库</h3>
-              <p className="shortcut-dialog__intro">正文焦点移动当前文档；侧栏焦点移动当前选集。普通文件夹调整文档位置，总集只调整总集归属。文件夹改名后快捷键继续有效。</p>
+              <h4 title="在正文里移动当前文档，在目录里移动选中的文档">移动到文件夹</h4>
               <label className="shortcut-folder-search">
-                <span>搜索移动目标</span>
                 <input type="search" aria-label="搜索移动目标" value={folderSearch}
                   onChange={event => setFolderSearch(event.target.value)} placeholder="输入文件夹名称或路径" />
               </label>
@@ -182,8 +194,8 @@ export function ShortcutSettingsDialog({
                 <div className={`shortcut-row${folderErrors[id] ? " is-invalid" : ""}`} key={id}>
                   <div>
                     <strong>{label}</strong>
-                    <span>{(target?.operation ?? binding?.operation) === "aggregate" ? "调整总集归属" : "移动普通文件夹"}</span>
-                    {!target && <small role="status">目标已不存在，此快捷键不会移动文档。请解除绑定后选择现有目标。</small>}
+                    {(target?.operation ?? binding?.operation) === "aggregate" && <span>总集</span>}
+                    {!target && <small role="status">文件夹已不存在</small>}
                     {folderErrors[id] && <small role="alert">{folderErrors[id]}</small>}
                     {binding && <button type="button" className="secondary-dialog-action shortcut-folder-unbind"
                       aria-label={`解除${label}快捷键`}
@@ -204,13 +216,14 @@ export function ShortcutSettingsDialog({
           )}
         </div>
         <footer className="vault-dialog__footer shortcut-dialog__actions">
-          <button type="button" className="secondary-dialog-action" onClick={() => { setDraft({ ...DEFAULT_SHORTCUT_PREFERENCES }); setFolderDraft([]); setCapturing(null); }}>恢复默认</button>
-          <span />
-          <button type="button" className="secondary-dialog-action" onClick={onClose}>取消</button>
-          <button type="button" className="primary-dialog-action" disabled={!valid || capturing !== null} onClick={() => {
-            onSaveFolderMoveBindings?.(folderDraft);
-            onSave(draft);
-          }}>保存</button>
+          <span role="status">{!valid ? "有冲突，这些更改还没有生效" : beforeReset && "已恢复默认"}</span>
+          {beforeReset && <button type="button" className="secondary-dialog-action" onClick={() => {
+            setDraft(beforeReset.draft); setFolderDraft(beforeReset.folders); setBeforeReset(null);
+          }}>撤销</button>}
+          <button type="button" className="secondary-dialog-action" onClick={() => {
+            setBeforeReset({ draft: preferences, folders: savedFolders });
+            setDraft({ ...DEFAULT_SHORTCUT_PREFERENCES }); setFolderDraft([]); setCapturing(null);
+          }}>恢复默认</button>
         </footer>
       </section>
     </DialogPresentation>

@@ -73,7 +73,7 @@ describe("LibrarySwitchDialog", () => {
     expect(markup).toContain("故事库");
     expect(markup).toContain("新建想法库…");
     expect(markup).toContain("路径失效");
-    expect(markup).toContain("重新定位“离线库”…");
+    expect(markup).toContain("重新定位「离线库」…");
     expect(markup).toContain("当前</span>");
     expect(markup.match(/disabled=""/g)?.length).toBeGreaterThanOrEqual(2);
   });

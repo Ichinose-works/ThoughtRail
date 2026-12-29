@@ -65,13 +65,9 @@ if (mode === 'followup') {
   const errors = []; p.on('pageerror', error => errors.push(error.message));
   const closeSettings = p.getByRole('button', { name: '关闭设置', exact: true });
   if (await closeSettings.count()) await closeSettings.click();
-  const header = p.locator('.sidebar-header-row');
-  assert.equal(await header.locator('.document-navigation').count(), 1);
-  assert.equal(await p.locator('.workspace-toolbar .document-navigation').count(), 0);
+  const header = p.locator('.workspace-toolbar');
   const navigation = await header.locator('.document-navigation').boundingBox();
-  const brand = await header.locator('.brand').boundingBox();
-  const sidebar = await p.locator('.sidebar').boundingBox();
-  assert.ok(navigation.x >= brand.x + brand.width && navigation.x + navigation.width <= sidebar.x + sidebar.width);
+  assert.ok(navigation);
   await p.getByRole('button', { name: '隐藏目录', exact: true }).click();
   assert.equal(await p.locator('.workspace-toolbar .document-navigation').count(), 1);
   await p.getByRole('button', { name: '显示目录', exact: true }).click();
@@ -107,35 +103,32 @@ if (mode === 'followup') {
   assert.equal(caret.offset, caret.text.length, 'Native image blank click puts caret at syntax end');
   assert.equal(caret.collapsed, true);
   await p.screenshot({ path: 'src-tauri/target/m26-evidence/followup-navigation.png' });
-  await p.getByRole('button', { name: /^设置/ }).click();
-  const warning = p.locator('.warning-notice[aria-label="AI 配置与连接"]');
+  // An unset model is mentioned in the AI menu only; the settings page shows the empty field itself.
+  const aiMenu = p.locator('.toolbar-menu__trigger').filter({ has: p.locator('.tr-icon--sparkle') });
+  await aiMenu.click();
+  const warning = p.locator('.toolbar-menu__popover .warning-notice');
   if (await warning.locator('button', { hasText: '恢复提醒' }).count()) {
     await p.locator('.warning-notices__ignored summary').click();
     await warning.getByRole('button', { name: /恢复提醒/ }).click();
   }
   assert.ok((await warning.innerText()).includes('选择模型'));
-  const cause = await warning.locator('p').innerText();
+  const cause = await warning.locator('strong').innerText();
   await p.screenshot({ path: 'src-tauri/target/m26-evidence/followup-warning.png' });
-  await warning.getByRole('button', { name: /不再提醒此项/ }).click();
+  await warning.getByRole('button', { name: /不再提醒/ }).click();
   assert.equal(await p.locator('.workspace-toolbar .warning-indicator').count(), 0);
-  assert.equal(await p.locator('.settings-section-row .warning-indicator').count(), 0);
-  await closeSettings.click();
   await p.reload();
-  await p.locator('.sidebar-header-row').waitFor();
-  await p.getByRole('button', { name: /^设置/ }).click();
+  await p.locator('.sidebar__fixed-header').waitFor();
   assert.equal(await p.locator('.workspace-toolbar .warning-indicator').count(), 0);
+  await aiMenu.click();
   await p.locator('.warning-notices__ignored summary').click();
-  assert.equal(await warning.locator('p').innerText(), cause);
+  assert.equal(await warning.locator('strong').innerText(), cause);
   await warning.getByRole('button', { name: /恢复提醒/ }).click();
-  assert.equal(await p.locator('.workspace-toolbar .warning-indicator').count(), 2);
-  await closeSettings.click();
-  await p.locator('.toolbar-menu__trigger').filter({ hasText: 'AI' }).click();
-  assert.equal(await p.locator('.toolbar-menu__popover .warning-notice p').innerText(), cause);
-  await p.getByRole('button', { name: 'AI 配置与连接：不再提醒此项', exact: true }).click();
+  assert.equal(await p.locator('.workspace-toolbar .warning-indicator').count(), 1);
+  await warning.getByRole('button', { name: /不再提醒/ }).click();
   assert.equal(await p.locator('.workspace-toolbar .warning-indicator').count(), 0);
   await p.keyboard.press('Escape');
   assert.deepEqual(errors, []);
-  await writeFile('src-tauri/target/m26-evidence/native-followup.json', JSON.stringify({ navigation, brand, caret, cause, dismissalPersisted: true, restoreAndDismissFromAiMenu: true, errors }, null, 2));
+  await writeFile('src-tauri/target/m26-evidence/native-followup.json', JSON.stringify({ navigation, caret, cause, dismissalPersisted: true, restoreAndDismissFromAiMenu: true, errors }, null, 2));
   console.log('PASS sidebar navigation, hidden-sidebar fallback, native image blank caret, full warning cause and persistent dismissal/restore');
 }
 if (mode === 'features') {
@@ -168,7 +161,7 @@ await row(samples.docs[1]).click({button:'right'});
 const menu=await p.getByRole('menu').innerText();
 assert.ok(!menu.includes('完成 ·'));assert.ok(menu.includes('移动到'));assert.ok(!menu.includes('新建文件夹并放入'));
 await p.getByRole('menuitem',{name:'更多',exact:true}).click();
-assert.ok(await p.getByRole('menuitem',{name:'新建文件夹并放入此文档…',exact:true}).isVisible());
+assert.ok(await p.getByRole('menuitem',{name:'新建文件夹并移入…',exact:true}).isVisible());
 await p.keyboard.press('Escape');await p.keyboard.press('Escape');
 const originalOrder=await p.locator('.sidebar-library [data-reorder-kind]').evaluateAll((els,parent)=>els.filter(el=>el.dataset.reorderParentId===parent).map(el=>el.dataset.reorderId),samples.parent);
 await folder.click({button:'right'});await p.getByRole('menuitem',{name:'排序方式',exact:true}).click();await p.getByRole('menuitemcheckbox',{name:/全库文件夹始终在前/}).click();await p.waitForTimeout(500);
@@ -230,9 +223,9 @@ await p.getByRole('button',{name:'返回上一文档',exact:true}).click();await
 const after=await p.locator('.flow-scroll').evaluate(el=>el.scrollTop);
 assert.equal(await p.locator('.flow-card.is-active .cm-editor').getAttribute('data-editor-document-id'), samples.docs[0]);
 assert.ok(Math.abs(before-after)<10,`flow reading ${before} vs ${after}`);
-const colors=await p.locator('.workspace-toolbar').evaluate(el=>[...el.querySelectorAll('button')].filter(e=>['历史','设置','AI'].some(t=>e.textContent?.trim().replaceAll('有提示','').replaceAll('⚠','').replaceAll('✦','').trim()===t)).map(e=>({text:e.textContent,color:getComputedStyle(e).color})));
+const colors=await p.locator('.workspace-toolbar').evaluate(el=>[...el.querySelectorAll('button')].filter(e=>['隐藏目录','AI','侧稿','更多操作'].includes(e.getAttribute('aria-label'))&&e.getAttribute('aria-pressed')!=='true'&&!e.disabled).map(e=>({text:e.getAttribute('aria-label'),color:getComputedStyle(e).color})));
 assert.equal(new Set(colors.map(c=>c.color)).size,1,JSON.stringify(colors));
-await p.getByRole('button',{name:/^设置/}).click();await p.getByRole('button',{name:/编辑与显示/}).click();
+await p.getByRole('button',{name:/^设置/}).click();await p.getByRole('button',{name:/外观/}).click();
 const borders=await p.locator('.settings-section-row').evaluateAll(els=>els.filter(el=>!el.classList.contains('is-active')).map(el=>({label:el.innerText,warning:el.classList.contains('has-warning'),border:getComputedStyle(el).borderColor})));
 assert.equal(new Set(borders.map(e=>e.border)).size,1);await p.screenshot({path:'src-tauri/target/m26-evidence/settings.png'});
 await p.getByRole('button',{name:'关闭设置',exact:true}).click();

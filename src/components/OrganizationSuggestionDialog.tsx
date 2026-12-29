@@ -1,6 +1,7 @@
 import type { OrganizationProposal, ThoughtDocument } from "../types";
 import { useEffect, useState } from "react";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
+import { Icon } from "./Icon";
 
 interface OrganizationSuggestionDialogProps {
   document: ThoughtDocument;
@@ -72,7 +73,7 @@ export function OrganizationSuggestionDialog({
             aria-label="关闭 AI 整理建议"
             disabled={applying}
             onClick={onClose}
-          >×</button>
+          ><Icon name="close" size={16} /></button>
         </header>
         <div className="vault-dialog__body">
           {generating && (
@@ -87,12 +88,12 @@ export function OrganizationSuggestionDialog({
                 <div>
                   <span>文档类型</span>
                   <strong>{candidate.documentType}</strong>
-                  {document.typeLocked && <small>人工已锁定，将保留“{document.kind}”</small>}
+                  {document.typeLocked && <small>人工已锁定，将保留「{document.kind}」</small>}
                 </div>
                 <div>
                   <span>系列 / 故事</span>
                   <strong>{candidate.seriesName || "不属于系列"}</strong>
-                  {document.seriesLocked && <small>人工已锁定，将保留“{document.seriesName || "无系列"}”</small>}
+                  {document.seriesLocked && <small>人工已锁定，将保留「{document.seriesName || "无系列"}」</small>}
                 </div>
               </div>
               <div className="organization-candidate-tags" aria-label="AI 建议标签">
@@ -119,7 +120,7 @@ export function OrganizationSuggestionDialog({
               {applicationBlocked && (
                 <div className="dialog-message is-error">
                   {forceApplyAvailable
-                    ? "文档在候选生成后已经修改。建议重新生成；也可以明确选择“无视变化仍应用”，人工锁定内容仍会保留。"
+                    ? "文档在候选生成后已经修改。建议重新生成；也可以明确选择「无视变化仍应用」，人工锁定内容仍会保留。"
                     : "文档在候选生成后已经修改。这份旧建议仍可查看，但不能覆盖新状态，请重新生成。"}
                 </div>
               )}

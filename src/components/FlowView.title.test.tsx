@@ -88,7 +88,7 @@ async function key(element: HTMLElement, key: string, isComposing = false) {
 }
 async function begin(container: Element) {
   await act(async () => {
-    container.querySelector("h2, h1")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    container.querySelector("h2, h1")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
   });
   await frames(); await frames(); await frames();
   expect(input(container)).not.toBeNull();
@@ -148,7 +148,7 @@ describe("shared inline titles in a real virtualized flow", () => {
     expect(document.activeElement).toBe(input(view.container));
     expect(view.viewport).not.toHaveBeenCalled();
   });
-  it("double-clicks a card in place, saves a trimmed title once on Enter plus blur, and leaves the body intact", async () => {
+  it("clicks a title in place, saves a trimmed title once on Enter plus blur, and leaves the body intact", async () => {
     const view = await mount();
     await begin(view.container);
     expect(view.container.querySelector('main[aria-label="一图流编辑"]')).not.toBeNull();
@@ -295,7 +295,8 @@ describe("shared inline titles in a real virtualized flow", () => {
     await frames(); await frames();
     const card = view.container.querySelector<HTMLElement>('[data-reorder-document-id="doc-20"]')!;
     const top = Number(card.style.transform.match(/translateY\(([^p]+)px\)/)![1]);
-    expect(view.container.querySelector<HTMLElement>(".flow-scroll")!.scrollTop).toBe(top);
+    // The card rests just below the top edge, with the same gap that separates cards.
+    expect(view.container.querySelector<HTMLElement>(".flow-scroll")!.scrollTop).toBe(top - 12);
     expect(input(view.container)).toBeNull();
   });
 });

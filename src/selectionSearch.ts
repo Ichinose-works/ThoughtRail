@@ -26,6 +26,11 @@ export const selectionSearchState = StateField.define<SelectionSearchState>({
     if (!searchPanelOpen(tr.startState) && searchPanelOpen(tr.state)) {
       next = { enabled: false, range: selectionRange(tr.startState) };
     } else if (searchPanelOpen(tr.startState) && !searchPanelOpen(tr.state)) next = empty;
+    // A passage the author selects while the panel is open becomes the range; stepping through matches does not.
+    if (tr.selection && searchPanelOpen(tr.state) && tr.isUserEvent("select") && !tr.isUserEvent("select.search") && (!next.enabled || !next.range)) {
+      const range = selectionRange(tr.state);
+      if (range) next = { ...next, range };
+    }
     for (const effect of tr.effects) {
       if (effect.is(captureSearchSelection)) next = { enabled: false, range: selectionRange(tr.startState) };
       if (effect.is(enableSelectionSearch)) next = { ...next, enabled: effect.value };
@@ -77,11 +82,14 @@ export function setDocumentSelectionSearch(id: string, enabled: boolean) {
   const view = editors.get(id);
   view?.dispatch({ effects: enableSelectionSearch.of(enabled) });
 }
+const editorText = (stored: string) => stored.replace(/\r\n?/g, "\n");
+/** `before` and `after` are stored bodies; `changes` are editor positions, where a line break is one character. */
 export function expectSelectionSearchReplacement(id: string, before: string, after: string,
   changes: readonly { from: number; to: number; insert: string }[]) {
   const view = editors.get(id);
-  if (view?.state.doc.toString() === before) pendingReplacements.set(view,
-    { before, after, changes: ChangeSet.of(changes, before.length) });
+  const shown = editorText(before);
+  if (view?.state.doc.toString() === shown) pendingReplacements.set(view,
+    { before: shown, after: editorText(after), changes: ChangeSet.of(changes, shown.length) });
 }
 export function clearExpectedSearchReplacement(id: string) {
   const view = editors.get(id); if (view) pendingReplacements.delete(view);

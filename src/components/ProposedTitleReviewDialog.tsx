@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ThoughtDocument, ThoughtFolder } from "../types";
 import { displayedProposal } from "../utils/documentDisplayTitle";
 import "./proposedTitleReview.css";
+import { Icon } from "./Icon";
 
 /** Visible documents whose current proposal can still be adopted, most recently modified first. */
 export function adoptableProposals(documents: readonly ThoughtDocument[]) {
@@ -88,7 +89,7 @@ export function ProposedTitleReviewDialog({ documents, folders, showDraftTitles,
           <span className="vault-dialog__eyebrow">本机拟定 · 采纳后成为正式标题</span>
           <h2 id="proposed-title-review-title">采纳拟定标题</h2>
         </div>
-        <button ref={closeRef} type="button" className="dialog-close" aria-label="关闭采纳拟定标题" disabled={busy} onClick={onClose}>×</button>
+        <button ref={closeRef} type="button" className="dialog-close" aria-label="关闭采纳拟定标题" disabled={busy} onClick={onClose}><Icon name="close" size={18} /></button>
       </header>
       <div className="vault-dialog__body">
         <label className="proposed-title-review__display">

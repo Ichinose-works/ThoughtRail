@@ -7,6 +7,7 @@ import {
   filterFormattingOnlyHunks,
   inferSelectedDiffHunks
 } from "../utils/textDiff";
+import { Icon } from "./Icon";
 
 interface PolishSuggestionDialogProps {
   documentTitle: string;
@@ -147,7 +148,7 @@ export function PolishSuggestionDialog({
             <span className="vault-dialog__eyebrow">应用前确认 · {scopeLabel}</span>
             <h2 id="polish-suggestion-title">轻量润色：{documentTitle}</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label="暂时关闭润色建议" disabled={applying} onClick={onClose}>×</button>
+          <button type="button" className="dialog-close" aria-label="暂时关闭润色建议" disabled={applying} onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="vault-dialog__body polish-suggestion-body">
           {generating && (
@@ -287,7 +288,7 @@ export function PolishSuggestionDialog({
             ? "确认无需修改只会结束本次候选；正文保持原样，也不会建立重复的历史版本。"
             : reselecting
             ? "重新应用会再次建立正文快照；若上次应用后正文已改变，本地事务会拒绝覆盖。"
-            : "候选会保存在本地；未确认前数据库正文保持原样，应用前会建立可从“历史”恢复的完整快照。"}
+            : "候选会保存在本地；未确认前数据库正文保持原样，应用前会建立可从「历史」恢复的完整快照。"}
         </footer>
       </section>
     </div>

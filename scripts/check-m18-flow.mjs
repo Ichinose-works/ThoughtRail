@@ -24,6 +24,10 @@ try{
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.flowProbe);
  const frames=()=>page.evaluate(async()=>{for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);});await frames();
  const state=()=>page.evaluate(()=>{const s=document.querySelector('.flow-scroll'),r=s.getBoundingClientRect();return{top:s.scrollTop,height:s.scrollHeight,viewport:s.clientHeight,width:s.clientWidth,x:r.right-7,y:r.top,left:r.left,bottom:r.bottom,cards:document.querySelectorAll('.flow-card').length,visible:[...document.querySelectorAll('.flow-card')].filter(c=>{const q=c.getBoundingClientRect();return q.bottom>r.top&&q.top<r.bottom}).map(c=>c.dataset.reorderDocumentId)};});
+ // Narrowing the window re-lays out every card, including those whose height stays the same.
+ for(const width of [900,1300,980,1100]){await page.setViewportSize({width,height:820});await frames();await frames();
+  const gaps=await page.evaluate(()=>{const r=[...document.querySelectorAll('.flow-card')].map(e=>e.getBoundingClientRect()).sort((a,b)=>a.top-b.top);return r.slice(1).map((x,i)=>x.top-r[i].bottom);});
+  assert.ok(gaps.every(gap=>gap>=11),`cards overlap at ${width}px: ${gaps}`);}
  for(const phase of ['cold','warm']){
   if(phase==='cold')await page.evaluate(()=>window.flowProbe.delay());
   const start=await state();
@@ -76,10 +80,10 @@ try{
  const toggle=page.getByRole('button',{name:'收起脚注 1',exact:true}).first();
  if(await toggle.count()){await toggle.click();await frames();await page.getByRole('button',{name:'展开脚注 1',exact:true}).first().click();await frames();results.push({test:'footnote-fold-unfold'});}
  await page.evaluate(()=>window.flowProbe.showTabs());await frames();
- const badges=await page.locator('.tab').evaluateAll(tabs=>tabs.map(tab=>{const title=tab.querySelector('.tab__title'),badge=tab.querySelector('.tab__preview-label'),close=tab.querySelector('.tab__close');return{text:badge.textContent,font:getComputedStyle(badge).fontSize,color:getComputedStyle(badge).color,
-   afterTitle:badge.getBoundingClientRect().left>=title.getBoundingClientRect().right,beforeClose:badge.getBoundingClientRect().right<=close.getBoundingClientRect().left};}));
- assert.deepEqual(badges.map(b=>b.text),['预览','临时']);assert.equal(badges[0].font,badges[1].font);assert.equal(badges[0].color,badges[1].color);
- assert.ok(badges.every(b=>b.afterTitle&&b.beforeClose));await page.locator('.tabs').screenshot({path:`${evidence}/${capturePrefix}-tabs.png`});
+ const tabs=await page.locator('.tab').evaluateAll(tabs=>tabs.map(tab=>{const title=tab.querySelector('.tab__title'),badge=tab.querySelector('.tab__preview-label'),tools=tab.querySelector('.tab__tools');return{style:getComputedStyle(title).fontStyle,text:badge?.textContent??null,
+   clear:(badge??title).getBoundingClientRect().right<=tools.getBoundingClientRect().left+1&&(!badge||badge.getBoundingClientRect().left>=title.getBoundingClientRect().right)};}));
+ assert.deepEqual(tabs.map(t=>[t.style,t.text]),[['italic',null],['normal','临时']]);
+ assert.ok(tabs.every(t=>t.clear));await page.locator('.tabs').screenshot({path:`${evidence}/${capturePrefix}-tabs.png`});
  await page.evaluate(()=>window.flowProbe.showResources());await page.getByText('引用来源 · 24 篇文档（当前正文、历史）').first().waitFor();
  const references=page.locator('.resource-dialog__list details');assert.equal(await references.count(),6);
  assert.equal(await page.locator('.resource-dialog__list details[open]').count(),0);
@@ -98,7 +102,7 @@ try{
  assert.equal(await page.locator('.resource-release-confirm details').count(),0);
  await page.keyboard.press('Escape');assert.equal(await page.locator('.resource-release-confirm').count(),0);
  await page.keyboard.press('Escape');assert.equal(await page.locator('.resource-dialog').count(),0);
- results.push({test:'reference-collapse-and-tab-badges',visibleRows,badges});
+ results.push({test:'reference-collapse-and-tab-badges',visibleRows,tabs});
  assert.deepEqual(errors,[]);
 }finally{
  await mkdir('src-tauri/target/m18-evidence',{recursive:true});

@@ -31,20 +31,19 @@ describe("AppSettingsDialog", () => {
     );
 
     expect(markup).toContain(">设置<");
-    expect(markup).toContain("编辑与显示");
+    expect(markup).toContain("外观");
     expect(markup).toContain("快捷键");
-    expect(markup).toContain("AI 与提示词");
-    expect(markup).toContain("数据库备份");
-    expect(markup).toContain("其他偏好");
+    expect(markup).toContain("想法库与备份");
+    expect(markup).toContain("写作与目录");
     expect(markup).toContain("选择一项设置");
     expect(markup).toContain("本地库 · 144 篇");
     expect(markup).toContain('aria-label="设置分类"');
   });
 
   it("surfaces AI, backup and vault warnings without hiding settings", () => {
-    const markup = renderToStaticMarkup(
+    const render = (activeSection: "other" | "library") => renderToStaticMarkup(
       <AppSettingsDialog
-        activeSection="other"
+        activeSection={activeSection}
         editorPreferences={DEFAULT_EDITOR_DISPLAY_PREFERENCES}
         themePreferences={DEFAULT_THEME_PREFERENCES}
         shortcuts={DEFAULT_SHORTCUT_PREFERENCES}
@@ -66,25 +65,30 @@ describe("AppSettingsDialog", () => {
       />
     );
 
-    expect(markup.match(/has-warning/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(markup).toContain("今日自动备份失败");
-    expect(markup).toContain("数据库暂时不可读");
+    const markup = render("other");
+    expect(markup.match(/settings-section-row[^"]* has-warning/g)).toHaveLength(2);
     expect(markup).toContain("正在保存…");
-    expect(markup).toContain("单篇窗口标签");
-    expect(markup).toContain('aria-label="自动删除首次关闭时仍为空白的草稿"');
-    expect(markup).toContain("永久退出自动删除资格");
-    expect(markup).toContain("切换…");
-    expect(markup).toContain("新建想法库…");
-    expect(markup).toContain("修改名称");
-    expect(markup).toContain("Ctrl+Shift+P");
+    expect(markup).toContain("多页签");
+    expect(markup).toContain('aria-label="关闭时删除空白新稿"');
+    expect(markup).toContain("不进回收站");
     expect(markup).toContain('aria-label="返回设置首页"');
     expect(markup).toContain('data-detail-open="true"');
+
+    const library = render("library");
+    expect(library).toContain("数据库暂时不可读");
+    expect(library).toContain("切换…");
+    expect(library).toContain("新建想法库…");
+    expect(library).toContain("改名");
+    expect(library).toContain("Ctrl+Shift+P");
+
+    const about = render("about" as "other");
+    expect(about).toContain("数据库暂时不可读");
   });
 
   it("shows rename completion or failure feedback without leaving settings", () => {
     const markup = renderToStaticMarkup(
       <AppSettingsDialog
-        activeSection="other"
+        activeSection="library"
         editorPreferences={DEFAULT_EDITOR_DISPLAY_PREFERENCES}
         themePreferences={DEFAULT_THEME_PREFERENCES}
         shortcuts={DEFAULT_SHORTCUT_PREFERENCES}
@@ -96,7 +100,7 @@ describe("AppSettingsDialog", () => {
         librarySwitchShortcut="Ctrl+Shift+P"
         libraryRenameBusy={false}
         libraryRenameError="想法库名称未修改：manifest 已变化"
-        libraryRenameNotice="已将当前想法库改名为“作者库”。"
+        libraryRenameNotice="已将当前想法库改名为「作者库」。"
         multiTabBusy={false}
         onSectionChange={vi.fn()}
         onToggleMultiTab={vi.fn()}

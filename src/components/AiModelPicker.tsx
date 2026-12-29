@@ -7,6 +7,7 @@ import { AI_JOB_KIND_LABELS } from "../utils/aiQueue";
 import { curatedTextModels, modelDisplayName, supportsTextModelFilter } from "../utils/aiModelCatalog";
 import { maxSubmenuWidth, placeViewportAwareSubmenu } from "../utils/floatingMenu";
 import "./AiModelPicker.css";
+import { Icon } from "./Icon";
 
 const PROVIDERS: Record<AiProvider, string> = {
   ollama: "Ollama", openai: "OpenAI", gemini: "Google Gemini", claude: "Anthropic Claude"
@@ -15,7 +16,8 @@ const PROVIDERS: Record<AiProvider, string> = {
 export interface TaskModelMenu {
   getSelection: (kind: AiJobKind) => AiModelSelection;
   hasChoice: (kind: AiJobKind) => boolean;
-  open: (kind: AiJobKind, anchor?: HTMLElement) => void;
+  /** `everyTask` chooses the default for all tasks at once. */
+  open: (kind: AiJobKind, anchor?: HTMLElement, everyTask?: boolean) => void;
 }
 
 export function TaskModelButton({ kind, menu, menuItem = false, disabled = false }: {
@@ -32,7 +34,7 @@ export function TaskModelButton({ kind, menu, menuItem = false, disabled = false
         event.preventDefault(); event.stopPropagation(); menu.open(kind, event.currentTarget);
       }
     }}>
-    <span>{model ? modelDisplayName(model) : "选择模型"}</span><span aria-hidden="true">▾</span>
+    <span>{model ? modelDisplayName(model) : "选择模型"}</span><Icon name="chevronDown" size={12} />
   </button>;
 }
 
@@ -229,7 +231,7 @@ export function AiModelPicker({
         return <div key={name} className="ai-model-picker__row">
           <button data-model-choice type="button" role="menuitemradio" aria-checked={selected}
             disabled={!applySelection || !validModelId(name)} title={name} onClick={() => choose(name)}>
-            <span>{display}{display !== name && <small>{name}</small>}</span>{selected && <span aria-hidden="true">✓</span>}
+            <span>{display}{display !== name && <small>{name}</small>}</span>{selected && <Icon name="check" size={14} />}
           </button>
           {!editingDefault && <button className="ai-model-picker__set-default" type="button" disabled={!validModelId(name)}
             aria-label={`设 ${name} 为${purpose}默认`} onClick={() => choose(name, true)}>设默认</button>}

@@ -36,11 +36,9 @@ describe("BackupDialog", () => {
       />
     );
 
-    expect(markup).toContain("库级灾难恢复");
-    expect(markup).toContain("数据库备份");
+    expect(markup).toContain("立即备份");
     expect(markup).toContain("导出整个想法库");
-    expect(markup).toContain("只按普通文件夹结构导出，每篇文档仅出现一次");
-    expect(markup).toContain("Markdown 导出不能替代数据库灾难恢复备份");
+    expect(markup).toContain("不能代替备份");
     expect(markup).toContain("已导出 3/3 篇");
   });
 
@@ -68,6 +66,6 @@ describe("BackupDialog", () => {
 
     expect(markup).toContain("无法创建范围导出目录");
     expect(markup).toContain("立即备份");
-    expect(markup).toContain("选择位置并导出");
+    expect(markup).toContain("导出…");
   });
 });

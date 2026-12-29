@@ -153,7 +153,7 @@ function Wait-Saved($body) {
 }
 function Test-Cancel($mode) {
     $report.stage=$mode
-    $region=@{single='单篇编辑';quick='快速想法记录';flow='一图流编辑'}[$mode]
+    $region=@{single='单篇编辑';quick='专注写作';flow='一图流编辑'}[$mode]
     Need (Find-Control $region) "Not in $mode"
     Focus-Editor
     $before=Cancel-Selection $mode
@@ -310,13 +310,16 @@ public static class ImeProbe {
     $env:WEBVIEW2_USER_DATA_FOLDER="$dir\webview"
     Start-Sample
     Test-Cancel 'single'
-    foreach($switch in @(@('快速记录模式','quick'),@('一图流','flow'))) {
-        $button=Find-Control $switch[0]
-        Need $button "Missing view switch $($switch[0])"
-        Click-Control $button
-        Start-Sleep -Milliseconds 650
-        Test-Cancel $switch[1]
-    }
+    # Every reopening starts in a single draft again.
+    $button=Find-Control '专注'
+    Need $button 'Missing focus button'
+    Click-Control $button
+    Start-Sleep -Milliseconds 650
+    Test-Cancel 'quick'
+    # From the draft being written, so the flow stands at it.
+    Type-Shortcut '^%r'
+    Start-Sleep -Milliseconds 1200
+    Test-Cancel 'flow'
     Stop-Sample
     Need (($report.completed -join ',') -eq 'single,quick,flow') 'Incomplete coverage'
     $report.status='passed'

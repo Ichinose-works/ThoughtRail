@@ -104,7 +104,7 @@ describe("Sidebar unified library tree", () => {
             activeFolderId="inbox" activeDocumentId={document.id} previewGuideHeld={false} query={query}
             showAiTitleOrigin={enabled} onFolderChange={vi.fn()} onPreview={vi.fn()} onPin={vi.fn()} onPeek={vi.fn()} />);
           expect(markup.includes('aria-label="AI 标题来源"')).toBe(enabled && titleOrigin === "ai");
-          expect(markup).toContain("雨夜列车");
+          expect(markup.replace(/<\/?mark>/g, "")).toContain("雨夜列车");
         }
       }
     }
@@ -141,21 +141,20 @@ describe("Sidebar unified library tree", () => {
     expect(markup).toContain('tabindex="-1"');
     expect(markup.match(/sidebar__scroll-body/g)).toHaveLength(1);
     expect(markup).toContain('aria-label="常用操作"');
-    expect(markup).toContain('aria-label="搜索资料库"');
-    expect(markup).toContain('aria-label="新建空白想法"');
+    expect(markup).toContain('class="sidebar-primary-actions__search" aria-label="搜索"');
+    expect(markup).toContain('aria-label="新建文档"');
     expect(markup).toContain('aria-label="打开回收站"');
-    expect(markup).toContain('title="搜索资料库（Ctrl+Shift+F）"');
-    expect(markup).toContain('title="新建空白想法（Ctrl+N）"');
-    expect(markup).toContain('title="打开回收站"');
-    expect(markup).toContain("最近修改");
+    expect(markup).toContain('title="在左栏搜索按 Ctrl+Shift+F"');
+    expect(markup).toContain('title="新建文档（Ctrl+N）"');
+    expect(markup).toContain('aria-label="最近"');
     expect(markup).toContain("未整理");
     expect(markup).toContain('aria-label="未整理，已展开"');
     expect(markup).toContain("雨夜列车");
     expect(markup).toContain("sidebar-tree__document is-active");
     expect(markup).toContain("#列车");
     expect(markup).not.toContain("sidebar-action-count");
-    expect(markup).toMatch(/aria-label="搜索资料库"[^>]*><svg\b.*?<\/svg>搜索<\/button>/s);
-    expect(markup).not.toContain(">新建</button>");
+    expect(markup).toMatch(/aria-label="搜索"[^>]*><svg\b.*?<\/svg>搜索<\/button>/s);
+    expect(markup).toMatch(/aria-label="新建文档"[^>]*><svg\b/);
     expect(markup).not.toContain(">回收站</button>");
     expect(markup).not.toContain("全部想法");
     expect(markup).not.toContain(">收件箱<");

@@ -6,6 +6,7 @@ import {
 } from "../services/diagnostics";
 import { distributionText, formatDuration, incidentHeadline, localTime, reportDetails, reportFileName, reportSummary } from "../utils/diagnosticReport";
 import { DiagnosticMarkDialog } from "./DiagnosticMarkDialog";
+import { Icon } from "./Icon";
 
 const kinds: Record<string, string> = { failure: "失败", crash: "崩溃", slow: "请求耗时", responsiveness: "界面停顿", unsampled: "未采样／恢复间隔", marker: "记下的时刻" };
 // Same local-time form as the export, whatever locale the WebView reports.
@@ -22,7 +23,7 @@ function IncidentRows({ incidents, checked, busy, onCheck, onDetail }: {
       <td><input type="checkbox" aria-label={`选择 ${time(incident.firstMs)} 的记录`} checked={checked.has(incident.id)} disabled={busy}
         onChange={event => onCheck(incident.id, event.target.checked)} /></td>
       <td>{time(incident.firstMs)}{span >= 1000 && <small>持续 {formatDuration(span)}</small>}</td>
-      <td>{incidentHeadline(incident)}{incident.notes.map((note, i) => <small key={i}>“{note}”</small>)}{incident.operations.length > 0 && <small>{incident.operations.join(" · ")}</small>}</td>
+      <td>{incidentHeadline(incident)}{incident.notes.map((note, i) => <small key={i}>「{note}」</small>)}{incident.operations.length > 0 && <small>{incident.operations.join(" · ")}</small>}</td>
       <td>{incident.appVersion}{incident.build === "development" && <small>开发版</small>}</td>
       <td><button type="button" disabled={busy} onClick={() => onDetail(incident)}>详情</button></td>
     </tr>;
@@ -96,7 +97,7 @@ export function DiagnosticsDialog({ onClose }: { onClose: () => void }) {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (selected) closeDetail(); else if (preview) closePreview(); else if (!busy) onClose(); }
     if (e.key === "Tab") { const controls = [...panel.current!.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select, summary, [tabindex="0"]')].filter(control => !control.closest('[hidden], details:not([open]) > :not(summary)')); const i = controls.indexOf(document.activeElement as HTMLElement); if (e.shiftKey && i <= 0 || !e.shiftKey && i === controls.length - 1) { e.preventDefault(); controls[e.shiftKey ? controls.length - 1 : 0]?.focus(); } }
   }}>
-    <header className="vault-dialog__header"><h2 id="diagnostics-title">本地诊断记录</h2><button aria-label="关闭诊断记录" className="dialog-close" disabled={busy} onClick={onClose}>×</button></header>
+    <header className="vault-dialog__header"><h2 id="diagnostics-title">本地诊断记录</h2><button aria-label="关闭诊断记录" className="dialog-close" disabled={busy} onClick={onClose}><Icon name="close" size={18} /></button></header>
     <p hidden={leaving}>列出失败、崩溃、1 秒以上的界面停顿和 2 秒以上的请求，10 秒内相邻的合成一次。只存在本机，不自动上传；导出前可预览全部内容。</p>
     <div className="backup-dialog__actions diagnostics-actions" hidden={leaving}>
       <button type="button" disabled={busy} onClick={() => { opener.current = document.activeElement as HTMLElement | null; setMarking(true); }}>记下刚才的问题…</button>

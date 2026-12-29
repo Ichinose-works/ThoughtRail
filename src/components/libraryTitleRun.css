@@ -15,7 +15,7 @@
   color: var(--text-primary);
   background: var(--surface-raised);
   box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .library-title-run__summary {

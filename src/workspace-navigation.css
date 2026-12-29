@@ -1,35 +1,83 @@
 .sidebar__fixed-header {
   container: sidebar-heading / inline-size;
-  border-bottom-color: var(--sidebar-border);
-}
-
-.sidebar-header-row .document-navigation {
-  color: var(--sidebar-muted);
 }
 
 .sidebar .sidebar-primary-actions > .sidebar-primary-actions__search {
-  width: auto;
-  gap: 5px;
-  padding-inline: 10px;
+  flex: 1;
+  justify-content: flex-start;
+  padding-inline: 11px;
+  color: var(--sidebar-muted);
+  background: color-mix(in srgb, var(--sidebar-text) 7%, var(--sidebar));
+}
+
+.sidebar .sidebar-primary-actions > .sidebar-primary-actions__search:hover {
   color: var(--sidebar-text);
-  font-size: 12px;
+  background: color-mix(in srgb, var(--sidebar-text) 11%, var(--sidebar));
+}
+
+/* The tree answers "where"; when and how many appear on the row under the pointer.
+   Recently modified and search results are read by time, so they keep it. */
+.sidebar-library .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar-aggregate-tree .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar .folder-row[aria-expanded="true"]:not(:hover, :focus-visible) .folder-row__count,
+.sidebar .sidebar-label:not(:hover, :focus-within) :is(.sidebar-label__action, .sidebar-inline-action) {
+  opacity: 0;
+}
+.sidebar-library .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar-aggregate-tree .document-row:not(:hover, :focus-within) .document-row__date {
+  position: absolute;
+  right: 8px;
 }
 
 .sidebar-search-options {
   flex-wrap: wrap;
-  gap: 2px 10px;
-  padding: 8px 0 5px;
+  gap: 6px;
+  margin-inline: 4px;
+  padding: 8px 0 7px;
   color: var(--sidebar-text);
 }
 
+.sidebar-search-options select { max-width: 128px; }
 .sidebar-search-options select,
 .sidebar-search-options label {
   min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12px;
 }
 
 .sidebar-search-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  accent-color: var(--sidebar-accent);
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The scope choices read as chips; the checkbox underneath keeps its semantics. */
+.sidebar-search-options label {
+  position: relative;
+  color: var(--sidebar-muted);
+  cursor: pointer;
+}
+
+.sidebar-search-options label:hover {
+  color: var(--sidebar-text);
+}
+
+.sidebar-search-options label:has(input:checked) {
+  border-color: color-mix(in srgb, var(--sidebar-accent) 60%, var(--sidebar));
+  color: var(--sidebar-accent);
+  background: color-mix(in srgb, var(--sidebar-accent) 13%, var(--sidebar));
+}
+
+.sidebar-search-options label:has(input:focus-visible) {
+  outline: 2px solid var(--keyboard-focus);
+  outline-offset: 1px;
 }
 
 .sidebar-search-scope,
@@ -38,8 +86,23 @@
   line-height: 1.5;
 }
 
+.sidebar-search-scope,
+.sidebar-search-feedback,
+.sidebar-search-index-status {
+  margin-inline: 4px;
+}
+
+/* For assistive technology; the scope picker shows the same thing. */
+.sidebar-search-scope.is-implied {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .sidebar-search-scope strong {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .sidebar-search-feedback {
@@ -59,8 +122,19 @@
 
 .sidebar .folder-row > span:nth-child(2) {
   overflow: hidden;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Folders carry the structure; documents and their times sit a step back. */
+.sidebar .document-row:not(.is-active, :hover) .document-row__title {
+  color: color-mix(in srgb, var(--sidebar-text) 86%, var(--sidebar));
+}
+
+.sidebar .document-row:not(.is-active, :hover) .document-row__date:not(.is-recent),
+.sidebar .folder-row:not(.is-active, :hover) .folder-row__count {
+  color: color-mix(in srgb, var(--sidebar-muted) 80%, var(--sidebar));
 }
 
 .sidebar .folder-row__count,
@@ -69,21 +143,48 @@
   font-weight: 400;
 }
 
-.sidebar .folder-row.is-active,
-.sidebar .sidebar-tree__folder .folder-row.is-active {
-  background: color-mix(in srgb, var(--folder-focus-background) 65%, var(--sidebar));
+/* One full highlight: whatever fills the page. In a flow that is the folder, and its open draft only turns bold. */
+.sidebar .folder-row.is-active:not(:hover),
+.sidebar .sidebar-tree__folder .folder-row.is-active:not(:hover) {
+  background: transparent;
+}
+.sidebar.sidebar--flow .folder-row.is-active,
+.sidebar.sidebar--flow .sidebar-tree__folder .folder-row.is-active {
+  background: color-mix(in srgb, var(--active-document-background) 94%, var(--sidebar-text));
 }
 
 .sidebar .folder-row.is-active .folder-row__count {
   color: var(--sidebar-muted);
 }
 
+/* Counts, times and both highlights end on the same edge. */
+.sidebar .folder-row,
+.sidebar .sidebar-tree__folder .folder-row {
+  padding-right: 8px;
+  border-radius: 6px;
+}
+
+.sidebar .document-row {
+  padding-right: 0;
+}
+
+.sidebar .document-row__main {
+  font-size: 12px;
+  padding-right: 8px;
+  border-radius: 6px;
+}
+
 .sidebar .document-row.is-active .document-row__main {
   background: color-mix(in srgb, var(--active-document-background) 94%, var(--sidebar-text));
 }
 
-.sidebar .document-row.is-active .document-row__title {
-  font-weight: 650;
+.sidebar.sidebar--flow .document-row.is-active:not(:hover) .document-row__main {
+  background: transparent;
+}
+
+.sidebar .document-row:is(.is-active, .is-active-copy) .document-row__title {
+  color: var(--sidebar-text);
+  font-weight: 700;
 }
 
 .sidebar .document-row.is-selecting.is-selected .document-row__main {
@@ -103,52 +204,70 @@
 }
 
 .sidebar-search-results {
-  padding: 0 12px 12px;
+  padding: 0 14px 12px;
 }
 
 .sidebar-search-results > .sidebar-hint {
-  min-height: 30px;
-  margin: 6px 0 0;
-  padding: 4px 6px;
+  min-height: 0;
+  margin: 9px 0 5px;
+  padding: 0 4px;
   border: 0;
+  font-size: 12px;
 }
 
-.sidebar-search-results .document-row + .document-row {
-  border-top: 1px solid var(--sidebar-border);
-  border-radius: 0;
+.sidebar .sidebar-search-results .document-row__main {
+  padding-left: 4px;
 }
 
 .sidebar .document-row.has-search-hit {
-  grid-template-columns: auto minmax(0, 1fr);
-  row-gap: 2px;
-  padding-block: 4px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0;
+  padding-block: 3px;
 }
 
 .sidebar .document-row.has-search-hit .document-row__main {
   grid-column: 1 / -1;
   grid-template-rows: none;
-  row-gap: 4px;
-  padding-block: 6px;
+  row-gap: 3px;
+  padding-block: 7px;
 }
 
-.sidebar .document-row__search-path,
-.sidebar .document-row__hit-fields {
+.sidebar .document-row.has-search-hit .document-row__title {
+  color: var(--sidebar-text);
+  font-weight: 700;
+}
+
+.sidebar .document-row__search-path {
+  /* Keep the nearest folder visible when the path is too long. */
+  direction: rtl;
+  text-align: left;
+}
+
+.sidebar .document-row__search-path {
   color: var(--sidebar-muted);
-  font-size: 11px;
+  font-size: 12px;
   opacity: 1;
 }
 
+/* On the row's second line, at its end. */
+.sidebar .document-row:has(> .document-row__hit-count) :is(.document-row__search-path, .document-row__search-hit) { margin-right: 50px; }
 .sidebar .document-row__hit-count {
-  min-height: 25px;
-  margin: 0 0 0 6px;
-  padding: 2px 6px;
-  border: 1px solid var(--sidebar-border);
-  font-size: 11px;
+  position: absolute;
+  top: 28px;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: var(--sidebar-muted);
+  font-size: 12px;
 }
 
-.sidebar .document-row__hit-fields {
-  grid-column: 2;
-  padding: 0 2px;
+.sidebar .document-row__hit-count:hover,
+.sidebar .document-row__hit-count[aria-expanded="true"] {
+  color: var(--sidebar-text);
 }
 
 .sidebar .document-row__occurrences {
@@ -162,17 +281,22 @@
 }
 
 .sidebar .document-row__search-hit {
-  color: var(--sidebar-text);
+  color: var(--sidebar-muted);
   font-size: 12px;
 }
 
 .sidebar .document-row__search-hit small {
-  border-color: var(--sidebar-border);
+  padding: 1px 5px;
+  border: 0;
   color: var(--sidebar-muted);
-  font-size: 10px;
+  background: color-mix(in srgb, var(--sidebar-text) 9%, var(--sidebar));
+  font-size: 11px;
 }
 
-.sidebar .document-row__search-hit mark {
-  color: var(--sidebar-text);
-  background: color-mix(in srgb, var(--sidebar-accent) 30%, var(--sidebar));
+.sidebar mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  color: var(--sidebar-accent);
+  background: color-mix(in srgb, var(--sidebar-accent) 18%, var(--sidebar));
+  font-weight: 700;
 }

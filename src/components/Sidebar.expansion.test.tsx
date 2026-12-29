@@ -36,14 +36,14 @@ const collapsed: SidebarExpansionSnapshot = {
   folders: [], aggregateRoot: false, aggregateFolders: [], tags: [], recent: false, documentGroups: []
 };
 const expanded: SidebarExpansionSnapshot = {
-  ...defaultSidebarExpansion(views, "recent"), tags: [tag],
+  ...defaultSidebarExpansion(views, "recent"), aggregateRoot: true, tags: [tag],
   documentGroups: ["inbox", "folder", "aggregate:aggregate-folder", tag, "__recent__"]
 };
 const roots = new Set<Root>();
 const disposers: (() => void)[] = [];
 
 beforeEach(() => {
-  localStorage.clear();
+  localStorage.clear(); sessionStorage.clear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // jsdom omits CSS.escape; fixture IDs contain only selector-safe ASCII.
   vi.stubGlobal("CSS", { escape: (value: string) => value });
@@ -99,7 +99,7 @@ it("explains a local search miss and only expands the scope on request", async (
     query: "只在另一目录", visibleDocuments: [], searchScopeName: "测试目录", libraryName: "合成库",
     onSearchWholeLibraryChange, onQueryChange
   });
-  const input = query(view.container, '[aria-label="搜索想法"]') as HTMLInputElement;
+  const input = query(view.container, '[aria-label="搜索文档"]') as HTMLInputElement;
   const scope = document.getElementById(input.getAttribute("aria-describedby")!);
   expect(scope?.textContent).toContain("测试目录");
   expect(view.container.textContent).toContain("此范围内没有匹配文档");
@@ -201,17 +201,17 @@ it("paginates every actual occurrence and keeps semantic-only candidates separat
   const semanticRow = query(results, `[data-reorder-id="${semantic.id}"]`);
   expect(semanticRow.textContent).toContain("语义");
   expect(semanticRow.querySelector(".document-row__hit-count")).toBeNull();
-  await click(query(view.container, '.sidebar-search-options label[title*="本窗口"] input'));
+  await click(query(view.container, '.sidebar-search-options label[title*="意思相近"] input'));
   expect(toggle).toHaveBeenCalledExactlyOnceWith(false);
 });
 
-it("shows field counts on the row and explains an unavailable index before typing", async () => {
+it("shows the number of hits on the row and explains an unavailable index before typing", async () => {
   const doc = { ...documents[0], title: "海港", body: "海边的海风" };
   const configure = vi.fn();
   const view = await mount({ documents: [doc], visibleDocuments: [doc], query: "海", searchWholeLibrary: true,
     fuzzySearchEnabled: true, onFuzzySearchChange: vi.fn(), fuzzySearchHint: "当前库尚未建立语义索引", onConfigureFuzzySearch: configure });
   const row = query(view.container, ".sidebar-search-results .document-row");
-  expect(query(row, ".document-row__hit-fields").textContent).toBe("标题 1 · 正文 2");
+  expect(query(row, ".document-row__hit-count").title).toBe("标题 1 · 正文 2");
   expect(query(row, ".document-row__hit-count").getAttribute("aria-label")).toBe("展开 3 处命中");
   await view.render({ query: "" });
   expect(query(view.container, ".sidebar-search-index-status").textContent).toContain("当前库尚未建立语义索引");
@@ -232,7 +232,7 @@ it("leaves recent documents as ordinary links when searching a different folder"
   expect(view.onPreview).toHaveBeenCalledExactlyOnceWith(otherDocument.id, undefined);
 
   await view.render({ activeFolderId: RECENT_FOLDER_ID });
-  expect(row.querySelector("mark")?.textContent).toBe("仅在另一个目录");
+  expect(query(view.container, '.sidebar-recent [data-reorder-id="document-0"]').querySelector("mark")?.textContent).toBe("仅在另一个目录");
 });
 
 it("flat library search preserves expansion and scroll, deduplicates results and shows ordinary paths", async () => {
@@ -316,7 +316,7 @@ describe("selected document drag sessions", () => {
     expect(onSelectionModeChange).toHaveBeenLastCalledWith(false);
     await rightClick(row);
     const open = Array.from(p.container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
-      .find(button => button.textContent === "打开文档")!;
+      .find(button => button.textContent === "打开")!;
     expect(open).toBeTruthy(); await click(open);
     if (!multiTabEnabled) expect(p.onPreview).toHaveBeenCalledWith("document-0");
   });
@@ -390,16 +390,19 @@ describe("library sidebar recovery and window-local expansion", () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(260);
     const own = session(); own.update(() => ({ ...expanded, documentGroups: [] }));
     // Deliberately oppose updated time and configured title order.
-    const docs = documents.map((doc, i) => ({ ...doc, title: `顺序 ${6 - i}` }));
+    const many = Array.from({ length: 23 }, (_, i) => ({ ...documents[0], id: `document-${i}`, updatedAt: Date.now() - i * 1000 }));
+    const docs = many.map((doc, i) => ({ ...doc, title: `顺序 ${String(22 - i).padStart(2, "0")}` }));
     const sortedFolders = folders.map(folder => ({ ...folder, sortMode: "title" as const }));
-    const sortedAggregate = { ...aggregate, folders: aggregate.folders.map(folder => ({ ...folder, sortMode: "title" as const })) };
+    const sortedAggregate = { ...aggregate, folders: aggregate.folders.map(folder => ({ ...folder, sortMode: "title" as const })),
+      memberships: many.map(({ id }, i) => ({ ...aggregate.memberships[0], documentId: id, treeRank: i })) };
     const p = await mount({ documents: docs, folders: sortedFolders, aggregateSnapshot: sortedAggregate,
       expansionSession: own, activeDocumentId: "document-0", documentSortMode: "title" });
     const region = query(p.container, space === "library" ? ".sidebar-library" : ".sidebar-aggregate-tree");
     const ids = () => [...region.querySelectorAll<HTMLElement>('[data-reorder-kind="document"]')].map(el => el.dataset.reorderId);
-    expect(ids()).toEqual(["document-6", "document-5", "document-4", "document-3", "document-2", "document-0"]);
+    const inOrder = Array.from({ length: 23 }, (_, i) => `document-${22 - i}`);
+    expect(ids()).toEqual([...inOrder.slice(0, 20), "document-0"]);
     await click(query(region, ".sidebar-tree__expand-documents"));
-    expect(ids()).toEqual(["document-6", "document-5", "document-4", "document-3", "document-2", "document-1", "document-0"]);
+    expect(ids()).toEqual(inOrder);
     expect(region.querySelector(".sidebar-tree__expand-documents")).toBeNull();
   });
 
@@ -439,7 +442,7 @@ describe("library sidebar recovery and window-local expansion", () => {
     action = query(a.container, '[role="menuitem"]');
     expect(action.textContent).toBe('展开文件夹');
     await click(action);
-    expect(a.container.querySelectorAll('.sidebar-tree .document-row')).toHaveLength(5);
+    expect(a.container.querySelectorAll('.sidebar-tree .document-row')).toHaveLength(7);
     expect(onFolderChange).not.toHaveBeenCalled();
     await rightClick(query(a.container, '.sidebar-tree__folder--aggregate-root button'));
     expect(query(a.container, '[role="menuitem"]').textContent).toBe('收起文件夹');
@@ -459,7 +462,7 @@ describe("library sidebar recovery and window-local expansion", () => {
     const menu = query(a.container, '[role="menu"]');
     expect(menu.closest('.sidebar')).toBeNull();
     const actions = menu.querySelectorAll<HTMLElement>('[role="menuitem"]');
-    expect([...actions].slice(0, 2).map(el => el.textContent)).toEqual(['打开文档', '在新窗口中打开']);
+    expect([...actions].slice(0, 2).map(el => el.textContent)).toEqual(['打开', '在新窗口中打开']);
     await click(actions[1]);
     expect(onOpenInNewWindow).toHaveBeenCalledWith('document-0');
     await a.render({ multiTabEnabled: false });
@@ -476,17 +479,17 @@ describe("library sidebar recovery and window-local expansion", () => {
     const row = (id: string) => query(view.container, `.sidebar-recent [data-reorder-id="${id}"] .document-row__main`);
     const action = (name: string) => view.container.querySelector<HTMLButtonElement>(`[data-menu-key="${name}"]`);
     await rightClick(row("document-0"));
-    expect(action("立即 AI 拟题")).toBeNull();
+    expect(action("AI 拟题")).toBeNull();
     await click(action("更多")!);
-    await click(action("立即 AI 拟题")!);
+    await click(action("AI 拟题")!);
     expect(onFolderDocumentAction).toHaveBeenCalledExactlyOnceWith("inbox", "propose", "document-0");
     await rightClick(row("document-1"));
     await click(action("更多")!);
-    expect(action("立即 AI 拟题")?.disabled).toBe(true);
+    expect(action("AI 拟题")?.disabled).toBe(true);
     await view.render({ selectionMode: true, selectedDocumentIds: ["document-0", "document-1"] });
     await rightClick(row("document-1"));
-    expect(action("立即 AI 拟题")).toBeNull();
-    await click(action("临时拼接两篇")!);
+    expect(action("AI 拟题")).toBeNull();
+    await click(action("拼接两篇")!);
     expect(onPairDocuments).toHaveBeenCalledExactlyOnceWith(["document-0", "document-1"]);
     expect(onFolderDocumentAction).toHaveBeenCalledTimes(1);
   });
@@ -642,20 +645,39 @@ describe("library sidebar recovery and window-local expansion", () => {
 });
 
 describe("mounted sidebar interactions", () => {
-  it("switches to recent and expands, then collapses without navigating or opening a document", async () => {
-    const onFolderChange = vi.fn();
-    const a = await mount({ onFolderChange });
-    const recent = () => query(a.container, ".sidebar-recent > button");
-    expect(recent().getAttribute("aria-expanded")).toBe("false");
-    await click(recent());
-    expect(onFolderChange).toHaveBeenCalledExactlyOnceWith("recent");
-    await a.render({ activeFolderId: "recent" });
-    expect(a.container.querySelector(".sidebar-recent .sidebar-filter-results")).not.toBeNull();
-    await click(recent());
-    expect(recent().getAttribute("aria-expanded")).toBe("false");
-    expect(a.container.querySelector(".sidebar-recent .sidebar-filter-results")).toBeNull();
-    expect(onFolderChange).toHaveBeenCalledTimes(1);
+  it("folds on a click in every view and opens the place as one page only from its own button", async () => {
+    const onFolderChange = vi.fn(), onOpenFlow = vi.fn();
+    const a = await mount({ onFolderChange, onOpenFlow });
+    const entry = () => query(a.container, ".tag-filter-entry"), row = () => query(entry(), ".folder-row");
+    for (const flowMode of [false, true]) {
+      await a.render({ flowMode });
+      await click(row());
+      expect([row().getAttribute("aria-expanded"), !!entry().querySelector(".sidebar-filter-results")]).toEqual(["true", true]);
+      await click(row());
+      expect([row().getAttribute("aria-expanded"), !!entry().querySelector(".sidebar-filter-results")]).toEqual(["false", false]);
+    }
+    expect(onFolderChange).not.toHaveBeenCalled();
+    await click(query(entry(), ".folder-row__flow"));
+    expect(onOpenFlow).toHaveBeenCalledExactlyOnceWith(tag);
     expect(a.onPreview).not.toHaveBeenCalled();
+  });
+
+  it("walks the rows with the arrow keys and folds with left and right", async () => {
+    const a = await mount({ onOpenFlow: vi.fn() });
+    await click(a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')[1]);
+    const rows = () => [...a.container.querySelectorAll<HTMLElement>(".sidebar-recent .document-row__main")];
+    const key = (name: string) => act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+    rows()[0].focus();
+    await key("ArrowDown"); expect(document.activeElement).toBe(rows()[1]);
+    await key("ArrowUp"); await key("ArrowUp"); expect(document.activeElement).toBe(rows()[0]);
+    await click(a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')[2]);
+    const row = query(a.container, ".tag-filter-row"); row.focus();
+    await key("ArrowRight"); expect(row.getAttribute("aria-expanded")).toBe("true");
+    await key("ArrowRight"); expect(document.activeElement?.className).toBe("document-row__main");
+    row.focus(); await key("ArrowLeft"); expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(a.onPreview).not.toHaveBeenCalled();
+    const tab = () => a.container.querySelector<HTMLElement>('.sidebar-sections [aria-selected="true"]')!;
+    tab().focus(); await key("ArrowLeft"); expect([tab().textContent, document.activeElement]).toEqual(["最近", tab()]);
   });
 
   it("restores every expansion type after loading and a real StrictMode remount, and survives hiding", async () => {
@@ -673,22 +695,15 @@ describe("mounted sidebar interactions", () => {
     persistSidebarExpansion(LIBRARY_A, collapsed);
     const c = await mount({ expansionSession: new SidebarExpansionSession(LIBRARY_A), activeFolderId: "aggregate:aggregate-folder" }, true);
     expect(query(c.container, '.sidebar-tree__folder--aggregate-root button').getAttribute('aria-expanded')).toBe('false');
-    expect(query(c.container, '.sidebar-recent > button').getAttribute('aria-expanded')).toBe('false');
   });
 
   it.each([
     [".sidebar__fixed-header", "折叠侧栏全部列表"],
-    [".brand", "折叠侧栏全部列表"],
     [".sidebar-primary-actions", "折叠侧栏全部列表"],
-    [".sidebar-recent", "折叠最近修改列表"],
-    [".sidebar-recent .sidebar-filter-results", "折叠最近修改列表"],
     [".sidebar-library", "折叠所有文件夹"],
     [".sidebar-tree", "折叠所有文件夹"],
-    [".sidebar-aggregate-tree", "折叠总集及全部子文件夹"],
-    [".sidebar-aggregate-tree__contents", "折叠总集及全部子文件夹"],
     [".tag-filter-list", "折叠所有标签"],
-    [".sidebar-region-divider", "折叠所有标签"],
-    [".sidebar__scroll-body", "折叠所有标签"]
+    [".sidebar__scroll-body", "折叠所有文件夹"]
   ])("gives %s blank space only its own collapse menu", async (selector, label) => {
     const store = session(); store.update(() => expanded);
     const a = await mount({ expansionSession: store });
@@ -696,14 +711,11 @@ describe("mounted sidebar interactions", () => {
     expect(event.defaultPrevented).toBe(true);
     const menu = query(a.container, '[role="menu"]');
     const items = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-    expect(items.map(item => item.textContent)).toEqual(label === "折叠最近修改列表" ? ["折叠所有文件夹", label] : [label]);
+    expect(items.map(item => item.textContent)).toEqual([label]);
     await click(items.find(item => item.textContent === label)!);
     const result = store.getSnapshot()!;
     if (label === "折叠侧栏全部列表") {
       expect(result).toEqual(collapsed);
-    } else if (label === "折叠最近修改列表") {
-      expect(result).toEqual({ ...expanded, recent: false,
-        documentGroups: expanded.documentGroups.filter((id) => id !== "__recent__") });
     } else if (label === "折叠所有文件夹") {
       expect(result.folders).toEqual(["inbox"]); expect(result.aggregateRoot).toBe(true); expect(result.tags).toEqual([tag]);
       expect(result.documentGroups).toContain("__recent__");
@@ -716,16 +728,17 @@ describe("mounted sidebar interactions", () => {
     const a = await mount({ activeFolderId: "recent" });
     await rightClick(query(a.container, '.sidebar-recent .document-row'));
     expect(a.container.querySelector('.sidebar-context-menu--region')).toBeNull();
-    expect(query(a.container, '[role="menu"]').textContent).toContain('修改标题');
+    expect(query(a.container, '[role="menu"]').textContent).toContain('重命名');
     const menu = query(a.container, '[role="menu"]');
     const menuEvent = await rightClick(menu); expect(menuEvent.defaultPrevented).toBe(false);
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
     await rightClick(query(a.container, '.sidebar-tree__folder--aggregate-root button'));
+    expect(query(a.container, '[role="menu"]').getAttribute('aria-label')).toBe('总集的操作');
     expect(a.container.querySelector('.sidebar-context-menu--region')).toBeNull();
     await rightClick(query(a.container, '.tag-filter-row'));
     expect(a.container.querySelector('.sidebar-context-menu--region')).toBeNull();
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    const search = query(a.container, '[aria-label="搜索资料库"]');
+    const search = query(a.container, '.sidebar-primary-actions__search');
     expect((await rightClick(search)).defaultPrevented).toBe(false);
     await click(search);
     expect((await rightClick(query(a.container, 'input'))).defaultPrevented).toBe(false);
@@ -736,28 +749,36 @@ describe("mounted sidebar interactions", () => {
     expect(a.container.querySelector('.sidebar-context-menu--region')).not.toBeNull();
   });
 
-  it("shows a separator only when aggregate and tags are both rendered", async () => {
+  it("lists one section at a time, only those with something in them, and follows a reveal", async () => {
+    sessionStorage.clear();
     const a = await mount();
-    expect(a.container.querySelector('[role="separator"]')).not.toBeNull();
-    await a.render({ aggregateSnapshot: null });
-    expect(a.container.querySelector('[role="separator"]')).toBeNull();
-    await a.render({ aggregateSnapshot: aggregate, documents: documents.map((doc) => ({ ...doc, tags: [] })) });
-    expect(a.container.querySelector('[role="separator"]')).toBeNull();
+    const tabs = () => [...a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')];
+    const shown = () => [".sidebar-library", ".sidebar-recent", ".sidebar-aggregate-tree", ".tag-filter-list"]
+      .filter(selector => { const region = a.container.querySelector<HTMLElement>(selector); return region && !region.hidden; });
+    expect(tabs().map(tab => tab.textContent)).toEqual(["目录", "最近", "标签"]);
+    expect(shown()).toEqual([".sidebar-library", ".sidebar-aggregate-tree"]);
+    await click(tabs()[2]); expect(shown()).toEqual([".tag-filter-list"]);
+    await click(tabs()[1]); expect(shown()).toEqual([".sidebar-recent"]);
+    expect(a.container.querySelectorAll(".sidebar-recent .document-row").length).toBeGreaterThan(0);
+    await a.render({ revealRequest: { id: "document-0", kind: "document", space: "library", requestId: "reveal" } });
+    expect(shown()).toEqual([".sidebar-library", ".sidebar-aggregate-tree"]);
+    await a.render({ aggregateSnapshot: null, documents: documents.map(doc => ({ ...doc, tags: [] })) });
+    expect(tabs().map(tab => tab.textContent)).toEqual(["目录", "最近"]);
   });
 
-  it.each(["recent", "all"])("keeps %s collapse local, preserves navigation, and restores it after closing", async (region) => {
+  it("keeps collapsing everything local, preserves navigation, and restores it after closing", async () => {
     const aStore = session(); aStore.update(() => expanded);
     const bStore = session(); bStore.update(() => expanded);
     const onFolderChange = vi.fn();
     const a = await mount({ expansionSession: aStore, activeFolderId: "recent", onFolderChange });
     const b = await mount({ expansionSession: bStore, activeFolderId: "recent" });
-    await rightClick(query(a.container, region === "recent" ? ".sidebar-recent" : ".sidebar__fixed-header"));
+    await rightClick(query(a.container, ".sidebar__fixed-header"));
     expect(a.container.querySelectorAll('[role="menu"]')).toHaveLength(1);
-    await click([...a.container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === (region === "recent" ? "折叠最近修改列表" : "折叠侧栏全部列表"))!);
+    await click([...a.container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === "折叠侧栏全部列表")!);
     expect(onFolderChange).not.toHaveBeenCalled();
     expect(a.onPreview).not.toHaveBeenCalled();
-    expect(query(a.container, '.sidebar-recent > button').getAttribute('aria-expanded')).toBe('false');
-    expect(query(b.container, '.sidebar-recent > button').getAttribute('aria-expanded')).toBe('true');
+    expect(query(a.container, '.tag-filter-row').getAttribute('aria-expanded')).toBe('false');
+    expect(query(b.container, '.tag-filter-row').getAttribute('aria-expanded')).toBe('true');
     expect(bStore.getSnapshot()).toEqual(expanded);
     const saved = aStore.getSnapshot();
     await bStore.closeWindow(async () => { await b.close(); });
@@ -765,18 +786,34 @@ describe("mounted sidebar interactions", () => {
     const restored = session();
     expect(restored.getSnapshot()).toEqual(saved);
     const restarted = await mount({ expansionSession: restored, activeFolderId: 'recent' });
-    await click(query(restarted.container, '.sidebar-recent > button'));
-    expect(query(restarted.container, '.sidebar-recent > button').getAttribute('aria-expanded')).toBe('true');
-    expect(restarted.container.querySelector('.sidebar-recent .document-row')).not.toBeNull();
+    await click(query(restarted.container, '.tag-filter-row'));
+    expect(query(restarted.container, '.tag-filter-row').getAttribute('aria-expanded')).toBe('true');
+    expect(restarted.container.querySelector('.tag-filter-entry .document-row')).not.toBeNull();
+  });
+
+  it("opens a tag's drafts when the writer asks for them from a page", async () => {
+    sessionStorage.clear();
+    const a = await mount();
+    await a.render({ revealRequest: { id: tag, kind: "tag", space: "library", requestId: "tag" } });
+    expect(query(a.container, '.sidebar-sections [aria-selected="true"]').textContent).toBe("标签");
+    expect(a.container.querySelectorAll('.tag-filter-entry .document-row')).toHaveLength(7);
+    await click(query(a.container, ".tag-filter-row"));
+    expect(a.container.querySelectorAll('.tag-filter-entry .document-row')).toHaveLength(0);
+  });
+
+  it("offers the recent drafts as one page from their blank space", async () => {
+    const onOpenFlow = vi.fn(), a = await mount({ onOpenFlow });
+    await rightClick(query(a.container, ".sidebar-recent"));
+    const items = [...a.container.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map(item => item.textContent)).toEqual(["一图流（连续阅读）"]);
+    await click(items[0]); expect(onOpenFlow).toHaveBeenCalledExactlyOnceWith("recent");
   });
 
   it.each([
     [".sidebar__fixed-header", 44],
-    [".sidebar-recent", 44],
     [".tag-filter-list", 44],
     [".sidebar-recent .document-row", 260],
     ['.sidebar-tree [data-reorder-kind="folder"]', 180],
-    ['.sidebar-tree__folder--aggregate-root button', 210],
     ['.sidebar-tree__folder--aggregate button', 170],
     ['.tag-filter-row', 112]
   ])("places %s by its actual rendered menu height (%s px)", async (selector, height) => {
@@ -789,7 +826,8 @@ describe("mounted sidebar interactions", () => {
       if (this.matches('.sidebar-context-menu')) return { width: 208, height } as DOMRect;
       return original.call(this);
     });
-    const a = await mount({ activeFolderId: 'recent', onManageTags: vi.fn(), onRenameFolder: vi.fn() });
+    const own = session(); own.update(() => expanded);
+    const a = await mount({ expansionSession: own, activeFolderId: 'recent', onManageTags: vi.fn(), onRenameFolder: vi.fn() });
     // The short menu fits below the pointer; tall document/folder menus flip above it.
     await rightClick(query(a.container, selector), { clientX: 40, clientY: window.innerHeight - 64 });
     let menu = query(a.container, '[role="menu"]');
@@ -835,13 +873,25 @@ describe("mounted sidebar interactions", () => {
     expect(a.container.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it.each([
-    [null, [], '折叠所有文件夹'],
-    [aggregate, [], '折叠总集及全部子文件夹'],
-    [null, documents, '折叠所有标签']
-  ])("assigns the scroll tail to the last visible region %#", async (aggregateSnapshot, docs, label) => {
-    const a = await mount({ aggregateSnapshot, documents: docs });
+  it.each([["目录", '折叠所有文件夹'], ["标签", '折叠所有标签']])("assigns the scroll tail to the list on show: %s", async (section, label) => {
+    sessionStorage.clear();
+    const a = await mount();
+    await click([...a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')].find(tab => tab.textContent === section)!);
     await rightClick(query(a.container, '.sidebar__scroll-body'));
     expect(query(a.container, '[role="menuitem"]').textContent).toBe(label);
   });
+});
+
+it("lists pinned documents first and reorders them from their own menu", async () => {
+  const move = vi.fn(), pins = [documents[1].id, documents[0].id];
+  const view = await mount({ pinnedDocumentIds: pins, onTogglePinnedDocument: vi.fn(), onMovePinnedDocument: move });
+  const rows = [...query(view.container, ".sidebar-pinned").querySelectorAll<HTMLElement>("[data-reorder-id]")];
+  expect(rows.map(row => row.dataset.reorderId)).toEqual(pins);
+  await click(query(rows[1], ".document-row__main"));
+  expect(view.onPreview).toHaveBeenCalledExactlyOnceWith(documents[0].id, undefined);
+  await act(async () => { rows[1].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })); });
+  const item = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(el => el.textContent === label)!;
+  expect(item("下移").disabled).toBe(true);
+  await click(item("上移"));
+  expect(move).toHaveBeenCalledExactlyOnceWith(documents[0].id, "up");
 });

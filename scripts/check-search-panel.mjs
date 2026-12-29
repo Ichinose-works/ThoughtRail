@@ -59,7 +59,7 @@ try {
 
   const handle = page.getByRole("button", { name: "移动搜索面板", exact: true });
   const drag = await handle.boundingBox();
-  await page.mouse.move(drag.x + 30, drag.y + 12); await page.mouse.down();
+  await page.mouse.move(drag.x + drag.width / 2, drag.y + 12); await page.mouse.down();
   await page.mouse.move(350, 410, { steps: 8 }); await page.mouse.up(); await settle();
   const moved = await box(); assert(moved.x < 400 && moved.y > 300);
   await page.getByRole("button", { name: "关闭搜索", exact: true }).click(); await open();
@@ -106,8 +106,58 @@ try {
   await page.keyboard.press("Escape"); assert(await panel.count(), "modal Escape must not close the underlying panel");
   await page.getByRole("button", { name: "关闭测试弹窗", exact: true }).click();
   await open("Control+h");
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "替换为");
+  // With nothing to find yet, the find field comes first; the replacement field once there is a query.
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "搜索当前一图流");
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("needle");
+  // Enter keeps stepping: focus stays in the panel, so no keystroke lands on the match in the body.
+  const bodies = () => page.evaluate(() => JSON.stringify(window.searchFixture.documents.map(doc => doc.body)));
+  const untouched = await bodies();
+  const hits = page.locator(".flow-card .cm-searchMatch-selected");
+  for (const [key, position] of [["Enter", 1], ["Enter", 2], ["Enter", 1], ["Shift+Enter", 2]]) {
+    await page.keyboard.press(key); await settle(); await page.waitForTimeout(250);
+    assert((await page.locator(".flow-search-panel__count").textContent()).startsWith(`${position} / `));
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "搜索当前一图流");
+    assert.deepEqual(await hits.allTextContents(), ["needle"]);
+  }
+  // Number and mark come and go together: moving the caret drops both, the next step brings both back.
+  const total = page.locator(".flow-search-panel__count");
+  const line = page.locator(".flow-card .cm-line").first();
+  await line.click({ position: { x: (await line.boundingBox()).width - 6, y: 6 } }); await settle();
+  assert((await total.textContent()).match(/^\d+ 处/)); assert.equal(await hits.count(), 0);
+  await page.getByRole("searchbox", { name: "搜索当前一图流" }).press("Enter"); await settle(); await page.waitForTimeout(250);
+  assert((await total.textContent()).startsWith("1 / ")); assert.equal(await hits.count(), 1);
+  assert.equal(await bodies(), untouched);
+  // A jump cut short by scrolling never arrives: number, mark and the next step stay where they were.
+  await page.evaluate(async () => {
+    const field = document.querySelector("input[aria-label='搜索当前一图流']");
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    document.querySelector(".flow-scroll").dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true }));
+  });
+  await settle(); await page.waitForTimeout(250);
+  assert((await total.textContent()).startsWith("1 / ")); assert.equal(await hits.count(), 1);
+  await page.getByRole("searchbox", { name: "搜索当前一图流" }).press("Enter"); await settle(); await page.waitForTimeout(250);
+  assert((await total.textContent()).startsWith("2 / ")); assert.equal(await hits.count(), 1);
+  // Changing the query while a jump is under way calls it off: the selection may not move afterwards.
+  const selected = () => page.locator(".flow-card .cm-selectionLayer").evaluateAll(layers => layers.flatMap(layer =>
+    [...layer.children].map(mark => [mark.style.left, mark.style.top, mark.style.width].map(value => Math.round(parseFloat(value))).join())).join("|"));
+  const before = await selected();
+  await page.evaluate(async () => {
+    const field = document.querySelector("input[aria-label='搜索当前一图流']");
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await new Promise(requestAnimationFrame);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "needl");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(); await page.waitForTimeout(300);
+  assert((await total.textContent()).match(/^\d+ 处/)); assert.equal(await selected(), before);
+  // The mark belongs to the current search only.
+  await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("need"); await settle();
+  assert.equal(await hits.count(), 0);
+  await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("needle");
+  assert.equal(await bodies(), untouched, "stepping through matches must not edit the text");
+  await open("Control+h");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")), "替换为");
   await page.getByRole("textbox", { name: "替换为", exact: true }).fill("$&");
   page.once("dialog", dialog => dialog.dismiss());
   await panel.getByRole("button", { name: "全部替换", exact: true }).click();
@@ -118,7 +168,7 @@ try {
   assert.equal(await page.evaluate(() => window.searchFixture.plans.at(-1).length), 1);
   await page.evaluate(() => window.searchFixture.fail());
   assert((await panel.textContent()).includes("整批未写入")); assert((await bodyText()).includes("needle"));
-  await page.getByRole("radio", { name: "当前一图流全部（30）", exact: true }).check();
+  await page.getByRole("combobox", { name: "查找范围" }).selectOption({ label: "全部 30 篇" });
   page.once("dialog", dialog => dialog.accept());
   await panel.getByRole("button", { name: "全部替换", exact: true }).click();
   assert.equal(await page.evaluate(() => window.searchFixture.plans.at(-1).length), 30);
