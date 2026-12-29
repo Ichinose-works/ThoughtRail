@@ -6,10 +6,9 @@ import type {
   ThoughtDocument
 } from "../types";
 import { DocumentStatistics } from "./DocumentStatistics";
-import { DocumentModifiedTime } from "./DocumentModifiedTime";
+import { DocumentLabels } from "./DocumentLabels";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { InlineTitleEditor, type TitleEditorSessionProps } from "./InlineTitleEditor";
-import { Icon } from "./Icon";
 import type { ShortcutPreferences } from "../utils/shortcutPreferences";
 import { focusBodyBlankArea } from "../utils/editorFocus";
 import { SaveStatusIndicator } from "./SaveStatusIndicator";
@@ -103,8 +102,6 @@ export function SingleDocumentView({
 
   const showTitle = !quickMode || quickTitleVisible || titleEditor?.editing;
   const title = displayTitle(document);
-  const labels = sideDraft ? "" : [document.kind !== "未分类" && document.kind, document.seriesName,
-    ...document.tags.map(tag => `#${tag}`)].filter(Boolean).join("  ");
   const Viewport = sideDraft ? "section" : "main";
 
   return (
@@ -119,16 +116,8 @@ export function SingleDocumentView({
     >
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
-          <div className="document-meta">
-            {folderTrail?.length ? <button type="button" className="document-location" title={`在目录中定位：${folderTrail.join(" › ")}`}
-              onClick={onLocate}>{folderTrail.at(-1)}</button> : null}
-            {onOpenHistory && !document.isDraft ? <button type="button" aria-label="历史" onClick={onOpenHistory}><DocumentModifiedTime document={document} /></button>
-              : <DocumentModifiedTime document={document} />}
-            {!onOrganize && labels && <span>{labels}</span>}
-            {onOrganize && !document.isDraft && <button type="button" className="document-labels" aria-label="整理类型、系列和标签" title="整理类型、系列和标签" onClick={onOrganize}>
-              {labels || <Icon name="tag" size={13} />}
-            </button>}
-          </div>
+          <DocumentLabels document={document} folderTrail={folderTrail} onLocate={onLocate} labelsHidden={!!sideDraft}
+            onOpenHistory={onOpenHistory} onOrganize={onOrganize} />
         )}
         {showTitle && (
           <div className="document-title-row">

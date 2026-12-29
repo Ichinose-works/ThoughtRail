@@ -202,7 +202,7 @@ if(mode==="verify-system-close"){
    assert.deepEqual(after.windows[id].payload[field],record.payload[field],`${id} ${field}`);
   if(record.payload.sidebar.workspace.viewMode==="flow")assert.deepEqual(after.windows[id].payload.sidebar.workspace.flowAnchor,record.payload.sidebar.workspace.flowAnchor,`${id} flow scroll`);
  }
- assert.ok((await Promise.all(all().map(page=>page.getByRole("button",{name:"关闭历史版本",exact:true}).count()))).some(Boolean));
+ assert.ok((await Promise.all(all().map(page=>page.locator(".history-view").count()))).some(Boolean));
  assert.ok(await Promise.any(all().map(async page=>{assert.equal(await page.getByRole("textbox",{name:"侧栏文档标题",exact:true}).inputValue({timeout:2000}),"侧栏尚未确认标题");return true;})));
  await writeFile(path.join(root,"native-after-system-close.json"),JSON.stringify(after,null,2));
  console.log(`PASS: ${all().length} windows restored after native per-window close requests; individual close stayed removed.`);

@@ -3,7 +3,7 @@ import { useLayoutEffect, useState } from "react";
 // Less frequently used commands yield their place first. Measurement uses
 // the actual controls, user settings and available pane width.
 const collapseOrder = [
-  "transfer", "relations", "organize", "history", "more", "pair", "navigation",
+  "transfer", "organize", "history", "more", "pair", "navigation",
   "notification", "ai", "view", "sideDrafts", "dissolve", "sidebar"
 ] as const;
 export type OverflowTool = typeof collapseOrder[number];

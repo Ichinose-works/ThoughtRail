@@ -9,7 +9,7 @@ export type FlowOverviewMode = "compressed" | "proportional";
 export const QUICK_TOOLBAR_ITEMS = [
   { id: "sidebar", label: "目录开关" }, { id: "view", label: "视图模式" },
   { id: "transfer", label: "导出" }, { id: "history", label: "历史" },
-  { id: "organize", label: "整理" }, { id: "relations", label: "关系" },
+  { id: "organize", label: "标签与关系" },
   { id: "navigation", label: "返回与前进" }, { id: "more", label: "关闭所有窗口" }, { id: "ai", label: "AI" },
   { id: "pair", label: "临时拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
 ] as const;
@@ -139,7 +139,7 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   titleCustomFontName: "",
   titleFontSize: "auto",
   titleDividerVisible: true,
-  quickToolbarHidden: ["transfer", "history", "organize", "relations", "more", "pair"],
+  quickToolbarHidden: ["transfer", "history", "organize", "more", "pair"],
   sharedToolbar: true
 };
 

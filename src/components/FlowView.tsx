@@ -10,7 +10,7 @@ import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { resolveEditorReveal } from "../utils/library";
 import { abandonSearchJump, isSearchTarget, landSearchHit, unmarkSearchHit } from "../searchHit";
 import { estimateDocumentHeight } from "../data/mock";
-import { DocumentModifiedTime } from "./DocumentModifiedTime";
+import { DocumentLabels } from "./DocumentLabels";
 import { usePointerDocumentReorder } from "../hooks/usePointerDocumentReorder";
 import type {
   DocumentSortMode,
@@ -57,6 +57,8 @@ interface FlowViewProps {
   activeDocumentId: string | null;
   titleEditing?: TitleDraftController;
   onEditTitle?: (documentId: string) => void;
+  onOpenHistory?: (documentId: string) => void;
+  onOrganize?: (documentId: string) => void;
   searchHitDocumentIds?: readonly string[];
   persistent?: boolean;
   saveStatus?: DocumentSaveStatus;
@@ -136,6 +138,8 @@ export function FlowView({
   alwaysShowDocumentPath = false,
   titleEditing,
   onEditTitle,
+  onOpenHistory,
+  onOrganize,
   searchHitDocumentIds = [],
   imageAssets,
   imagePreviewHeightPercent,
@@ -758,17 +762,9 @@ export function FlowView({
                               if (!document.isDraft) onEditTitle?.(document.id);
                             }}
                           />
-                          <div className="flow-card__tags">
-                            {document.kind !== "未分类" && <span>{document.kind}</span>}
-                            {document.seriesName && <span>{document.seriesName}</span>}
-                            {document.tags.slice(0, 2).map((tag) => (
-                              <span key={tag}>{tag}</span>
-                            ))}
-                          </div>
                         </div>
-                        <span className="flow-card__meta">
-                          <DocumentModifiedTime document={document} />
-                        </span>
+                        <DocumentLabels className="flow-card__meta" document={document}
+                          onOpenHistory={onOpenHistory && (() => onOpenHistory(document.id))} onOrganize={onOrganize && (() => onOrganize(document.id))} />
                       </header>
                       <MarkdownEditor
                         value={document.body}

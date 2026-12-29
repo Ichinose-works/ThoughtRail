@@ -52,7 +52,6 @@ import { BatchTagDialog } from "./components/BatchTagDialog";
 import { adoptableProposals, ProposedTitleReviewDialog, unchangedSinceShown, type AdoptionResult } from "./components/ProposedTitleReviewDialog";
 import { DocumentTabs } from "./components/DocumentTabs";
 import { WindowLoading } from "./components/WindowLoading";
-import { DocumentRelationsDialog } from "./components/DocumentRelationsDialog";
 import { EditorDisplayDialog } from "./components/EditorDisplayDialog";
 import { AggregateMergeDialog } from "./components/AggregateMergeDialog";
 import { FlowRangeTitle, FlowView, type FlowNavigationRequest } from "./components/FlowView";
@@ -62,9 +61,9 @@ import { QuickPairPicker } from "./components/QuickDocumentPair";
 import { useToolbarOverflow } from "./hooks/useToolbarOverflow";
 import { canPairDocument, type QuickDocumentPair } from "./utils/quickDocumentPair";
 import { FlowSearchPanel } from "./components/FlowSearchPanel";
-import { HistoryDialog } from "./components/HistoryDialog";
+import { DocumentHistory } from "./components/HistoryView";
 import { LibrarySwitchDialog } from "./components/LibrarySwitchDialog";
-import { OrganizeDialog } from "./components/OrganizeDialog";
+import { DocumentInfoPanel } from "./components/DocumentInfoPanel";
 import { OrganizationSuggestionDialog } from "./components/OrganizationSuggestionDialog";
 import { PolishSuggestionDialog } from "./components/PolishSuggestionDialog";
 import { SaveConflictAlert } from "./components/SaveConflictAlert";
@@ -3333,9 +3332,12 @@ export function DesktopApp({
   const historyDocument = historyDocumentId
     ? documentMap.get(historyDocumentId) ?? null
     : null;
-  const relationsDocument = relationsTargetId
-    ? documentMap.get(relationsTargetId) ?? null
-    : null;
+  const closeHistory = useCallback(() => { setHistoryOpen(false); setHistoryDocumentId(null); }, []);
+  const historyVisible = historyOpen && historyDocument !== null;
+  // History replaces the page of the document it belongs to; opening another one leaves it.
+  useEffect(() => {
+    if (historyOpen && historyDocumentId && activeDocumentId !== historyDocumentId) closeHistory();
+  }, [activeDocumentId]);
 
   const openHistory = useCallback(async (documentId: string | null | undefined) => {
     if (!documentId) return;
@@ -3399,22 +3401,23 @@ export function DesktopApp({
 
   const addDocumentRelation = useCallback(async (
     relationType: DocumentRelationType,
-    targetDocumentId: string
+    targetDocumentId: string,
+    incoming = false
   ): Promise<boolean> => {
     if (!relationsTargetId || relationsBusy) return false;
     setRelationsBusy(true);
     setRelationsError(null);
     try {
-      const created = await createDocumentRelation(
-        relationsTargetId,
-        targetDocumentId,
-        relationType
-      );
+      const created = await (incoming
+        ? createDocumentRelation(targetDocumentId, relationsTargetId, relationType)
+        : createDocumentRelation(relationsTargetId, targetDocumentId, relationType));
       if (!created) {
         setRelationsError("正文尚未安全保存，关系没有建立。");
         return false;
       }
-      setDocumentRelations((current) => [...current, created]);
+      // The receipt describes the relation from its own start; read it again from this side.
+      const relations = incoming ? await loadDocumentRelations(relationsTargetId) : null;
+      setDocumentRelations((current) => relations ?? [...current, created]);
       return true;
     } catch (error) {
       setRelationsError(String(error));
@@ -3424,6 +3427,7 @@ export function DesktopApp({
     }
   }, [
     createDocumentRelation,
+    loadDocumentRelations,
     relationsBusy,
     relationsTargetId
   ]);
@@ -3449,6 +3453,23 @@ export function DesktopApp({
       setRelationsBusy(false);
     }
   }, [relationsBusy, removeDocumentRelation]);
+
+  /** Labels and relations of one document, edited in place. */
+  const openDocumentInfo = useCallback((documentId: string) => {
+    const document = documentMap.get(documentId);
+    if (!document || document.isDraft) return;
+    setOrganizeError(null);
+    setOrganizeTargetId(documentId);
+    void openDocumentRelations(documentId);
+  }, [documentMap, openDocumentRelations]);
+  const closeDocumentInfo = useCallback(() => {
+    relationsRequestRef.current += 1;
+    setOrganizeTargetId(null);
+    setOrganizeError(null);
+    setRelationsTargetId(null);
+    setDocumentRelations([]);
+    setRelationsError(null);
+  }, []);
 
   const openRelatedDocument = useCallback(async (documentId: string) => {
     const document = documentMap.get(documentId);
@@ -3476,69 +3497,47 @@ export function DesktopApp({
     setDocumentRelations([]);
     setRelationsError(null);
     setTrashActionError(null);
-    setTrashActionNotice("关联文档当前在回收站；恢复后原关系会自动重新可用。也可以稍后从关系界面移除关系。", true);
+    setTrashActionNotice("恢复这篇文稿后，原来的关系会重新可用。", true);
     setTrashOpen(true);
   }, []);
 
   const restoreFromHistory = useCallback(
     async (revisionId: string, expectedBody: string): Promise<boolean> => {
       if (!historyDocumentId) return false;
-      setHistoryLoading(true);
       setHistoryError(null);
       try {
         const restored = await restoreRevision(historyDocumentId, revisionId, expectedBody);
-        if (!restored) {
-          setHistoryError("恢复失败；当前正文仍保留在编辑器中。");
-          return false;
-        }
-        setRevisions(await loadRevisions(restored.id));
-        return true;
-      } catch (error) {
-        setHistoryError(String(error));
-        return false;
-      } finally {
-        setHistoryLoading(false);
-      }
+        if (!restored) setHistoryError("恢复失败，当前正文没有改变。");
+        return Boolean(restored);
+      } catch (error) { setHistoryError(String(error)); return false; }
     },
-    [historyDocumentId, loadRevisions, restoreRevision]
+    [historyDocumentId, restoreRevision]
   );
 
   const restoreTitleFromHistory = useCallback(
-    async (revisionId: string) => {
-      if (!historyDocumentId) return;
-      setHistoryLoading(true);
+    async (revisionId: string): Promise<boolean> => {
+      if (!historyDocumentId) return false;
       setHistoryError(null);
-      const restored = await restoreTitleRevision(historyDocumentId, revisionId);
-      if (!restored) {
-        setHistoryError("标题恢复失败；当前标题和正文均未改变。");
-        setHistoryLoading(false);
-        return;
-      }
-      setTitleRevisions(await loadTitleRevisions(restored.id));
-      setHistoryLoading(false);
+      try {
+        const restored = await restoreTitleRevision(historyDocumentId, revisionId);
+        if (!restored) setHistoryError("标题恢复失败，当前标题没有改变。");
+        return Boolean(restored);
+      } catch (error) { setHistoryError(String(error)); return false; }
     },
-    [historyDocumentId, loadTitleRevisions, restoreTitleRevision]
+    [historyDocumentId, restoreTitleRevision]
   );
 
   const restoreOrganizationFromHistory = useCallback(
-    async (revisionId: string) => {
-      if (!historyDocumentId) return;
-      setHistoryLoading(true);
+    async (revisionId: string): Promise<boolean> => {
+      if (!historyDocumentId) return false;
       setHistoryError(null);
       try {
         const restored = await restoreOrganizationRevision(historyDocumentId, revisionId);
-        if (!restored) {
-          setHistoryError("整理恢复失败；当前类型、系列和标签均未改变。");
-          return;
-        }
-        setOrganizationRevisions(await loadOrganizationRevisions(restored.id));
-      } catch (error) {
-        setHistoryError(String(error));
-      } finally {
-        setHistoryLoading(false);
-      }
+        if (!restored) setHistoryError("整理恢复失败，当前类型、系列和标签没有改变。");
+        return Boolean(restored);
+      } catch (error) { setHistoryError(String(error)); return false; }
     },
-    [historyDocumentId, loadOrganizationRevisions, restoreOrganizationRevision]
+    [historyDocumentId, restoreOrganizationRevision]
   );
 
   const moveLibraryDocumentToTrash = useCallback(async (documentId: string) => {
@@ -4626,19 +4625,20 @@ export function DesktopApp({
   );
 
   const saveManualOrganization = useCallback(
-    async (input: ManualOrganizationInput) => {
-      if (organizeSaving) return;
+    async (input: ManualOrganizationInput): Promise<boolean> => {
+      if (organizeSaving) return false;
       setOrganizeSaving(true);
       setOrganizeError(null);
       try {
         const updated = await updateManualOrganization(input);
         if (!updated) {
-          setOrganizeError("整理没有保存：正文仍有未保存内容。");
-          return;
+          setOrganizeError("没有保存：正文还有未保存的内容。");
+          return false;
         }
-        setOrganizeTargetId(null);
+        return true;
       } catch (error) {
         setOrganizeError(String(error));
+        return false;
       } finally {
         setOrganizeSaving(false);
       }
@@ -5032,10 +5032,11 @@ export function DesktopApp({
     const panels = initialSession?.panels;
     if (!panels) return;
     if (panels.historyId) void openHistory(panels.historyId);
-    if (panels.relationsId) void openDocumentRelations(panels.relationsId);
+    const infoId = panels.organizeId ?? panels.relationsId;
+    if (infoId) openDocumentInfo(infoId);
     if (panels.tagManager) void openTagManager();
     if (panels.switchLibrary) openLibrarySwitcher();
-  }, [initialSession, loading, initialSelectionReady, openHistory, openDocumentRelations, openTagManager, openLibrarySwitcher]);
+  }, [initialSession, loading, initialSelectionReady, openHistory, openDocumentInfo, openTagManager, openLibrarySwitcher]);
 
   useEditorSearchShortcuts({
     active: Boolean(activeDocument), flow: viewMode === "flow",
@@ -5321,9 +5322,10 @@ export function DesktopApp({
     else setSettingsVisit(visit => visit + 1);
   };
   const openToolbarTransfer = () => { setTransferTargetFolderId(null); setTransferError(null); setTransferOpen(true); };
-  const openToolbarOrganize = () => {
-    if (activeDocument) { setOrganizeError(null); setOrganizeTargetId(activeDocument.id); }
-  };
+  const openToolbarOrganize = () => { if (activeDocument) openDocumentInfo(activeDocument.id); };
+  const infoAnchor = () => organizeTargetId === activeDocumentId
+    && document.querySelector(viewMode === "flow" ? ".flow-card.is-active .flow-card__labels" : ".workspace .document-labels")
+    || document.querySelector(`.sidebar [data-reorder-id="${organizeTargetId}"]`) || document.querySelector(".workspace-menu");
   const closeToolbarWindows = () => { void closeAllWindows().catch(error => setWindowActionError(String(error))); };
   const documentActionsDisabled = !activeDocument || Boolean(activeDocument.isDraft);
   const requestSideTransfer = (undo: boolean) => {
@@ -5345,8 +5347,7 @@ export function DesktopApp({
   const travelTarget = (direction: -1 | 1) => navigationHistory.current.target(direction, id => documentMap.has(id)) === null;
   const documentCommands: WorkspaceMenuItem[] = [
     { tool: "history", label: "历史", icon: "history", run: () => void openHistory(activeDocument?.id), disabled: documentActionsDisabled },
-    { tool: "organize", label: "整理", icon: "tag", run: openToolbarOrganize, disabled: documentActionsDisabled },
-    { tool: "relations", label: "关系", icon: "link", run: () => void openDocumentRelations(activeDocument?.id), disabled: documentActionsDisabled },
+    { tool: "organize", label: "标签与关系", icon: "tag", run: openToolbarOrganize, disabled: documentActionsDisabled },
     { tool: "transfer", label: "导出…", icon: "export", run: () => void exportActiveDocument(), disabled: documentActionsDisabled }
   ];
   const pairCommand: WorkspaceMenuItem = { tool: "pair", label: "临时拼接两篇…", icon: "stack", run: () => setPairPickerOpen(true), disabled: pairCandidates.length < 2 };
@@ -5549,10 +5550,7 @@ export function DesktopApp({
           onEditDocumentTitle={openManualTitle}
           onMoveDocument={(documentId, folderId) => void moveLibraryDocument(documentId, folderId)}
           onTrashDocument={(documentId) => void moveLibraryDocumentToTrash(documentId)}
-          onOrganizeDocument={(documentId) => {
-            setOrganizeError(null);
-            setOrganizeTargetId(documentId);
-          }}
+          onOrganizeDocument={openDocumentInfo}
           onQueueDocuments={openAiQueueForDocuments}
           onExportDocuments={(documentIds) => void exportLibraryDocuments(documentIds)}
           onExportScope={(scope) => void exportLibraryScope(scope)}
@@ -5594,7 +5592,14 @@ export function DesktopApp({
 
       <section className="workspace">
         {syncError && <div className="sync-error-banner" role="alert"><span>跨窗口同步暂停，当前文字仍保留。{syncError}</span><button onClick={() => void retrySync()}>重试同步</button></div>}
-        <header ref={toolbar.ref} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
+        {historyVisible && <DocumentHistory key={historyDocument.id}
+          title={displayTitle(historyDocument)} formalTitle={historyDocument.title} body={historyDocument.body}
+          kind={historyDocument.kind} seriesName={historyDocument.seriesName} tags={historyDocument.tags} folderId={historyDocument.folderId}
+          revisions={revisions} titleRevisions={titleRevisions} organizationRevisions={organizationRevisions}
+          loading={historyLoading} error={historyError} onClose={closeHistory}
+          onRestore={restoreFromHistory} onRestoreTitle={restoreTitleFromHistory} onRestoreOrganization={restoreOrganizationFromHistory}
+          onRestored={setFolderActionNotice} />}
+        <header ref={toolbar.ref} inert={historyVisible} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
           <button
             type="button"
             className="icon-button"
@@ -5809,7 +5814,7 @@ export function DesktopApp({
         )}
 
         {documentLeases.error && <div className="asset-warning" role="alert"><span>{documentLeases.error}</span><button type="button" disabled={documentLeases.pending} onClick={documentLeases.retry}>重试登记</button></div>}
-        <div className="side-draft-workspace"><div className="side-draft-primary">
+        <div className="side-draft-workspace" inert={historyVisible}><div className="side-draft-primary">
         {viewMode === "single" ? (
           <>
             {activeDocument && documentLeases.ready ? (
@@ -5860,6 +5865,8 @@ export function DesktopApp({
             documents={windowVisibleFlowDocuments}
             titleEditing={titleDrafts}
             onEditTitle={openManualTitle}
+            onOpenHistory={id => void openHistory(id)}
+            onOrganize={openDocumentInfo}
             searchHitDocumentIds={overviewSearchHitDocumentIds}
             viewKey={flowViewKey}
             activeDocumentId={activeDocumentId}
@@ -6234,48 +6241,6 @@ export function DesktopApp({
           setActiveFolderId(current => input.folders.some(folder => aggregateFolderViewId(folder.id) === current)
             ? aggregateFolderViewId(receipt.targetId) : current);
         }} />}
-      {historyOpen && historyDocument && (
-        <HistoryDialog
-          documentTitle={displayTitle(historyDocument)}
-          formalDocumentTitle={historyDocument.title}
-          currentBody={historyDocument.body}
-          currentKind={historyDocument.kind}
-          currentFolderId={historyDocument.folderId}
-          revisions={revisions}
-          titleRevisions={titleRevisions}
-          organizationRevisions={organizationRevisions}
-          loading={historyLoading}
-          error={historyError}
-          onClose={() => {
-            setHistoryOpen(false);
-            setHistoryDocumentId(null);
-          }}
-          onRestore={restoreFromHistory}
-          onRestoreTitle={(revisionId) => void restoreTitleFromHistory(revisionId)}
-          onRestoreOrganization={(revisionId) => void restoreOrganizationFromHistory(revisionId)}
-        />
-      )}
-      {relationsDocument && (
-        <DocumentRelationsDialog
-          document={relationsDocument}
-          documents={documents}
-          relations={documentRelations}
-          loading={relationsLoading}
-          busy={relationsBusy}
-          error={relationsError}
-          onCreate={addDocumentRelation}
-          onRemove={removeExistingDocumentRelation}
-          onOpenDocument={(documentId) => void openRelatedDocument(documentId)}
-          onOpenTrash={openRelatedDocumentInTrash}
-          onClose={() => {
-            if (relationsBusy) return;
-            relationsRequestRef.current += 1;
-            setRelationsTargetId(null);
-            setDocumentRelations([]);
-            setRelationsError(null);
-          }}
-        />
-      )}
       {trashOpen && (
         <TrashDialog
           documents={trashedDocuments}
@@ -6341,16 +6306,24 @@ export function DesktopApp({
         />
       )}
       {organizeTargetId && documentMap.has(organizeTargetId) && (
-        <OrganizeDialog
+        <DocumentInfoPanel
+          key={organizeTargetId}
           document={documentMap.get(organizeTargetId)!}
+          documents={documents}
+          anchor={infoAnchor}
+          showTitle={organizeTargetId !== activeDocumentId}
           saving={organizeSaving}
           error={organizeError}
-          onSave={(input) => void saveManualOrganization(input)}
-          onClose={() => {
-            if (organizeSaving) return;
-            setOrganizeTargetId(null);
-            setOrganizeError(null);
-          }}
+          relations={documentRelations}
+          relationsLoading={relationsLoading}
+          relationsBusy={relationsBusy}
+          relationsError={relationsError}
+          onSave={saveManualOrganization}
+          onCreateRelation={addDocumentRelation}
+          onRemoveRelation={removeExistingDocumentRelation}
+          onOpenDocument={documentId => { setOrganizeTargetId(null); void openRelatedDocument(documentId); }}
+          onOpenTrash={() => { setOrganizeTargetId(null); openRelatedDocumentInTrash(); }}
+          onClose={closeDocumentInfo}
         />
       )}
       {organizationSuggestionOpen && organizationTargetId && documentMap.has(organizationTargetId) && (

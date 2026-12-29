@@ -4,7 +4,6 @@
 .flow-view.flow-view--quick-pair, .flow-view--quick-pair .flow-scroll { background: var(--editor-background); }
 .flow-view--quick-pair .flow-stage { grid-template-columns: minmax(0, 1fr); }
 .flow-view--quick-pair .overview-rail,
-.flow-view--quick-pair .flow-card__tags,
 .flow-view--quick-pair .flow-statusbar__controls { display: none; }
 .flow-view--quick-pair .flow-canvas { width: 100%; }
 .flow-view--quick-pair .flow-scroll { padding-inline-end: 0; }
