@@ -84,7 +84,7 @@ export function CommandPalette({ documents, folders, recentIds, openId, commands
       const known = new Map(documents.map(doc => [doc.id, doc]));
       const recent = [...new Set([...recentIds, ...[...documents].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).map(doc => doc.id)])]
         .filter(id => id !== openId).flatMap(id => known.get(id) ?? []).slice(0, 5);
-      return [...recent.map(doc => ({ ...documentEntry(doc), group: "最近" })),
+      return [...recent.map(doc => ({ ...documentEntry(doc), group: "刚看过" })),
         ...available.slice(0, LIMIT - recent.length).map(item => ({ ...commandEntry(item), group: "命令" }))];
     }
     const ranked: { score: number; entry: Entry }[] = [];

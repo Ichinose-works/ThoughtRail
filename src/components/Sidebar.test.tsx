@@ -186,7 +186,7 @@ describe("Sidebar unified library tree", () => {
     );
 
     expect(markup).toContain('aria-label="总集文件树"');
-    expect(markup).not.toContain("aggregate-root");
+    expect(markup).toContain('aria-label="总集，已展开"');
     expect(markup).toContain("2026-08-31 集合 01");
     expect(markup).toContain("雨夜列车");
     expect(markup).toContain("sidebar-tree__document--aggregate");

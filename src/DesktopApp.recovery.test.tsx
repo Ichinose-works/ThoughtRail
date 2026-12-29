@@ -341,7 +341,7 @@ it("keeps the flow on a tab of its own, beside the drafts and behind them", asyn
   await p.event(p.row("b"), "click");
   expect(tabNames()).toEqual(["~b", "a"]);
 
-  await p.event(host.querySelector('[data-toolbar-tool="view"]')!, "click");
+  await p.event(host.querySelector('[aria-label="用一图流打开「未整理」"]')!, "click");
   expect([flow(), tabNames()]).toEqual(["a,b", ["~b", "a", "未整理"]]);
   expect(tab("未整理").getAttribute("aria-selected")).toBe("true");
   // A draft on the page is only scrolled to; one from elsewhere opens by itself, and the flow waits.
@@ -354,7 +354,13 @@ it("keeps the flow on a tab of its own, beside the drafts and behind them", asyn
   expect([flow(), tabNames()]).toEqual(["a,b", ["~c", "a", "未整理"]]);
   await p.event(tab("a"), "click");
   expect([open(), tabNames()]).toEqual(["a", ["~c", "a", "未整理"]]);
+  // Another place gets a tab of its own, so two can be read against each other.
+  await p.event(host.querySelector('[aria-label="用一图流打开「其他文件夹」"]')!, "click");
+  expect([flow(), tabNames()]).toEqual(["c", ["~c", "a", "未整理", "其他文件夹"]]);
   await p.event(tab("未整理"), "click");
+  expect(flow()).toBe("a,b");
+  await p.event(host.querySelectorAll('[aria-label="关闭一图流"]')[1], "click");
+  expect([flow(), tabNames()]).toEqual(["a,b", ["~c", "a", "未整理"]]);
   await p.event(host.querySelector('[aria-label="关闭一图流"]')!, "click");
   expect([flow(), open(), tabNames()]).toEqual([undefined, "a", ["~c", "a"]]);
 });

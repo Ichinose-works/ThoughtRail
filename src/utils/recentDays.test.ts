@@ -6,7 +6,7 @@ it("puts recent drafts under the day they were last touched", () => {
   const now = new Date(2026, 11, 29, 9).getTime(), hours = (n: number) => now - n * 3_600_000;
   const doc = (id: string, updatedAt: number) => ({ id, updatedAt }) as ThoughtDocument;
   expect(documentsByDay([doc("a", hours(1)), doc("b", hours(15)), doc("c", hours(80))], now).map(day => [day.label, day.documents.map(item => item.id)]))
-    .toEqual([["今天", ["a"]], ["昨天", ["b"]], ["更早", ["c"]]]);
+    .toEqual([["今天", ["a"]], ["昨天", ["b"]], ["最近 7 天", ["c"]]]);
   expect(documentsByDay([doc("a", hours(1))], now).map(day => day.label)).toEqual(["今天"]);
 });
 

@@ -96,12 +96,14 @@ try {
     assert.equal(await input.inputValue(), "窗外的雨");
     await input.press("Enter"); await frames();
     assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].title), "无标题 29");
-    await heading.click(); await input.fill("取消的标题"); await input.press("Escape"); await frames();
+    await heading.click(); await page.waitForFunction(() => document.activeElement?.matches(".inline-title-editor input"));
+    await input.fill("取消的标题"); await input.press("Escape"); await frames();
     assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].title), "无标题 29");
     await page.evaluate(() => window.searchProbe.showDraftTitles(false)); await frames();
     assert.equal(await heading.textContent(), "无标题 29");
     await page.evaluate(() => window.searchProbe.showDraftTitles(true)); await frames();
-    await heading.click(); await input.fill("窗外的第一场雨"); await input.press("Enter"); await frames();
+    await heading.click(); await page.waitForFunction(() => document.activeElement?.matches(".inline-title-editor input"));
+    await input.fill("窗外的第一场雨"); await input.press("Enter"); await frames();
     const saved = await page.evaluate(() => window.searchProbe.docs()[0]);
     assert.equal(saved.title, "窗外的第一场雨"); assert.equal(saved.proposedTitle, null);
     results.push({ mode, proposalPrefilled: true, unchangedAndEscapeKeptFormalTitle: true, savedTitle: saved.title });

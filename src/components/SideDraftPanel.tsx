@@ -720,6 +720,7 @@ export function SideDraftPanel(props: Props) {
       shortcuts={shortcuts} imageAssets={props.imageAssets} revealRequest={reveal}
       onImportImage={props.onImportImage} onFontScaleStep={props.onFontScaleStep}
       highlightMatchingSelection={props.highlightMatchingSelection} autoCompletion={props.autoCompletion} />
-      : !error && <p className="side-draft-empty">{state ? (state.archived.length ? "没有打开的侧稿" : "这篇文档还没有侧稿") : "正在读取侧稿…"}</p>}
+      : !error && (state ? <button type="button" className="side-draft-empty--create" disabled={busy} onClick={() => run({ kind: "create" })}>在旁边写一份侧稿</button>
+        : <p className="side-draft-empty">正在读取侧稿…</p>)}
   </aside>;
 }

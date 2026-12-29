@@ -6,7 +6,8 @@ import type {
 } from "../types";
 import { sortDocuments } from "./sorting";
 
-export const SIDEBAR_DOCUMENT_PREVIEW_LIMIT = 5;
+/** An open folder shows its drafts; only a long one is cut short. */
+export const SIDEBAR_DOCUMENT_PREVIEW_LIMIT = 20;
 
 /** Counts distinct visible documents through their actual ownership ancestry. */
 export function recursiveSidebarDocumentCounts(

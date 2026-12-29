@@ -25,7 +25,7 @@ try {
   const page=await context.newPage();
   page.on("pageerror",error=>{errors.push(error.message); console.error(error.message);});
   await page.goto(url);
-  await page.getByText("这篇文档还没有侧稿").waitFor();
+  await page.getByText("在旁边写一份侧稿").waitFor();
   console.log("已挂载空侧稿面板");
   await page.evaluate(()=>window.sideFixture.seedSession());
   await page.locator(".workspace .single-view").hover();
@@ -135,7 +135,7 @@ try {
   const primary=await second.newPage(), peer=await second.newPage();
   primary.on("pageerror",error=>errors.push(error.message));
   await Promise.all([primary.goto(url),peer.goto(url)]);
-  await primary.getByText("这篇文档还没有侧稿").waitFor();
+  await primary.getByText("在旁边写一份侧稿").waitFor();
   // The shortcut cuts since M37; repeated copies go through the right-click menu.
   const copy=async()=>{
     await primary.evaluate(()=>window.sideFixture.range(0,2));

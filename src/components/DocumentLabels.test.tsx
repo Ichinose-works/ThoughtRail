@@ -43,8 +43,24 @@ it("keeps a half-typed tag when the writer clicks elsewhere or the draft is swit
   await act(async () => button("编辑标签").click()); await type("夜航"); await act(async () => root.render(null));
   expect(save).toHaveBeenLastCalledWith(["列车", "夜航"]);
   save.mockResolvedValue(false);
-  await mount(); await act(async () => button("编辑标签").click()); await type("失败"); await press("Escape");
+  await mount(); await act(async () => button("编辑标签").click()); await type("失败"); await press("Enter"); await press("Enter");
   expect(input()).not.toBeNull();
+});
+
+it("completes a tag from the ones in use, and Escape first drops what is half typed", async () => {
+  await mount(); await act(async () => button("编辑标签").click());
+  const chosen = () => host.querySelector('[role="option"][aria-selected="true"]')?.textContent;
+  await type("夜"); expect(chosen()).toBeUndefined();
+  await press("ArrowDown"); expect(chosen()).toBe("#夜班");
+  await press("ArrowDown"); expect(chosen()).toBe("#夜航");
+  await press("ArrowDown"); expect(chosen()).toBeUndefined();
+  await press("ArrowUp"); await press("Enter");
+  expect(input().value).toBe("");
+  await type("夜"); await press("Tab");
+  await type("夜半"); await press("Escape");
+  expect([input().value, save.mock.calls.length]).toEqual(["", 0]);
+  await press("Escape");
+  expect(save).toHaveBeenCalledExactlyOnceWith(["列车", "夜航", "夜班"]);
 });
 
 it("opens for a command elsewhere, but only for the draft it shows", async () => {

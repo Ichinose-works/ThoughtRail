@@ -1,4 +1,4 @@
-import { useMemo, useRef, type Ref } from "react";
+import { useId, useMemo, useRef, useState, type Ref } from "react";
 import type { ThoughtDocument } from "../types";
 import { Icon } from "./Icon";
 
@@ -43,9 +43,11 @@ export function TagField({ id, tags, text, known, disabled, onTags, onText, onEm
   inputRef: Ref<HTMLInputElement> & { current: HTMLInputElement | null };
 }) {
   const field = useRef<HTMLDivElement>(null);
-  const take = (value: string) => { onTags(addTags(tags, value)); onText(""); inputRef.current?.focus({ preventScroll: true }); };
+  const listId = useId();
+  const take = (value: string) => { setChosen(-1); onTags(addTags(tags, value)); onText(""); inputRef.current?.focus({ preventScroll: true }); };
   const needle = text.trim().replace(/^#+/u, "").toLocaleLowerCase();
   const taken = new Set(tags.map(tag => tag.toLocaleLowerCase()));
+  const [chosen, setChosen] = useState(-1);
   const suggestions = needle ? known.filter(tag => !taken.has(tag.toLocaleLowerCase()) && tag.toLocaleLowerCase().includes(needle) &&
     tag.toLocaleLowerCase() !== needle).slice(0, 5) : [];
   return <div ref={field} className="info-tags" onMouseDown={event => { if (event.target === event.currentTarget) { event.preventDefault(); inputRef.current?.focus(); } }}>
@@ -53,14 +55,21 @@ export function TagField({ id, tags, text, known, disabled, onTags, onText, onEm
       onMouseDown={event => event.preventDefault()} onClick={() => onTags(tags.filter(item => item !== tag))}><Icon name="close" size={11} /></button></span>)}
     <span className="info-tags__next">
       <input ref={inputRef} id={id} aria-label={id ? undefined : "添加标签"} value={text} disabled={disabled} placeholder="添加标签" aria-invalid={!!tagProblem(addTags(tags, text))}
-        onChange={event => { const value = event.target.value; if (/[,，、\n]/u.test(value) && !(event.nativeEvent as InputEvent).isComposing) take(value); else onText(value); }}
+        role="combobox" aria-expanded={suggestions.length > 0} aria-autocomplete="list" autoComplete="off"
+        aria-controls={suggestions.length ? `${listId}-list` : undefined} aria-activedescendant={suggestions[chosen] ? `${listId}-${chosen}` : undefined}
+        onChange={event => { setChosen(-1); const value = event.target.value; if (/[,，、\n]/u.test(value) && !(event.nativeEvent as InputEvent).isComposing) take(value); else onText(value); }}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing) return;
-          if (event.key === "Enter") { event.preventDefault(); if (text.trim()) take(text); else onEmptyEnter(); }
+          const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+          if (step && suggestions.length) { event.preventDefault(); setChosen((chosen + step + suggestions.length + 1) % (suggestions.length + 1)); return; }
+          if (event.key === "Tab" && suggestions.length && !event.shiftKey) { event.preventDefault(); take(suggestions[Math.max(0, chosen)]); return; }
+          // What is half typed is dropped first; only then does Escape leave the field.
+          if (event.key === "Escape" && text) { event.preventDefault(); event.stopPropagation(); event.nativeEvent.stopImmediatePropagation(); onText(""); return; }
+          if (event.key === "Enter") { event.preventDefault(); if (suggestions[chosen]) take(suggestions[chosen]); else if (text.trim()) take(text); else onEmptyEnter(); }
           if (event.key === "Backspace" && !text && tags.length) { event.preventDefault(); onTags(tags.slice(0, -1)); }
         }} />
-      {suggestions.length > 0 && <span className="info-suggestions" aria-label="已有标签">{suggestions.map(tag =>
-        <button type="button" key={tag} onMouseDown={event => event.preventDefault()} onClick={() => take(tag)}>#{tag}</button>)}</span>}
+      {suggestions.length > 0 && <span className="info-suggestions" role="listbox" id={`${listId}-list`} aria-label="已有标签">{suggestions.map((tag, index) =>
+        <button type="button" role="option" tabIndex={-1} id={`${listId}-${index}`} aria-selected={index === chosen} key={tag} onMouseDown={event => event.preventDefault()} onClick={() => take(tag)}>#{tag}</button>)}</span>}
     </span>
   </div>;
 }

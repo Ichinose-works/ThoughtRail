@@ -13,8 +13,9 @@ export const QUICK_TOOLBAR_ITEMS = [
   { id: "navigation", label: "返回与前进" }, { id: "more", label: "关闭全部窗口" }, { id: "ai", label: "AI" },
   { id: "pair", label: "拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
 ] as const;
-/** The default while these tools only applied to quick notes. */
-const PREVIOUS_DEFAULT_HIDDEN = ["transfer", "more", "pair"];
+/** Defaults of earlier versions. Left as they were, they follow the present default instead. */
+const EARLIER_DEFAULTS_HIDDEN = [["more", "pair"], ["transfer", "more", "pair"], ["transfer", "history", "organize", "more", "pair"]];
+const TOOLBAR_REVISION = 2;
 export type QuickToolbarItem = typeof QUICK_TOOLBAR_ITEMS[number]["id"];
 
 export interface EditorDisplayPreferences {
@@ -50,7 +51,8 @@ export interface EditorDisplayPreferences {
   titleDividerVisible?: boolean;
   quickToolbarHidden?: QuickToolbarItem[];
   /** Set once the hidden tools were chosen for the toolbar all views share. */
-  sharedToolbar?: boolean;
+  /** Which default the hidden tools were last weighed against. */
+  toolbarRevision?: number;
 }
 
 interface PreferenceStorage {
@@ -139,14 +141,14 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   titleCustomFontName: "",
   titleFontSize: "auto",
   titleDividerVisible: true,
-  quickToolbarHidden: ["transfer", "history", "organize", "more", "pair"],
-  sharedToolbar: true
+  quickToolbarHidden: ["view", "transfer", "history", "organize", "more", "pair"],
+  toolbarRevision: TOOLBAR_REVISION
 };
 
-function parseHiddenTools(value: unknown, shared: boolean): QuickToolbarItem[] | undefined {
+function parseHiddenTools(value: unknown, revision: unknown): QuickToolbarItem[] | undefined {
   if (!Array.isArray(value)) return DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden;
   const hidden = QUICK_TOOLBAR_ITEMS.filter(({ id }) => value.includes(id)).map(({ id }) => id);
-  const untouched = !shared && hidden.length === PREVIOUS_DEFAULT_HIDDEN.length && PREVIOUS_DEFAULT_HIDDEN.every(id => value.includes(id));
+  const untouched = revision !== TOOLBAR_REVISION && EARLIER_DEFAULTS_HIDDEN.some(earlier => hidden.length === earlier.length && earlier.every(id => value.includes(id)));
   return untouched ? DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden : hidden;
 }
 
@@ -193,8 +195,8 @@ export function parseEditorDisplayPreferences(raw: string | null): EditorDisplay
       titleCustomFontName: validCustomFontName(candidate.titleCustomFontName),
       titleFontSize: TITLE_FONT_SIZES.find(size => size === candidate.titleFontSize) ?? "auto",
       titleDividerVisible: candidate.titleDividerVisible !== false,
-      quickToolbarHidden: parseHiddenTools(candidate.quickToolbarHidden, candidate.sharedToolbar === true),
-      sharedToolbar: true,
+      quickToolbarHidden: parseHiddenTools(candidate.quickToolbarHidden, candidate.toolbarRevision),
+      toolbarRevision: TOOLBAR_REVISION,
       quickIdeaMode:
         typeof candidate.quickIdeaMode === "boolean"
           ? candidate.quickIdeaMode

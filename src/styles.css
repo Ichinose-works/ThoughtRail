@@ -4458,7 +4458,7 @@ kbd {
   box-shadow: var(--shadow-popover);
 }
 .info-suggestions button { height: 28px; padding: 0 9px; border: 0; border-radius: 5px; color: var(--text-primary); background: transparent; cursor: pointer; font-size: 13px; text-align: left; }
-.info-suggestions button:hover { background: var(--hover-background); }
+.info-suggestions button:is(:hover, [aria-selected="true"]) { background: var(--hover-background); }
 .info-relation { display: grid; min-height: 32px; grid-template-columns: auto minmax(0, 1fr) 28px; align-items: center; gap: 2px; padding-inline-start: 8px; }
 .info-relation > span { color: var(--text-secondary); }
 .info-relation__open { overflow: hidden; padding: 4px 8px; border: 0; background: transparent; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
@@ -5466,7 +5466,7 @@ kbd {
   font-size: 12px;
 }
 
-:is(.document-meta, .flow-card__meta) > * + :not([aria-label="单独打开"])::before {
+:is(.document-meta, .flow-card__meta) > * + :not([aria-label="单独打开"], [aria-label="添加标签"])::before {
   margin-inline: 8px;
   color: var(--text-faint);
   content: "·";
@@ -6367,8 +6367,8 @@ body.is-document-reordering * {
 
 .overview-rail__segment {
   position: absolute;
-  left: 3px;
-  width: 8px;
+  left: 5px;
+  width: 4px;
   min-height: 1px;
   padding: 0;
   border: 0;
@@ -6391,12 +6391,12 @@ body.is-document-reordering * {
 }
 
 .overview-rail__segment.has-search-hit::before {
-  left: 0;
+  left: -4px;
   background: #3f6f9b;
 }
 
 .overview-rail__segment.has-tag::after {
-  right: 0;
+  right: -4px;
   background: var(--overview-tag-color);
 }
 
@@ -6407,10 +6407,13 @@ body.is-document-reordering * {
 .overview-rail__segment:hover,
 .overview-rail__segment.is-active {
   z-index: 1;
-  left: 2px;
-  width: 10px;
-  background-color: color-mix(in srgb, var(--accent) 48%, var(--editor-background));
+  background-color: color-mix(in srgb, var(--accent) 60%, var(--editor-background));
 }
+/* A thin line until the pointer comes near. */
+.overview-rail:hover .overview-rail__segment { left: 3px; width: 8px; }
+.overview-rail:hover .overview-rail__segment:is(:hover, .is-active) { left: 2px; width: 10px; }
+.overview-rail:hover .overview-rail__segment.has-search-hit::before { left: 0; }
+.overview-rail:hover .overview-rail__segment.has-tag::after { right: 0; }
 
 .overview-rail__viewport {
   position: absolute;
@@ -7004,7 +7007,7 @@ body.is-document-reordering * {
 .sidebar-recent > .sidebar-label { height: 26px; margin: 0; padding: 0 6px; }
 .sidebar-recent > .sidebar-label ~ .sidebar-label { margin-top: 10px; }
 .sidebar-recent .document-row { height: auto; min-height: 0; }
-.sidebar-recent .document-row__main { height: auto; padding-block: 6px; row-gap: 2px; }
+.sidebar-recent .document-row__main { height: auto; padding-block: 8px; row-gap: 3px; }
 .sidebar-recent .document-row__opening { overflow: hidden; grid-column: 1 / -1; color: var(--sidebar-muted); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-recent .document-row:not(:hover, :focus-within) .document-row__date { visibility: hidden; }
 .palette__item--all { position: sticky; bottom: -6px; margin-top: 6px; border-radius: 0 0 8px 8px; background: var(--surface-raised); box-shadow: 0 -1px 0 var(--border); }
@@ -7014,7 +7017,7 @@ body.is-document-reordering * {
 /* Focus is the same draft with less around it, so its title keeps its face; small windows stay a slip of paper. */
 @media (min-width: 720px) and (min-height: 560px) {
   .single-document--quick .document-title-row { margin-bottom: 16px; }
-  .single-document--quick .document-title-row :is(h1, .inline-title-editor input) { color: var(--body-color); font-family: var(--manuscript-title-family, var(--manuscript-title-default)); font-size: 24px; font-weight: 600; line-height: 1.35; }
+  .single-document--quick .document-title-row :is(h1, .inline-title-editor input) { color: var(--body-color); font-family: var(--manuscript-title-family, var(--manuscript-title-default)); font-size: var(--manuscript-title-size, clamp(26px, 2.6vw, 34px)); font-weight: 600; line-height: 1.35; }
 }
 .statusbar--quick > .editor-word-count { transition: opacity 160ms ease; }
 .statusbar--quick[data-quiet] > .editor-word-count { opacity: 0; }
@@ -7022,3 +7025,9 @@ body.is-document-reordering * {
 .excerpt-handle { position: fixed; z-index: 30; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); box-shadow: 0 6px 20px rgb(0 0 0 / 14%); }
 .excerpt-handle button { height: 28px; max-width: 240px; padding: 0 10px; overflow: hidden; border: 0; border-radius: 6px; color: var(--text-primary); background: transparent; cursor: pointer; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .excerpt-handle button:hover { background: var(--hover-background); }
+.excerpt-handle > span { max-width: 180px; align-self: center; overflow: hidden; padding: 0 4px 0 10px; color: var(--text-secondary); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.document-location { display: inline-flex; align-items: center; gap: 5px; }
+.document-tags[aria-label="添加标签"] { margin-inline-start: 6px; }
+.document-tag-editor .info-tags input:is(:hover, :focus-visible, :focus):not(:disabled) { border-color: var(--border); background: var(--surface-raised); }
+.side-draft-empty--create { flex: 1; margin: 12px; border: 1px dashed var(--border); border-radius: 10px; color: var(--text-secondary); background: transparent; cursor: pointer; font-size: 14px; }
+.side-draft-empty--create:hover { color: var(--text-primary); background: var(--hover-background); }

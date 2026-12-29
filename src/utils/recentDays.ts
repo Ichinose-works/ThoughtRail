@@ -7,7 +7,7 @@ export function documentsByDay(documents: readonly ThoughtDocument[], now = Date
   const days: { label: string; from: number; documents: ThoughtDocument[] }[] = [
     { label: "今天", from: midnight(now, 0), documents: [] },
     { label: "昨天", from: midnight(now, 1), documents: [] },
-    { label: "更早", from: -Infinity, documents: [] }
+    { label: "最近 7 天", from: -Infinity, documents: [] }
   ];
   for (const document of documents) days.find(day => (document.displayModifiedAt ?? document.updatedAt ?? 0) >= day.from)!.documents.push(document);
   return days.filter(day => day.documents.length);

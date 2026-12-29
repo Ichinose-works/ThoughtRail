@@ -248,7 +248,7 @@ type ContextMenuTarget =
   | { kind: "region"; region: SidebarRegion; x: number; y: number; creation?: Omit<FolderActionInput, "action"> };
 
 /** What the directory lists; one at a time, so a long library never pushes the others out of reach. */
-const SIDEBAR_SECTIONS = [["library", "目录"], ["recent", "最近"], ["aggregate", "总集"], ["tags", "标签"]] as const;
+const SIDEBAR_SECTIONS = [["library", "目录"], ["recent", "最近"], ["tags", "标签"]] as const;
 type SidebarSection = typeof SIDEBAR_SECTIONS[number][0];
 const SECTION_KEY = "thoughtrail.sidebar-section";
 
@@ -675,7 +675,6 @@ export function Sidebar({
     if (next === section) return;
     if (sidebarBodyRef.current) sectionScroll.current.set(section, sidebarBodyRef.current.scrollTop);
     if (next === "recent") setRecentExpanded(true);
-    if (next === "aggregate") setAggregateRootExpanded(true);
     sessionStorage.setItem(SECTION_KEY, next);
     setSection(next);
   }
@@ -815,11 +814,10 @@ export function Sidebar({
         rightCount - leftCount || leftName.localeCompare(rightName)
     );
   }, [documents]);
-  const sections = SIDEBAR_SECTIONS.filter(([id]) => id === "aggregate" ? !!aggregateSnapshot : id !== "tags" || tagCounts.length > 0 || !!onManageTags);
+  const sections = SIDEBAR_SECTIONS.filter(([id]) => id !== "tags" || tagCounts.length > 0 || !!onManageTags);
   // A search inside one place shows that place's list.
   const shownSection: SidebarSection = searching && !flatSearch
-    ? activeFolderId === AGGREGATE_ROOT_VIEW_ID || aggregateFolderIdFromViewId(activeFolderId) ? "aggregate"
-      : tagNameFromViewId(activeFolderId) ? "tags" : activeFolderId === RECENT_FOLDER_ID ? "recent" : "library"
+    ? tagNameFromViewId(activeFolderId) ? "tags" : activeFolderId === RECENT_FOLDER_ID ? "recent" : "library"
     : sections.some(([id]) => id === section) ? section : "library";
   const recentDays = useMemo(() => documentsByDay(filterDocumentsForView(documents, RECENT_FOLDER_ID, "", undefined, folders).slice(0, RECENT_LIMIT)),
     [documents, folders]);
@@ -1355,7 +1353,7 @@ export function Sidebar({
   useLayoutEffect(() => {
     if (flatSearch || !revealRequest || !expansionReady || preparedRevealRef.current === revealRequest.requestId) return;
     const { id, kind, space } = revealRequest;
-    showSection(space);
+    showSection("library");
     const document = kind === "document" ? documentById.get(id) : null;
     // An untouched initial draft stays hidden until the first real input.
     if (kind === "document" && !document) return;
@@ -1720,7 +1718,7 @@ export function Sidebar({
     const { folder } = branch;
     const viewId = aggregateFolderViewId(folder.id);
     const expanded = expandedAggregateFolderIds.has(folder.id);
-    const depth = branch.depth;
+    const depth = branch.depth + 1;
     const source = searching
       ? activeFolderId === viewId ? currentViewDocuments : aggregateSearchByFolder.get(folder.id) ?? []
       : aggregateDocumentsForView(documents, aggregateSnapshot, viewId);
@@ -1810,7 +1808,7 @@ export function Sidebar({
                   true,
                   viewId
                 ))}
-            {!documentsExpanded && shouldSummarizeSidebarDocuments(source.length) && (
+            {!showCompleteOrder && (
               <button
                 type="button"
                 className="sidebar-tree__expand-documents"
@@ -1840,7 +1838,7 @@ export function Sidebar({
       const collapseLabel = SIDEBAR_REGION_COLLAPSE_LABELS[target.region];
       const position = target.creation;
       return menu(`${collapseLabel}菜单`, undefined, [
-        target.region === "recent" && onOpenFlow && command("用一图流打开", () => onOpenFlow(RECENT_FOLDER_ID)),
+        target.region === "recent" && onOpenFlow && command("一图流（连续阅读）", () => onOpenFlow(RECENT_FOLDER_ID)),
         target.region === "tags" && onManageTags && tagCounts.length > 1 && command("合并标签…", onManageTags),
         position && onCreateFolderAt && command(position.nearItem ? "在此处新建文件夹" : "新建文件夹", () => draftFolder({
           parentId: position.parentId ?? null,
@@ -1853,7 +1851,7 @@ export function Sidebar({
     if (target.kind === "tag") {
       const viewId = tagViewId(target.tagName);
       return menu(`标签 ${target.tagName} 的操作`, `#${target.tagName}`, [
-        onOpenFlow && command("用一图流打开", () => onOpenFlow(viewId)),
+        onOpenFlow && command("一图流（连续阅读）", () => onOpenFlow(viewId)),
         onExportScope && command("导出…", () => onExportScope({ kind: "tag", id: target.tagName })),
         onManageTags && tagCounts.length > 1 && command("合并标签…", onManageTags)
       ]);
@@ -1932,7 +1930,7 @@ export function Sidebar({
       ] as const).map(([action, label]) => command(label, () => onFolderDocumentAction(folder.id, action), { danger: action === "empty" }));
       return menu(`${name} 的操作`, name, [
         command(expandedFolderIds.has(folder.id) ? "收起文件夹" : "展开文件夹", () => toggleFolder(folder.id)),
-        onOpenFlow && command("用一图流打开", () => onOpenFlow(folder.id)),
+        onOpenFlow && command("一图流（连续阅读）", () => onOpenFlow(folder.id)),
         onCreateDocumentInFolder && command("新建文档", () => onCreateDocumentInFolder(folder.id)),
         !fixed && onCreateFolder && command("新建文件夹", () => draftSubfolder(folder.id)),
         !fixed && onRenameFolder && command("重命名", () => startNameEditing(`folder:${folder.id}`, folder.name)),
@@ -1955,9 +1953,9 @@ export function Sidebar({
     const name = folder?.name ?? "总集";
     const sortMode = folder?.sortMode ?? aggregateSnapshot.settings.rootSortMode;
     return menu(folder ? `${name} 的总集操作` : "总集的操作", name, [
-      folder && command(expandedAggregateFolderIds.has(folder.id) ? "收起文件夹" : "展开文件夹", () => toggleAggregateFolder(folder.id)),
-      !folder && command(SIDEBAR_REGION_COLLAPSE_LABELS.aggregate, () => collapseSidebarRegion("aggregate")),
-      onOpenFlow && command("用一图流打开", () => onOpenFlow(folder ? aggregateFolderViewId(folder.id) : AGGREGATE_ROOT_VIEW_ID)),
+      command((folder ? expandedAggregateFolderIds.has(folder.id) : aggregateRootExpanded) ? "收起文件夹" : "展开文件夹",
+        () => folder ? toggleAggregateFolder(folder.id) : setAggregateRootExpanded(current => !current)),
+      onOpenFlow && command("一图流（连续阅读）", () => onOpenFlow(folder ? aggregateFolderViewId(folder.id) : AGGREGATE_ROOT_VIEW_ID)),
       !folder && onCreateAggregateFolder && command("新建默认子文件夹", () => onCreateAggregateFolder(null, null)),
       onCreateAggregateFolder && command(folder ? "新建子文件夹…" : "新建并命名…", async () => {
         const next = await askText({ title: folder ? `在「${name}」下新建文件夹` : "新建总集子文件夹", confirm: "新建" });
@@ -2263,19 +2261,45 @@ export function Sidebar({
               ref={aggregateTreeRef}
               className="sidebar-aggregate-tree sidebar-region"
               aria-label="总集文件树"
-              hidden={shownSection !== "aggregate"}
-              onContextMenu={(event) => {
-                if (event.defaultPrevented || (event.target as HTMLElement).closest("button, input, [data-reorder-kind], [role='menu']")) return;
-                openAggregateContextMenu(event, null);
-              }}
+              hidden={shownSection !== "library"}
+              onContextMenu={(event) => openRegionContextMenu(event, "aggregate")}
             >
-              <div className="sidebar-aggregate-tree__contents">
-                {aggregateFolderTree.map(renderAggregateFolder)}
-                {aggregateFolderTree.length === 0 && <p className="sidebar-tree__empty sidebar-tree__empty--aggregate">
-                  总集会自动收入文档，也可以自己分类
-                  {onCreateAggregateFolder && <button type="button" className="sidebar-inline-action" onClick={() => void onCreateAggregateFolder(null, null)}>新建文件夹</button>}
-                </p>}
+              <div
+                data-reorder-kind="folder"
+                data-reorder-id={AGGREGATE_ROOT_VIEW_ID}
+                data-reorder-parent-id={treeReorderParentToken(null)}
+                data-reorder-disabled="true"
+                data-reorder-drag-disabled="true"
+                data-reorder-drop-disabled={reorderBusy || Boolean(query.trim())}
+                data-reorder-accepts-inside="folder"
+                data-reorder-parent-accepts="none"
+                className={`folder-entry sidebar-tree__folder sidebar-tree__folder--aggregate-root${aggregateDropTarget?.id === AGGREGATE_ROOT_VIEW_ID ? ` is-drop-${aggregateDropTarget.placement}` : ""}`}
+                onClickCapture={suppressPostAggregateDragClick}
+                onContextMenu={(event) => openAggregateContextMenu(event, null)}
+              >
+                <button
+                  type="button"
+                  className={`folder-row${activeFolderId === AGGREGATE_ROOT_VIEW_ID ? " is-active" : ""}`}
+                  aria-label={`总集，${aggregateRootExpanded ? "已展开" : "已收起"}`}
+                  aria-expanded={aggregateRootExpanded}
+                  onClick={() => browse(AGGREGATE_ROOT_VIEW_ID, () => setAggregateRootExpanded(current => !current))}
+                >
+                  <span className="folder-row__rail" />
+                  <span>{aggregateSnapshot.rootName}</span>
+                  <span className="folder-row__count">
+                    {aggregateSnapshot.memberships.filter(({ documentId }) => documentById.has(documentId)).length}
+                  </span>
+                </button>
               </div>
+              <SidebarCollapse open={aggregateRootExpanded} enabled={expansionReady}>
+                <div className="sidebar-aggregate-tree__contents">
+                  {aggregateFolderTree.map(renderAggregateFolder)}
+                  {aggregateFolderTree.length === 0 && <p className="sidebar-tree__empty sidebar-tree__empty--aggregate">
+                    总集会自动收入文档，也可以自己分类
+                    {onCreateAggregateFolder && <button type="button" className="sidebar-inline-action" onClick={() => void onCreateAggregateFolder(null, null)}>新建文件夹</button>}
+                  </p>}
+                </div>
+              </SidebarCollapse>
             </div>
           )}
 

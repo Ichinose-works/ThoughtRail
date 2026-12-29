@@ -19,24 +19,27 @@ try {
   const page = await browser.newPage({ viewport: { width: 1050, height: 850 } });
   const errors = []; page.on("pageerror", e => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);
-  await page.locator(".document-row__date").first().waitFor();
+  await page.locator(".sidebar-library .document-row__date").first().waitFor();
   const colours = () => page.locator(".sidebar-tree .folder-entry").evaluateAll(rows => Object.fromEntries(rows.map(row => [row.dataset.reorderId, getComputedStyle(row.querySelector(".folder-row__rail")).backgroundColor])));
   const before = await colours();
   await page.evaluate(() => window.feedbackProbe.add());
   await page.getByRole("button", { name: /资料目录 7/ }).waitFor();
   const after = await colours();
   for (const [id, color] of Object.entries(before)) assert.equal(after[id], color);
-  assert.equal((await page.locator(".document-row__date").allTextContents()).includes("25 分钟"), true);
+  assert.equal((await page.locator(".sidebar-library .document-row__date").allTextContents()).includes("25 分钟"), true);
   for (const index of [0, 1, 2]) {
     await page.evaluate(index => window.feedbackProbe.theme(index), index);
-    const rows = page.locator(".document-row__main");
+    for (const [tab, list] of [["最近", ".sidebar-recent"], ["目录", ".sidebar-library"]]) {
+    await page.getByRole("tab", { name: tab, exact: true }).click();
+    const rows = page.locator(`${list} .document-row__main`);
     for (let item = 0; item < await rows.count(); item++) {
       // The time appears on the row under the pointer and must not cover the name.
       await rows.nth(item).hover();
       assert.ok(await rows.nth(item).evaluate(row => {
         const date = row.querySelector(".document-row__date"); const title = row.querySelector(".document-row__title");
-        return getComputedStyle(date).opacity === "1" && date.getBoundingClientRect().left >= title.getBoundingClientRect().right - 1 && row.scrollWidth <= row.clientWidth + 1;
+        return getComputedStyle(date).opacity === "1" && getComputedStyle(date).visibility === "visible" && date.getBoundingClientRect().left >= title.getBoundingClientRect().right - 1 && row.scrollWidth <= row.clientWidth + 1;
       }));
+    }
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }

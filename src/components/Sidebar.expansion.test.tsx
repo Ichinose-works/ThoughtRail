@@ -390,16 +390,19 @@ describe("library sidebar recovery and window-local expansion", () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(260);
     const own = session(); own.update(() => ({ ...expanded, documentGroups: [] }));
     // Deliberately oppose updated time and configured title order.
-    const docs = documents.map((doc, i) => ({ ...doc, title: `顺序 ${6 - i}` }));
+    const many = Array.from({ length: 23 }, (_, i) => ({ ...documents[0], id: `document-${i}`, updatedAt: Date.now() - i * 1000 }));
+    const docs = many.map((doc, i) => ({ ...doc, title: `顺序 ${String(22 - i).padStart(2, "0")}` }));
     const sortedFolders = folders.map(folder => ({ ...folder, sortMode: "title" as const }));
-    const sortedAggregate = { ...aggregate, folders: aggregate.folders.map(folder => ({ ...folder, sortMode: "title" as const })) };
+    const sortedAggregate = { ...aggregate, folders: aggregate.folders.map(folder => ({ ...folder, sortMode: "title" as const })),
+      memberships: many.map(({ id }, i) => ({ ...aggregate.memberships[0], documentId: id, treeRank: i })) };
     const p = await mount({ documents: docs, folders: sortedFolders, aggregateSnapshot: sortedAggregate,
       expansionSession: own, activeDocumentId: "document-0", documentSortMode: "title" });
     const region = query(p.container, space === "library" ? ".sidebar-library" : ".sidebar-aggregate-tree");
     const ids = () => [...region.querySelectorAll<HTMLElement>('[data-reorder-kind="document"]')].map(el => el.dataset.reorderId);
-    expect(ids()).toEqual(["document-6", "document-5", "document-4", "document-3", "document-2", "document-0"]);
+    const inOrder = Array.from({ length: 23 }, (_, i) => `document-${22 - i}`);
+    expect(ids()).toEqual([...inOrder.slice(0, 20), "document-0"]);
     await click(query(region, ".sidebar-tree__expand-documents"));
-    expect(ids()).toEqual(["document-6", "document-5", "document-4", "document-3", "document-2", "document-1", "document-0"]);
+    expect(ids()).toEqual(inOrder);
     expect(region.querySelector(".sidebar-tree__expand-documents")).toBeNull();
   });
 
@@ -439,12 +442,12 @@ describe("library sidebar recovery and window-local expansion", () => {
     action = query(a.container, '[role="menuitem"]');
     expect(action.textContent).toBe('展开文件夹');
     await click(action);
-    expect(a.container.querySelectorAll('.sidebar-tree .document-row')).toHaveLength(5);
+    expect(a.container.querySelectorAll('.sidebar-tree .document-row')).toHaveLength(7);
     expect(onFolderChange).not.toHaveBeenCalled();
-    await rightClick(query(a.container, '.sidebar-aggregate-tree__contents'));
-    expect(query(a.container, '[role="menuitem"]').textContent).toBe('折叠总集及全部子文件夹');
+    await rightClick(query(a.container, '.sidebar-tree__folder--aggregate-root button'));
+    expect(query(a.container, '[role="menuitem"]').textContent).toBe('收起文件夹');
     await click(query(a.container, '[role="menuitem"]'));
-    expect(own.exportSnapshot()!.aggregateFolders).toEqual([]);
+    expect(own.exportSnapshot()!.aggregateRoot).toBe(false);
     expect(onFolderChange).not.toHaveBeenCalled();
   });
 
@@ -667,14 +670,14 @@ describe("mounted sidebar interactions", () => {
     rows()[0].focus();
     await key("ArrowDown"); expect(document.activeElement).toBe(rows()[1]);
     await key("ArrowUp"); await key("ArrowUp"); expect(document.activeElement).toBe(rows()[0]);
-    await click(a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')[3]);
+    await click(a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')[2]);
     const row = query(a.container, ".tag-filter-row"); row.focus();
     await key("ArrowRight"); expect(row.getAttribute("aria-expanded")).toBe("true");
     await key("ArrowRight"); expect(document.activeElement?.className).toBe("document-row__main");
     row.focus(); await key("ArrowLeft"); expect(row.getAttribute("aria-expanded")).toBe("false");
     expect(a.onPreview).not.toHaveBeenCalled();
     const tab = () => a.container.querySelector<HTMLElement>('.sidebar-sections [aria-selected="true"]')!;
-    tab().focus(); await key("ArrowLeft"); expect([tab().textContent, document.activeElement]).toEqual(["总集", tab()]);
+    tab().focus(); await key("ArrowLeft"); expect([tab().textContent, document.activeElement]).toEqual(["最近", tab()]);
   });
 
   it("restores every expansion type after loading and a real StrictMode remount, and survives hiding", async () => {
@@ -691,7 +694,7 @@ describe("mounted sidebar interactions", () => {
     expect(b.container.querySelectorAll('.sidebar-recent .document-row')).toHaveLength(7);
     persistSidebarExpansion(LIBRARY_A, collapsed);
     const c = await mount({ expansionSession: new SidebarExpansionSession(LIBRARY_A), activeFolderId: "aggregate:aggregate-folder" }, true);
-    expect(query(c.container, '.sidebar-tree__folder--aggregate button').getAttribute('aria-expanded')).toBe('false');
+    expect(query(c.container, '.sidebar-tree__folder--aggregate-root button').getAttribute('aria-expanded')).toBe('false');
   });
 
   it.each([
@@ -729,7 +732,7 @@ describe("mounted sidebar interactions", () => {
     const menu = query(a.container, '[role="menu"]');
     const menuEvent = await rightClick(menu); expect(menuEvent.defaultPrevented).toBe(false);
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    await rightClick(query(a.container, '.sidebar-aggregate-tree'));
+    await rightClick(query(a.container, '.sidebar-tree__folder--aggregate-root button'));
     expect(query(a.container, '[role="menu"]').getAttribute('aria-label')).toBe('总集的操作');
     expect(a.container.querySelector('.sidebar-context-menu--region')).toBeNull();
     await rightClick(query(a.container, '.tag-filter-row'));
@@ -752,13 +755,13 @@ describe("mounted sidebar interactions", () => {
     const tabs = () => [...a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')];
     const shown = () => [".sidebar-library", ".sidebar-recent", ".sidebar-aggregate-tree", ".tag-filter-list"]
       .filter(selector => { const region = a.container.querySelector<HTMLElement>(selector); return region && !region.hidden; });
-    expect(tabs().map(tab => tab.textContent)).toEqual(["目录", "最近", "总集", "标签"]);
-    expect(shown()).toEqual([".sidebar-library"]);
-    await click(tabs()[3]); expect(shown()).toEqual([".tag-filter-list"]);
+    expect(tabs().map(tab => tab.textContent)).toEqual(["目录", "最近", "标签"]);
+    expect(shown()).toEqual([".sidebar-library", ".sidebar-aggregate-tree"]);
+    await click(tabs()[2]); expect(shown()).toEqual([".tag-filter-list"]);
     await click(tabs()[1]); expect(shown()).toEqual([".sidebar-recent"]);
     expect(a.container.querySelectorAll(".sidebar-recent .document-row").length).toBeGreaterThan(0);
     await a.render({ revealRequest: { id: "document-0", kind: "document", space: "library", requestId: "reveal" } });
-    expect(shown()).toEqual([".sidebar-library"]);
+    expect(shown()).toEqual([".sidebar-library", ".sidebar-aggregate-tree"]);
     await a.render({ aggregateSnapshot: null, documents: documents.map(doc => ({ ...doc, tags: [] })) });
     expect(tabs().map(tab => tab.textContent)).toEqual(["目录", "最近"]);
   });
@@ -792,7 +795,7 @@ describe("mounted sidebar interactions", () => {
     const onOpenFlow = vi.fn(), a = await mount({ onOpenFlow });
     await rightClick(query(a.container, ".sidebar-recent"));
     const items = [...a.container.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    expect(items.map(item => item.textContent)).toEqual(["用一图流打开"]);
+    expect(items.map(item => item.textContent)).toEqual(["一图流（连续阅读）"]);
     await click(items[0]); expect(onOpenFlow).toHaveBeenCalledExactlyOnceWith("recent");
   });
 
@@ -859,7 +862,7 @@ describe("mounted sidebar interactions", () => {
     expect(a.container.querySelector('[role="menu"]')).toBeNull();
   });
 
-  it.each([["目录", '折叠所有文件夹'], ["总集", '折叠总集及全部子文件夹'], ["标签", '折叠所有标签']])("assigns the scroll tail to the list on show: %s", async (section, label) => {
+  it.each([["目录", '折叠所有文件夹'], ["标签", '折叠所有标签']])("assigns the scroll tail to the list on show: %s", async (section, label) => {
     sessionStorage.clear();
     const a = await mount();
     await click([...a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')].find(tab => tab.textContent === section)!);

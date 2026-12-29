@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditorView } from "@codemirror/view";
 import type { EditorSelection, Text } from "@codemirror/state";
 import { excerptRanges } from "../services/sideDrafts";
 
-interface Passage { view: EditorView; id: string; doc: Text; selection: EditorSelection; top: number; right: number; name?: string }
+interface Passage { view: EditorView; id: string; doc: Text; selection: EditorSelection; top: number; left: number; edge: number; name?: string }
 
-/** The passage selected in the manuscript, and where the side draft's edge is beside it. */
+/** The passage selected in the manuscript, where it ends, and how far right there is room. */
 function selectedPassage(): Passage | null {
   const panel = document.querySelector(".side-draft-panel")?.getBoundingClientRect();
   const host = document.activeElement?.closest<HTMLElement>(".side-draft-primary .cm-editor[data-editor-document-id]");
@@ -17,7 +17,7 @@ function selectedPassage(): Passage | null {
   if (!end || !frame || end.bottom < frame.top || end.top > frame.bottom - 48) return null;
   const target: { documentId: string; name?: string } = { documentId: host.dataset.editorDocumentId! };
   window.dispatchEvent(new CustomEvent("thoughtrail:side-target", { detail: target }));
-  return { view, id: target.documentId, doc, selection, name: target.name, top: end.bottom + 6, right: window.innerWidth - panel.left + 10 };
+  return { view, id: target.documentId, doc, selection, name: target.name, top: end.bottom + 6, left: end.right, edge: panel.left - 10 };
 }
 
 /** With a side draft open beside the text, a selection offers to go there; without one nothing shows. */
@@ -50,6 +50,10 @@ export function ExcerptHandle({ shortcut }: { shortcut?: string }) {
       document.removeEventListener("scroll", update, true);
     };
   }, []);
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (passage && bar.current) bar.current.style.left = `${Math.max(8, Math.min(passage.left - 24, passage.edge - bar.current.offsetWidth))}px`;
+  }, [passage]);
   if (!passage) return null;
   const send = (move: boolean) => {
     const { view, id, doc, selection } = passage;
@@ -59,8 +63,9 @@ export function ExcerptHandle({ shortcut }: { shortcut?: string }) {
     if (!view.dom.isConnected || view.state.doc !== doc || !view.state.selection.eq(selection) || view.dom.dataset.editorDocumentId !== id) return;
     window.dispatchEvent(new CustomEvent("thoughtrail:side-excerpt", { detail: { documentId: id, ranges: excerptRanges(selection.ranges), body: doc.toString(), move } }));
   };
-  return <div className="excerpt-handle" role="toolbar" aria-label="摘录到侧稿" style={{ top: passage.top, right: passage.right }} onMouseDown={event => event.preventDefault()}>
-    <button type="button" title={shortcut && `剪切到侧稿（${shortcut}）`} onClick={() => send(true)}>剪切到{passage.name ? `《${passage.name}》` : "侧稿"}</button>
-    <button type="button" onClick={() => send(false)}>复制</button>
+  return <div ref={bar} className="excerpt-handle" role="toolbar" aria-label="摘录到侧稿" style={{ top: passage.top }} onMouseDown={event => event.preventDefault()}>
+    <span>到{passage.name ? `《${passage.name}》` : "侧稿"}</span>
+    <button type="button" title={shortcut && `剪切到侧稿（${shortcut}）`} onClick={() => send(true)}>剪切</button>
+    <button type="button" title="复制到侧稿，正文不变" onClick={() => send(false)}>复制</button>
   </div>;
 }

@@ -18,7 +18,10 @@ interface DocumentTabsProps {
   children?: ReactNode;
 }
 
-export const FLOW_TAB_ID = "flow";
+const FLOW_TAB = "flow:";
+export const flowTabId = (place: string) => FLOW_TAB + place;
+/** The place a tab reads as one page, or null for a draft's own tab. */
+export const flowTabPlace = (tabId: string) => tabId.startsWith(FLOW_TAB) ? tabId.slice(FLOW_TAB.length) : null;
 
 export function DocumentTabs({
   documentMap,
@@ -35,7 +38,8 @@ export function DocumentTabs({
   const displayTitle = useDocumentTitleDisplay();
   const tabs = orderedDocumentTabIds(previewId, pinnedIds, documentMap).map(id => {
     const document = documentMap.get(id)!;
-    return { id, title: displayTitle(document), temporary: temporaryDraftIndicator && document.temporaryDraft };
+    return { id, title: displayTitle(document), // Only an empty one is cleared away on closing; text is safe.
+      temporary: temporaryDraftIndicator && document.temporaryDraft && !document.body.trim() };
   });
   return <EditorTabs label="打开的文档" tabs={tabs} previewId={pinnedIds.includes(previewId ?? "") ? null : previewId}
     activeId={activeId} hidden={hidden || !children && tabs.length < 2} onActivate={onActivate} onPinPreview={onPinPreview} onClose={onClosePinned}>{children}</EditorTabs>;

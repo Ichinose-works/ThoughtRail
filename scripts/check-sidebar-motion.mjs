@@ -71,7 +71,9 @@ try {
   checkTransition(await motion(".sidebar-tree", '[data-reorder-id="child"] button'), "ordinary child");
   // One list at a time: open each before watching it move.
   const list = async name => { await page.getByRole("tab", { name, exact: true }).click(); await settled(); };
-  await list("总集");
+  checkTransition(await motion(".sidebar-aggregate-tree", '.sidebar-tree__folder--aggregate-root > button'), "aggregate root");
+  checkTransition(await motion(".sidebar-aggregate-tree", '.sidebar-tree__folder--aggregate-root > button'), "aggregate root again");
+  checkTransition(await motion(".sidebar-aggregate-tree", '.sidebar-tree__folder--aggregate-root > button'), "aggregate root reopened");
   checkTransition(await motion(".sidebar-aggregate-tree", '[data-reorder-id="ag-parent"] button'), "aggregate parent");
   checkTransition(await motion(".sidebar-aggregate-tree", '[data-reorder-id="ag-child"] button'), "aggregate child");
   await list("标签");

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   DocumentSaveStatus,
   EditorRevealRequest,
@@ -31,7 +31,7 @@ interface SingleDocumentViewProps {
   temporaryDraftPath?: string;
   /** Folder names from the library root down to this document. */
   folderTrail?: readonly string[];
-  onLocate?: () => void;
+  onOpenFolder?: () => void;
   alwaysShowDocumentPath?: boolean;
   aiStatusText?: string | null;
   onEditTitle?: (documentId: string) => void;
@@ -66,7 +66,7 @@ export function SingleDocumentView({
   temporaryDraftIndicator = true,
   temporaryDraftPath,
   folderTrail,
-  onLocate,
+  onOpenFolder,
   alwaysShowDocumentPath = false,
   aiStatusText = null,
   onEditTitle,
@@ -102,6 +102,12 @@ export function SingleDocumentView({
     });
   }, [document?.id, revealRequest?.requestId]);
 
+  // A reopened draft remembers where the caret was, not a selection anyone can see; only one made here is counted.
+  const [selectedIn, setSelectedIn] = useState<string | null>(null);
+  useEffect(() => setSelectedIn(null), [document?.id]);
+  const counted = useMemo(() => !document || selectedIn === document.id ? document
+    : { ...document, viewState: { ...document.viewState, anchor: document.viewState.head } }, [document, selectedIn]);
+
   if (!document) {
     return <div className="empty-state">尚未打开文档</div>;
   }
@@ -122,7 +128,7 @@ export function SingleDocumentView({
     >
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
-          <DocumentLabels document={document} folderTrail={folderTrail} onLocate={onLocate} labelsHidden={!!sideDraft}
+          <DocumentLabels document={document} folderTrail={folderTrail} onOpenFolder={onOpenFolder} labelsHidden={!!sideDraft}
             onOpenHistory={onOpenHistory} onOrganize={onOrganize} onSaveTags={onSaveTags} knownTags={knownTags} related={related} />
         )}
         {showTitle && (
@@ -155,9 +161,10 @@ export function SingleDocumentView({
           highlightMatchingSelection={highlightMatchingSelection}
           autoCompletion={autoCompletion}
           onFontScaleStep={onFontScaleStep}
-          onSelectionChange={({ anchor, head }) =>
-            onViewStateChange?.(document.id, { anchor, head })
-          }
+          onSelectionChange={({ anchor, head }) => {
+            setSelectedIn(document.id);
+            onViewStateChange?.(document.id, { anchor, head });
+          }}
           ariaLabel={sideDraft ? `${title}侧稿编辑区` : `${title} 正文`}
         />
       </article>
@@ -168,7 +175,7 @@ export function SingleDocumentView({
           className="temporary-draft-path" title={temporaryDraftPath}
         >{temporaryDraftPath}</span>}
         {aiStatusText && <span className="single-ai-status" role="status">{aiStatusText}</span>}
-        {wordCountVisible && <div className="editor-word-count"><DocumentStatistics document={document} /></div>}
+        {wordCountVisible && <div className="editor-word-count"><DocumentStatistics document={counted ?? document} /></div>}
       </footer>
     </Viewport>
   );

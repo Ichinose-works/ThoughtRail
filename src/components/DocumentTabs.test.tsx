@@ -9,7 +9,7 @@ it("updates temporary labels from lifecycle and the existing preference without 
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);
-  const doc = { id: "new", title: "无标题 12", temporaryDraft: true } as ThoughtDocument;
+  const doc = { id: "new", title: "无标题 12", body: "", temporaryDraft: true } as ThoughtDocument;
   const render = async (indicator = true) => act(async () => root.render(<DocumentTabs
     documentMap={new Map([[doc.id, doc]])} pinnedIds={[doc.id]} previewId={null} activeId={doc.id}
     temporaryDraftIndicator={indicator} onActivate={vi.fn()} onClosePinned={vi.fn()} />));
@@ -17,6 +17,8 @@ it("updates temporary labels from lifecycle and the existing preference without 
     await render(); const tab = host.querySelector('[role="tab"]');
     expect(tab?.textContent).toBe("无标题 12临时");
     await render(false); expect(tab?.textContent).toBe("无标题 12");
+    // Nothing written is lost on closing, so text takes the mark away.
+    doc.body = "六点开船。"; await render(); expect(tab?.textContent).toBe("无标题 12"); doc.body = "";
     doc.temporaryDraft = false; await render();
     expect(tab?.textContent).toBe("无标题 12");
     expect(host.querySelector('[role="tab"]')).toBe(tab);
