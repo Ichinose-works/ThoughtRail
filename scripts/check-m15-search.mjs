@@ -88,20 +88,20 @@ try {
   results.push({ windowsLineEndings: true, fieldCounts: "标题 1 · 正文 3", thirdBodySelection: "针" });
   for (const mode of ["single", "flow"]) {
     await page.evaluate(mode => window.searchProbe.titleSample(mode), mode);
-    const heading = page.locator(".workspace [title='双击修改标题']").first();
+    const heading = page.locator(".workspace [title='修改标题']").first();
     await heading.waitFor();
     assert.equal(await heading.textContent(), "窗外的雨");
-    await heading.dblclick();
+    await heading.click();
     const input = page.locator(".workspace .inline-title-editor input").first();
     assert.equal(await input.inputValue(), "窗外的雨");
     await input.press("Enter"); await frames();
     assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].title), "无标题 29");
-    await heading.dblclick(); await input.fill("取消的标题"); await input.press("Escape"); await frames();
+    await heading.click(); await input.fill("取消的标题"); await input.press("Escape"); await frames();
     assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].title), "无标题 29");
     await page.evaluate(() => window.searchProbe.showDraftTitles(false)); await frames();
     assert.equal(await heading.textContent(), "无标题 29");
     await page.evaluate(() => window.searchProbe.showDraftTitles(true)); await frames();
-    await heading.dblclick(); await input.fill("窗外的第一场雨"); await input.press("Enter"); await frames();
+    await heading.click(); await input.fill("窗外的第一场雨"); await input.press("Enter"); await frames();
     const saved = await page.evaluate(() => window.searchProbe.docs()[0]);
     assert.equal(saved.title, "窗外的第一场雨"); assert.equal(saved.proposedTitle, null);
     results.push({ mode, proposalPrefilled: true, unchangedAndEscapeKeptFormalTitle: true, savedTitle: saved.title });

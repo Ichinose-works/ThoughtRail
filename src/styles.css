@@ -2045,7 +2045,7 @@ kbd {
 @keyframes toolbar-edge { from { opacity: 0; } to { opacity: 1; } }
 .workspace-toolbar--no-divider::after { display: none; }
 
-.workspace-toolbar > :not(.toolbar-spacer, .flow-range-title, .toolbar-tabs) { flex: none; }
+.workspace-toolbar > :not(.toolbar-spacer, .toolbar-tabs) { flex: none; }
 .workspace-toolbar:not([data-measuring-tools]) > [data-auto-overflow] {
   display: none !important;
 }
@@ -2301,35 +2301,6 @@ kbd {
 .toolbar-spacer {
   flex: 1;
 }
-
-.flow-range-title {
-  display: flex;
-  min-width: min(88px, 20%);
-  flex: 1;
-  align-items: center;
-  gap: 4px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.flow-range-title strong { overflow: hidden; color: var(--text-primary); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.flow-range-title > strong { padding-inline: 8px; }
-.flow-range-title > span { flex: none; font-variant-numeric: tabular-nums; }
-.flow-range-title button {
-  display: inline-flex;
-  min-width: 0;
-  height: 30px;
-  align-items: center;
-  gap: 5px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-control);
-  color: inherit;
-  background: transparent;
-  font-size: 13px;
-}
-.flow-range-title button:is(:hover:not(:disabled), [aria-expanded="true"]) { background: var(--hover-background); }
-.flow-range-title .flow-range-title__done { flex: none; margin-inline-start: 6px; color: var(--accent-fill-contrast); background: var(--accent-fill); }
-.flow-range-title .flow-range-title__done:hover { background: color-mix(in srgb, var(--accent-fill) 88%, #000); }
 
 .text-action {
   display: inline-flex;
@@ -5768,6 +5739,7 @@ kbd {
   cursor: inherit;
 }
 .search-toggle > b { font-size: 13px; font-weight: 400; }
+.search-toggle > .is-word { text-decoration: underline; text-underline-offset: 3px; }
 .floating-search-panel .cm-search label::before { font-size: 13px; }
 .floating-search-panel .cm-search label:has(input[name="case"])::before { content: "Aa" / ""; }
 .floating-search-panel .cm-search label:has(input[name="re"])::before { content: ".*" / ""; }
@@ -7036,3 +7008,17 @@ body.is-document-reordering * {
 .sidebar-recent .document-row__opening { overflow: hidden; grid-column: 1 / -1; color: var(--sidebar-muted); font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-recent .document-row:not(:hover, :focus-within) .document-row__date { visibility: hidden; }
 .palette__item--all { position: sticky; bottom: -6px; margin-top: 6px; border-radius: 0 0 8px 8px; background: var(--surface-raised); box-shadow: 0 -1px 0 var(--border); }
+.sidebar-pinned .document-row__main > .tr-icon { color: var(--sidebar-muted); }
+.sidebar-tree__empty--aggregate > button { display: block; margin-top: 8px; }
+
+/* Focus is the same draft with less around it, so its title keeps its face; small windows stay a slip of paper. */
+@media (min-width: 720px) and (min-height: 560px) {
+  .single-document--quick .document-title-row { margin-bottom: 16px; }
+  .single-document--quick .document-title-row :is(h1, .inline-title-editor input) { color: var(--body-color); font-family: var(--manuscript-title-family, var(--manuscript-title-default)); font-size: 24px; font-weight: 600; line-height: 1.35; }
+}
+.statusbar--quick > .editor-word-count { transition: opacity 160ms ease; }
+.statusbar--quick[data-quiet] > .editor-word-count { opacity: 0; }
+
+.excerpt-handle { position: fixed; z-index: 30; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); box-shadow: 0 6px 20px rgb(0 0 0 / 14%); }
+.excerpt-handle button { height: 28px; max-width: 240px; padding: 0 10px; overflow: hidden; border: 0; border-radius: 6px; color: var(--text-primary); background: transparent; cursor: pointer; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.excerpt-handle button:hover { background: var(--hover-background); }

@@ -34,7 +34,8 @@ vi.mock("./components/SingleDocumentView", () => ({ SingleDocumentView: ({ docum
   return <div className="cm-content" contentEditable tabIndex={0} data-document={document.id} suppressContentEditableWarning>
     <output data-view>{JSON.stringify(document.viewState)}</output></div>;
 } }));
-vi.mock("./components/FlowView", () => ({ FlowRangeTitle: ({ name }: { name: string }) => <span>{name}</span>, FlowView: ({ documents }: { documents: ThoughtDocument[] }) =>
+vi.mock("./components/FlowView", () => ({ FlowTab: ({ name, active, onActivate, onClose }: { name: string; active: boolean; onActivate: () => void; onClose: () => void }) =>
+  <div className="tab tab--flow"><button role="tab" aria-selected={active} onClick={onActivate}>{name}</button><button aria-label="关闭一图流" onClick={onClose} /></div>, FlowView: ({ documents }: { documents: ThoughtDocument[] }) =>
   <output data-flow>{documents.map(doc => doc.id).join(",")}</output> }));
 
 let root: Root | undefined, host: HTMLDivElement;
@@ -330,10 +331,50 @@ it("appends ten concurrent creations in request order without replacing the prev
   expect(closeDocumentTab).not.toHaveBeenCalled();
 });
 
+it("keeps the flow on a tab of its own, beside the drafts and behind them", async () => {
+  const p = await navigationFixture({ singleClick: true });
+  p.values.folders = [...p.values.folders, { ...p.values.folders[0], id: "other", name: "其他文件夹" }];
+  p.values.documents = p.values.documents.map(doc => doc.id === "c" ? { ...doc, folderId: "other" } : doc);
+  await p.render();
+  const flow = () => host.querySelector("[data-flow]")?.textContent, open = () => host.querySelector("[data-document]")?.getAttribute("data-document");
+  const tab = (name: string) => [...host.querySelectorAll(".tabs [role=tab]")].find(item => item.textContent === name)!;
+  await p.event(p.row("b"), "click");
+  expect(tabNames()).toEqual(["~b", "a"]);
+
+  await p.event(host.querySelector('[data-toolbar-tool="view"]')!, "click");
+  expect([flow(), tabNames()]).toEqual(["a,b", ["~b", "a", "未整理"]]);
+  expect(tab("未整理").getAttribute("aria-selected")).toBe("true");
+  // A draft on the page is only scrolled to; one from elsewhere opens by itself, and the flow waits.
+  await p.event(p.row("a"), "click");
+  expect([flow(), tabNames()]).toEqual(["a,b", ["~b", "a", "未整理"]]);
+  await p.event(host.querySelector('[data-reorder-id="c"] .document-row__main')!, "click");
+  expect([flow(), open(), tabNames()]).toEqual([undefined, "c", ["~c", "a", "未整理"]]);
+
+  await p.event(tab("未整理"), "click");
+  expect([flow(), tabNames()]).toEqual(["a,b", ["~c", "a", "未整理"]]);
+  await p.event(tab("a"), "click");
+  expect([open(), tabNames()]).toEqual(["a", ["~c", "a", "未整理"]]);
+  await p.event(tab("未整理"), "click");
+  await p.event(host.querySelector('[aria-label="关闭一图流"]')!, "click");
+  expect([flow(), open(), tabNames()]).toEqual([undefined, "a", ["~c", "a"]]);
+});
+
+it("chooses the toolbar's tools from the toolbar itself", async () => {
+  const p = await navigationFixture();
+  const tool = () => host.querySelector('.workspace-toolbar > [data-toolbar-tool="history"]');
+  const choose = async (name: string) => {
+    await p.event(host.querySelector(".workspace-toolbar")!, "contextmenu", { button: 2 });
+    await p.event([...document.querySelectorAll("[role^=menuitem]")].find(item => item.textContent === name)!, "click");
+  };
+  expect(tool()).toBeNull();
+  await choose("历史"); expect(tool()).not.toBeNull();
+  await choose("恢复默认"); expect(tool()).toBeNull();
+});
+
 it("checks just the current non-tab blank before flow and preserves the page on save or delete failure", async () => {
   const p = await navigationFixture({ multiTab: false, draft: true });
   vi.mocked(closeDocumentTab).mockClear();
-  const flowButton = () => host.querySelector('.view-switch button:nth-child(2)')!;
+  const flowButton = () => host.querySelector('[data-toolbar-tool="view"]')!;
   p.values.flushDocument = async () => false;
   await p.render(); await p.event(flowButton(), "click");
   expect(closeDocumentTab).not.toHaveBeenCalled();
@@ -352,7 +393,7 @@ it("checks just the current non-tab blank before flow and preserves the page on 
 it("does not run draft-close checks when a multi-tab window enters flow", async () => {
   const p = await navigationFixture({ draft: true });
   vi.mocked(closeDocumentTab).mockClear();
-  await p.event(host.querySelector('.view-switch button:nth-child(2)')!, "click");
+  await p.event(host.querySelector('[data-toolbar-tool="view"]')!, "click");
   expect(closeDocumentTab).not.toHaveBeenCalled();
   expect(host.querySelector("[data-flow]")).not.toBeNull();
 });

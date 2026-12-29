@@ -17,6 +17,8 @@ export interface DocumentInfoPanelProps {
   showTitle?: boolean;
   /** Left out where the line above the title already edits them. */
   showTags?: boolean;
+  /** Locks keep AI from changing a field, so they only matter once there is a model. */
+  lockable?: boolean;
   saving: boolean;
   error: string | null;
   relations: DocumentRelation[];
@@ -33,7 +35,7 @@ export interface DocumentInfoPanelProps {
 }
 
 /** Tags, series, type and relations, edited beside the title. Closing keeps the changes. */
-export function DocumentInfoPanel({ document: doc, documents, anchor, folderName, showTitle = false, showTags = true, saving, error, relations, relationsLoading, relationsBusy, relationsError,
+export function DocumentInfoPanel({ document: doc, documents, anchor, folderName, showTitle = false, showTags = true, lockable = true, saving, error, relations, relationsLoading, relationsBusy, relationsError,
   onSave, onCreateRelation, onRemoveRelation, onOpenDocument, onOpenTrash, onClose }: DocumentInfoPanelProps) {
   const displayTitle = useDocumentTitleDisplay();
   const [tags, setTags] = useState<string[]>(doc.tags);
@@ -88,7 +90,7 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
     const target = documents.find(item => item.id === relation.relatedDocumentId);
     return relation.relatedStatus !== "trashed" && target?.title === relation.relatedTitle ? displayTitle(target) : relation.relatedTitle;
   };
-  const lock = (locked: boolean, name: string, set: (value: boolean) => void) => <button type="button" className="icon-button info-lock" aria-pressed={locked}
+  const lock = (locked: boolean, name: string, set: (value: boolean) => void) => (lockable || locked) && <button type="button" className="icon-button info-lock" aria-pressed={locked}
     aria-label={`锁定${name}`} title={locked ? "已锁定，AI 不会改" : "锁定后 AI 不会改"} disabled={saving} onClick={() => set(!locked)}>
     <Icon name={locked ? "lock" : "unlock"} size={15} /></button>;
 

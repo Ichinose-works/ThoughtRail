@@ -123,6 +123,15 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     await rewrite(0, "中文 线 0 needle");
     expect(view.reveal).toHaveBeenLastCalledWith(expect.objectContaining({ documentId: view.documents[0].id, anchor: 7 }));
   });
+  it("replaces the match in view in a body stored with Windows line breaks", async () => {
+    const body = "第一行\r\n第二行 needle 尾";
+    const { replaceAll } = await mount(true, true, ["无", body, "无"]);
+    await setScope("all"); await type("搜索当前一图流", "needle"); await type("替换为", "针");
+    await click(named("下一个")); await frames();
+    await click(named("替换"));
+    expect(replaceAll.mock.lastCall![0][0]).toMatchObject({ expectedBody: body, newBody: "第一行\r\n第二行 针 尾" });
+  });
+
   it("retains current-flow navigation and ignores Enter while composing", async () => {
     const view = await mount(); await type("搜索当前一图流", "needle");
     const field = document.querySelector<HTMLInputElement>('input[type="search"]')!;

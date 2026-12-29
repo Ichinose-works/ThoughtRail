@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildMockDocuments } from "../data/mock";
 import { calculateTextStatistics } from "../utils/textStatistics";
-import { FlowRangeTitle, FlowView } from "./FlowView";
+import { FlowTab, FlowView } from "./FlowView";
 import { WorkspaceEmptyState } from "./WorkspaceEmptyState";
 
 describe("FlowView empty range", () => {
@@ -73,7 +73,7 @@ describe("FlowView empty range", () => {
       (total, document) => total + calculateTextStatistics(document.body).nonWhitespaceGraphemes,
       0
     );
-    const titleMarkup = renderToStaticMarkup(<FlowRangeTitle name="#时间错位" />);
+    const titleMarkup = renderToStaticMarkup(<FlowTab name="#时间错位" active onActivate={vi.fn()} onClose={vi.fn()} />);
     const viewMarkup = renderToStaticMarkup(
       <FlowView
         documents={documents}
@@ -86,28 +86,28 @@ describe("FlowView empty range", () => {
       />
     );
 
-    expect(titleMarkup).toContain("当前一图流范围：#时间错位");
+    expect(titleMarkup).toContain('aria-label="一图流：#时间错位"');
     expect(titleMarkup).toContain("#时间错位");
     expect(viewMarkup).toContain(`第 1 篇，共 2 篇 · ${totalWords.toLocaleString()} 字`);
     expect(viewMarkup).not.toContain("flow-header");
   });
 });
 
-describe("FlowRangeTitle", () => {
+describe("FlowTab", () => {
   let host: HTMLElement, root: Root;
   beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
   afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
   const sorting = { mode: "updated" as const, manualSelectable: true, manualAvailable: false, reordering: false, busy: false, onChange: vi.fn(), onReorderingChange: vi.fn() };
   const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')];
 
-  it("orders the flow from its own name, offering a saved manual order even where dragging is unsupported", async () => {
-    await act(async () => root.render(<FlowRangeTitle name="总集" sorting={sorting} />));
-    await act(async () => host.querySelector("button")!.click());
+  it("orders the flow from its own tab, offering a saved manual order even where dragging is unsupported", async () => {
+    await act(async () => root.render(<FlowTab name="总集" active sorting={sorting} onActivate={vi.fn()} onClose={vi.fn()} />));
+    await act(async () => host.querySelector<HTMLButtonElement>(".tab__sort")!.click());
     expect(items().map(item => [item.textContent, item.getAttribute("aria-checked"), item.disabled])).toEqual([
       ["手动顺序", "false", false], ["最近修改", "true", false], ["创建时间", "false", false], ["标题", "false", false], ["拖动调整顺序", null, true]]);
     await act(async () => items()[0].click());
     expect(sorting.onChange).toHaveBeenCalledExactlyOnceWith("manual");
-    await act(async () => root.render(<FlowRangeTitle name="总集" sorting={{ ...sorting, reordering: true }} />));
+    await act(async () => root.render(<FlowTab name="总集" active sorting={{ ...sorting, reordering: true }} onActivate={vi.fn()} onClose={vi.fn()} />));
     await act(async () => [...host.querySelectorAll("button")].find(item => item.textContent === "完成排序")!.click());
     expect(sorting.onReorderingChange).toHaveBeenCalledExactlyOnceWith(false);
   });

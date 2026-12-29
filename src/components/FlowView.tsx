@@ -121,25 +121,30 @@ export interface FlowSorting {
   onReorderingChange: (active: boolean) => void;
 }
 
-/** Names what the flow shows; its order is set where the name is. */
-export function FlowRangeTitle({ name, sorting }: { name: string; sorting?: FlowSorting }) {
+/** The flow's tab names what it shows; its order is set where the name is. */
+export function FlowTab({ name, active, sorting, onActivate, onClose }: { name: string; active: boolean; sorting?: FlowSorting; onActivate: () => void; onClose: () => void }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  return (
-    <div className="flow-range-title" aria-label={`当前一图流范围：${name}`}>
-      {sorting ? <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={!!menu} disabled={sorting.busy}
-        title={`${name} · ${FLOW_SORT_LABELS[sorting.mode]}`} onClick={() => {
-          const bounds = trigger.current!.getBoundingClientRect();
-          setMenu({ x: bounds.left, y: bounds.bottom + 4 });
-        }}><strong>{name}</strong><Icon name="chevronDown" size={12} /></button> : <strong title={name}>{name}</strong>}
-      {sorting?.reordering && <button type="button" className="flow-range-title__done" onClick={() => sorting.onReorderingChange(false)}>完成排序</button>}
-      {menu && sorting && createPortal(<ContextActionMenu label="一图流排序方式" position={menu} onClose={() => setMenu(null)} actions={[
-        ...(Object.keys(FLOW_SORT_LABELS) as DocumentSortMode[]).map(mode => command(FLOW_SORT_LABELS[mode], () => sorting.onChange(mode),
-          { radio: true, checked: mode === sorting.mode, disabled: mode === "manual" && !sorting.manualSelectable })),
-        !sorting.reordering && command("拖动调整顺序", () => sorting.onReorderingChange(true), { disabled: !sorting.manualAvailable })
-      ]} />, trigger.current?.closest(".app-shell") ?? document.body)}
+  return <>
+    <div className={`tab tab--flow${active ? " is-active" : ""}`}>
+      <button type="button" role="tab" className="tab__activate" aria-selected={active} aria-label={`一图流：${name}`} title={`一图流：${name}`} onClick={onActivate}>
+        <Icon name="stack" size={15} /><span className="tab__title">{name}</span></button>
+      <span className="tab__tools">
+        {active && sorting && <button ref={trigger} type="button" className="tab__sort" aria-label="排序方式" aria-haspopup="menu" aria-expanded={!!menu} disabled={sorting.busy}
+          title={`按${FLOW_SORT_LABELS[sorting.mode]}排列`} onClick={() => {
+            const bounds = trigger.current!.closest(".tab")!.getBoundingClientRect();
+            setMenu({ x: bounds.left, y: bounds.bottom + 4 });
+          }}><Icon name="chevronDown" size={12} /></button>}
+        <button type="button" className="tab__close" aria-label={`关闭一图流 ${name}`} title="关闭" onClick={onClose}><Icon name="close" size={14} /></button>
+      </span>
     </div>
-  );
+    {active && sorting?.reordering && <button type="button" className="tab__done" onClick={() => sorting.onReorderingChange(false)}>完成排序</button>}
+    {menu && sorting && createPortal(<ContextActionMenu label="一图流排序方式" position={menu} onClose={() => setMenu(null)} actions={[
+      ...(Object.keys(FLOW_SORT_LABELS) as DocumentSortMode[]).map(mode => command(FLOW_SORT_LABELS[mode], () => sorting.onChange(mode),
+        { radio: true, checked: mode === sorting.mode, disabled: mode === "manual" && !sorting.manualSelectable })),
+      !sorting.reordering && command("拖动调整顺序", () => sorting.onReorderingChange(true), { disabled: !sorting.manualAvailable })
+    ]} />, trigger.current?.closest(".app-shell") ?? document.body)}
+  </>;
 }
 
 export function FlowView({

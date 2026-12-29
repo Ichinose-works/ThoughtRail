@@ -241,7 +241,7 @@ function ui(page) {
     await heading(sample).waitFor();
   };
   const searchBody = async () => {
-    if (!(await search.isVisible())) await button('搜索资料库').click();
+    if (!(await search.isVisible())) await page.keyboard.press('Control+Shift+F');
     await field.selectOption('body');
   };
   return { button, tree, search, field, whole, scope, results, folder, row, result, heading, body, enterFolder, open, searchBody };

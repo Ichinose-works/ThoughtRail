@@ -52,12 +52,15 @@ import { recoverLibrarySettingsImport } from "./services/librarySettingsTransfer
 import { BackupDialog } from "./components/BackupDialog";
 import { BatchTagDialog } from "./components/BatchTagDialog";
 import { adoptableProposals, ProposedTitleReviewDialog, unchangedSinceShown, type AdoptionResult } from "./components/ProposedTitleReviewDialog";
-import { DocumentTabs } from "./components/DocumentTabs";
+import { DocumentTabs, FLOW_TAB_ID } from "./components/DocumentTabs";
+import { command, ContextActionMenu } from "./components/ContextActionMenu";
+import { ExcerptHandle } from "./components/ExcerptHandle";
+import { DEFAULT_EDITOR_DISPLAY_PREFERENCES, QUICK_TOOLBAR_ITEMS, type QuickToolbarItem } from "./utils/editorDisplayPreferences";
 import { WindowLoading } from "./components/WindowLoading";
 import { EditorDisplayDialog } from "./components/EditorDisplayDialog";
 import { WritingSettings } from "./components/WritingSettings";
 import { AggregateMergeDialog } from "./components/AggregateMergeDialog";
-import { FLOW_SORT_LABELS as SORT_MODE_LABELS, FlowRangeTitle, FlowView, type FlowNavigationRequest } from "./components/FlowView";
+import { FLOW_SORT_LABELS as SORT_MODE_LABELS, FlowTab, FlowView, type FlowNavigationRequest } from "./components/FlowView";
 import { Icon } from "./components/Icon";
 import { onlyModelsUnset, summarizeAiProblems } from "./components/WarningNotices";
 import { QuickPairPicker } from "./components/QuickDocumentPair";
@@ -1762,12 +1765,13 @@ export function DesktopApp({
     windowLibraryContext?.libraryId ?? null, openDocumentIdsRef.current, windowClosing || librarySwitchBusy || loading, temporaryPreviewIdsRef.current);
   const editDocumentBody = useCallback((documentId: string, body: string) => {
     if (documentMap.get(documentId)?.body === body) return;
-    if (editorDisplayPreferences.multiTabEnabled && !quickPair?.ids.includes(documentId)) {
+    // Writing inside a flow happens on the flow's own tab.
+    if (editorDisplayPreferences.multiTabEnabled && viewMode === "single" && !quickPair?.ids.includes(documentId)) {
       setPinnedIds(current => pinDocumentAtStart(current, documentId));
       setPreviewId(current => current === documentId ? null : current);
     }
     updateBody(documentId, body);
-  }, [documentMap, editorDisplayPreferences.multiTabEnabled, updateBody, setPreviewId, quickPair]);
+  }, [documentMap, editorDisplayPreferences.multiTabEnabled, updateBody, setPreviewId, quickPair, viewMode]);
   const windowVisibleFlowDocuments = useMemo(
     () => visibleFlowDocuments.map((document) =>
       applyWindowDocumentViewState(document, windowDocumentViewStates)
@@ -1793,6 +1797,12 @@ export function DesktopApp({
   const flowTargetRef = useRef<string | null>(null);
   const enteringFlowRef = useRef<{ from: string | null; left: string | null } | null>(null);
   const flowLeftWithRef = useRef<string | null>(null);
+  const flowOriginRef = useRef<string | null>(null);
+  const resumeFlowRef = useRef(false);
+  // The flow keeps a tab of its own: open until closed, whichever draft is in front.
+  const [flowPlace, setFlowPlace] = useState<string | null>(null);
+  const flowOpen = viewMode === "flow" && !quickPair;
+  useEffect(() => { if (flowOpen) setFlowPlace(activeFolderId); }, [flowOpen, activeFolderId]);
   if (!restoredFlowAnchorAppliedRef.current && !loading) {
     restoredFlowAnchorAppliedRef.current = true;
     const restored = initialWorkspace?.flowAnchor;
@@ -1811,20 +1821,18 @@ export function DesktopApp({
     if (from !== left && folderDocuments.some(document => document.id === from)) sessionFlowAnchorsRef.current.delete(flowViewKey);
   }
   const initialFlowAnchor = sessionFlowAnchorsRef.current.get(flowViewKey) ?? null;
-  const activeFolderName =
-    activeStoredCollection
-      ? `${activeStoredCollection.name}${activeStoredCollection.sourceAvailable ? "" : " · 来源已失效"}`
-      : activeFolderId === AGGREGATE_ROOT_VIEW_ID
-      ? aggregateSnapshot?.rootName ?? "总集"
-      : activeAggregateFolder
-      ? activeAggregateFolder.name
-      : tagNameFromViewId(activeFolderId)
-      ? `#${tagNameFromViewId(activeFolderId)}`
-      : activeFolderId === ROOT_FOLDER_ID
-      ? ROOT_FOLDER_LABEL
-      : activeFolderId === RECENT_FOLDER_ID
-        ? "最近修改"
-        : folders.find((folder) => folder.id === activeFolderId)?.name ?? "当前文件夹";
+  /** Null once the place is gone. */
+  const placeName = (viewId: string): string | null => {
+    if (viewId === ROOT_FOLDER_ID) return ROOT_FOLDER_LABEL;
+    if (viewId === RECENT_FOLDER_ID) return "最近修改";
+    if (viewId === AGGREGATE_ROOT_VIEW_ID) return aggregateSnapshot?.rootName ?? "总集";
+    const tag = tagNameFromViewId(viewId);
+    if (tag) return `#${tag}`;
+    const aggregateId = aggregateFolderIdFromViewId(viewId);
+    return (aggregateId ? aggregateSnapshot?.folders : folders)?.find(folder => folder.id === (aggregateId ?? viewId))?.name ?? null;
+  };
+  const activeFolderName = activeStoredCollection
+    ? `${activeStoredCollection.name}${activeStoredCollection.sourceAvailable ? "" : " · 来源已失效"}` : placeName(activeFolderId) ?? "当前文件夹";
   const stableMode = peekOriginRef.current?.viewMode ?? viewMode;
   const stableDocumentId = peekOriginRef.current ? peekOriginRef.current.documentId : activeDocumentId;
   const stableDocument = stableDocumentId ? documentMap.get(stableDocumentId) : null;
@@ -1911,6 +1919,12 @@ export function DesktopApp({
     if (activeDocument.folderId === ROOT_FOLDER_ID || folders.some(folder => folder.id === activeDocument.folderId)) setActiveFolderId(activeDocument.folderId);
   }, [viewMode, quickPair, activeDocument?.id, activeDocument?.folderId, activeFolderId, folders]);
   const windowCount = useWindowCount();
+  const [toolbarMenu, setToolbarMenu] = useState<{ x: number; y: number } | null>(null);
+  const quickHiddenTools = editorDisplayPreferences.quickToolbarHidden ?? [];
+  const toggleToolbarItem = (id: QuickToolbarItem) => setEditorDisplayPreferences(current => {
+    const hidden = current.quickToolbarHidden ?? [];
+    return { ...current, quickToolbarHidden: hidden.includes(id) ? hidden.filter(item => item !== id) : [...hidden, id] };
+  });
   const toggleDirectory = useCallback(() => setSidebarHidden(hidden => !hidden), []);
   creationFolderRef.current = resolveCreationFolder(folders, documentMap,
     peekOriginRef.current ? peekOriginRef.current.documentId : activeDocumentId,
@@ -2496,10 +2510,16 @@ export function DesktopApp({
       reveal = { documentId, ...range, sourceBody: current.body, requestId: ++editorRevealRequestIdRef.current, onStale };
     }
     setSidebarRevealRequest(null);
-    if (viewMode === "flow") {
-      if (!folderDocuments.some(doc => doc.id === documentId)) setSearchQuery("");
+    const inFlow = viewMode === "flow" && (folderDocuments.some(doc => doc.id === documentId) || visibleFlowDocuments.some(doc => doc.id === documentId));
+    if (inFlow) {
       if (!visibleFlowDocuments.some(doc => doc.id === documentId)) setSelectedFlowOnly(false);
       setFlowNavigation({ documentId, requestId: crypto.randomUUID() });
+    } else if (viewMode === "flow") {
+      // Not on this page: it opens by itself, and the flow waits on its tab.
+      flowLeftWithRef.current = activeDocumentId;
+      setSearchQuery("");
+      setSelectedFlowOnly(false);
+      setViewMode("single");
     }
     if (reveal && viewMode !== "flow") setViewMode("single");
     setEditorRevealRequest(reveal);
@@ -2511,9 +2531,9 @@ export function DesktopApp({
       setSelectedFlowOnly(false);
       setReorderModeActive(false);
     }
-    setPreviewId(documentId);
+    if (!inFlow) setPreviewId(documentId);
     setActiveDocumentId(documentId);
-  }, [folders, setPreviewId, viewMode, folderDocuments, visibleFlowDocuments, setFolderActionNotice]);
+  }, [folders, setPreviewId, viewMode, folderDocuments, visibleFlowDocuments, setFolderActionNotice, activeDocumentId]);
 
   const travelDocuments = useCallback(async (direction: -1 | 1) => {
     if (windowTransitionRef.current) return;
@@ -2643,7 +2663,7 @@ export function DesktopApp({
         }
         setPinnedIds((current) => current.filter((id) => id !== documentId));
         setPreviewId((current) => current === documentId ? null : current);
-        if (activeDocumentId === documentId) setActiveDocumentId(neighbourTab(orderedDocumentTabIds(previewId, pinnedIds, documentMap), documentId));
+        if (activeDocumentId === documentId && viewMode === "single") setActiveDocumentId(neighbourTab(orderedDocumentTabIds(previewId, pinnedIds, documentMap), documentId));
         if (receipt.warnings.length) setWindowActionError(receipt.warnings.join("；"));
         await broadcastVaultChange(documentId, "library");
         await syncFromVault();
@@ -2654,7 +2674,7 @@ export function DesktopApp({
         setWindowClosing(false);
       }
     },
-    [activeDocumentId, documentMap, flushDocument, flushTitleDrafts, pinnedIds, previewId, editorDisplayPreferences.autoDiscardClearedDrafts, syncFromVault, windowDocumentViewStates, windowLibraryContext?.bindingGeneration]
+    [activeDocumentId, documentMap, flushDocument, flushTitleDrafts, pinnedIds, previewId, viewMode, editorDisplayPreferences.autoDiscardClearedDrafts, syncFromVault, windowDocumentViewStates, windowLibraryContext?.bindingGeneration]
   );
 
   const changeFolder = useCallback(
@@ -2806,10 +2826,7 @@ export function DesktopApp({
     setQuickPair(undefined);
     setSelectedFlowOnly(true);
     setViewMode("flow");
-    if (!selectedDocumentIds.includes(activeDocumentId ?? "")) {
-      setActiveDocumentId(firstSelected.id);
-      setPreviewId(firstSelected.id);
-    }
+    if (!selectedDocumentIds.includes(activeDocumentId ?? "")) setActiveDocumentId(firstSelected.id);
   }, [
     activeDocumentId,
     flushActiveDocument,
@@ -2826,7 +2843,6 @@ export function DesktopApp({
     }
     if (selectedFlowDocuments.some((document) => document.id === activeDocumentId)) return;
     setActiveDocumentId(selectedFlowDocuments[0].id);
-    setPreviewId(selectedFlowDocuments[0].id);
   }, [activeDocumentId, selectedFlowDocuments, selectedFlowOnly]);
 
   function peekDocument(documentId: string, fromAggregate = false) {
@@ -2842,14 +2858,10 @@ export function DesktopApp({
 
   const activateFromFlow = useCallback(
     async (documentId: string) => {
-      if (quickPair?.ids.includes(documentId)) {
-        setActiveDocumentId(documentId);
-        setPreviewId(documentId);
-        return;
-      }
-      await navigateDocumentSafely(documentId, () => { setActiveDocumentId(documentId); setPreviewId(documentId); });
+      if (quickPair?.ids.includes(documentId)) { setActiveDocumentId(documentId); return; }
+      await navigateDocumentSafely(documentId, () => setActiveDocumentId(documentId));
     },
-    [navigateDocumentSafely, setPreviewId, quickPair]
+    [navigateDocumentSafely, quickPair]
   );
 
   const closeFlowSearch = useCallback(() => {
@@ -2872,8 +2884,7 @@ export function DesktopApp({
       requestId: editorRevealRequestIdRef.current
     });
     setActiveDocumentId(match.documentId);
-    setPreviewId(match.documentId);
-  }, [recordVisit, captureVisit, activeDocumentId, setPreviewId]);
+  }, [recordVisit, captureVisit, activeDocumentId]);
 
   const replaceFlowSearchMatches = useCallback(async (
     replacements: readonly FlowReplacePlanItem[],
@@ -2922,7 +2933,6 @@ export function DesktopApp({
 
   const trackFlowViewport = useCallback((documentId: string) => {
     setActiveDocumentId((current) => (current === documentId ? current : documentId));
-    setPreviewId((current) => (current === documentId ? current : documentId));
   }, []);
 
   const trackFlowAnchor = useCallback(
@@ -2945,8 +2955,11 @@ export function DesktopApp({
           if (folders.some(folder => folder.id === flowTargetRef.current)) lastOrdinaryFolderRef.current = flowTargetRef.current;
           setSelectedFlowOnly(false); setReorderModeActive(false);
         }
-        if (mode === "flow" && viewMode !== "flow") enteringFlowRef.current = { from: activeDocumentId, left: flowLeftWithRef.current };
-        else if (mode !== "flow") flowLeftWithRef.current = activeDocumentId;
+        if (mode === "flow" && viewMode !== "flow") {
+          flowOriginRef.current = activeDocumentId;
+          // Back on its tab, a flow stands where it was left; opened afresh, it starts at the draft being written.
+          enteringFlowRef.current = resumeFlowRef.current ? null : { from: activeDocumentId, left: flowLeftWithRef.current };
+        } else if (mode !== "flow") { flowLeftWithRef.current = activeDocumentId; setPreviewId(activeDocumentId); }
         setViewMode(mode);
       };
       try {
@@ -2990,6 +3003,31 @@ export function DesktopApp({
     await changeViewMode("flow");
     flowTargetRef.current = null;
   };
+
+  /** From a flow to one draft on its own; the flow waits on its tab. */
+  const leaveFlowTo = async (documentId: string) => {
+    if (documentId === activeDocumentId) { await changeViewMode("single"); return; }
+    await navigateDocumentSafely(documentId, () => {
+      clearEditorNavigation();
+      flowLeftWithRef.current = activeDocumentId;
+      setSearchQuery("");
+      setSelectedFlowOnly(false);
+      setViewMode("single");
+      setActiveDocumentId(documentId);
+    });
+  };
+  const showFlowTab = async () => {
+    if (flowOpen || !flowPlace) return;
+    resumeFlowRef.current = true;
+    try { await openFlow(flowPlace); } finally { resumeFlowRef.current = false; }
+  };
+  const closeFlowTab = async () => {
+    if (windowTransitionRef.current) return;
+    const origin = flowOriginRef.current;
+    if (flowOpen) await (origin && documentMap.has(origin) ? leaveFlowTo(origin) : changeViewMode("single"));
+    setFlowPlace(null);
+  };
+  const activateTab = (id: string) => id === FLOW_TAB_ID ? showFlowTab() : flowOpen ? leaveFlowTo(id) : activateDocument(id);
 
   const toggleQuickIdeaMode = useCallback(() => {
     const entering = !editorDisplayPreferences.quickIdeaMode;
@@ -5070,23 +5108,25 @@ export function DesktopApp({
     if (queueReviewJobId) setAiQueueOpen(true);
   };
 
+  const flowTabName = flowOpen ? activeFolderName : flowPlace ? placeName(flowPlace) : null;
+  const flowTabShown = !quickPair && flowTabName !== null;
   useCloseTabShortcut({
-    enabled: editorDisplayPreferences.multiTabEnabled && viewMode === "single",
-    activeTabId: activeDocumentId && (pinnedIds.includes(activeDocumentId) || previewId === activeDocumentId)
+    enabled: flowOpen || editorDisplayPreferences.multiTabEnabled && viewMode === "single",
+    activeTabId: flowOpen ? FLOW_TAB_ID : activeDocumentId && (pinnedIds.includes(activeDocumentId) || previewId === activeDocumentId)
       ? activeDocumentId : null,
     shortcut: shortcutPreferences.closeDocumentTab,
     blocked: () => Boolean(windowTransitionRef.current),
-    onClose: (documentId) => { void closePinnedDocument(documentId); }
+    onClose: (id) => { void (id === FLOW_TAB_ID ? closeFlowTab() : closePinnedDocument(id)); }
   });
 
   useCycleTabShortcut({
-    enabled: editorDisplayPreferences.multiTabEnabled && viewMode === "single",
-    tabIds: orderedDocumentTabIds(previewId, pinnedIds, documentMap),
-    activeTabId: activeDocumentId,
+    enabled: flowOpen || viewMode === "single" && (editorDisplayPreferences.multiTabEnabled || flowTabShown),
+    tabIds: [...orderedDocumentTabIds(previewId, pinnedIds, documentMap), ...(flowTabShown ? [FLOW_TAB_ID] : [])],
+    activeTabId: flowOpen ? FLOW_TAB_ID : activeDocumentId,
     nextShortcut: shortcutPreferences.nextDocumentTab,
     previousShortcut: shortcutPreferences.previousDocumentTab,
     blocked: () => Boolean(windowTransitionRef.current),
-    onActivate: activateDocument,
+    onActivate: activateTab,
     onError: error => setWindowActionError(`没有切换标签：${String(error)}`)
   });
 
@@ -5436,15 +5476,16 @@ export function DesktopApp({
   ];
   const pairCommand: WorkspaceMenuItem = { tool: "pair", label: "拼接两篇…", icon: "stack", run: () => setPairPickerOpen(true), disabled: pairCandidates.length < 2 };
   const closeWindowsCommand: WorkspaceMenuItem = { tool: "more", label: "关闭全部窗口", icon: "windows", run: closeToolbarWindows };
+  // Without a model there is nothing for AI to do yet; its menu waits under 「⋯」.
+  const aiIdle = modelsUnset && !aiQueueUnreadCount && !aiQueuePendingCount && !aiQueue.processing && !ai.generating && !ai.polishing && !ai.organizing;
   // Tools the user took off the toolbar, or that no longer fit, stay reachable from the menu.
   const off = (id: Parameters<typeof quickToolbarHidden>[0]) => quickToolbarHidden(id) || toolbar.overflow.includes(id);
   const foldedCommands: (WorkspaceMenuItem | false)[] = [
     off("sidebar") && { tool: "sidebar", label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", run: toggleDirectory },
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
-    off("view") && { tool: "view", label: "单篇", icon: "page", run: () => void changeViewMode("single") },
-    off("view") && { label: "一图流", icon: "stack", run: () => void changeViewMode("flow") },
-    off("ai") && { tool: "ai", label: "AI", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) },
+    off("view") && !quickPair && { tool: "view", label: flowOpen ? "退出一图流" : "一图流", icon: "stack", run: () => void changeViewMode(flowOpen ? "single" : "flow") },
+    (off("ai") || aiIdle) && { ...(!aiIdle && { tool: "ai" as const }), label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) },
     off("sideDrafts") && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
     toolbar.overflow.includes("notification") && { label: "AI 新通知", run: () => setAiQueueOpen(true) }
@@ -5453,7 +5494,7 @@ export function DesktopApp({
   const openSettingsAt = (section: AppSettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
   const paletteCommands = (): PaletteCommand[] => [
     { label: "新建文档", icon: "plus", shortcut: shortcutPreferences.newDocument, run: () => void quickCapture() },
-    { label: viewMode === "flow" ? "切换到单篇" : "切换到一图流", icon: viewMode === "flow" ? "page" : "stack", run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
+    { label: viewMode === "flow" ? "退出一图流" : "一图流", icon: viewMode === "flow" ? "page" : "stack", words: "连成一页 单篇 连续阅读", run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
     { label: "新建并专注", icon: "quick", words: "快速记录 记一条", run: captureInFocus },
     { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void (quickPage ? leaveFocus() : enterFocus()) },
     { label: sideDraftsOpen ? "收起侧稿" : "打开侧稿", icon: "panelRight", disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
@@ -5470,13 +5511,14 @@ export function DesktopApp({
     { label: "采纳拟定标题…", icon: "sparkle", words: "ai 标题", disabled: !adoptableProposalCount, run: openProposedTitleReview },
     pairCommand, ...sideTransferCommands,
     { label: "移入「已解决」", icon: "check", words: "完成", shortcut: shortcutPreferences.completeDocument, disabled: documentActionsDisabled, run: () => { if (activeDocument) void completeDocument(activeDocument.id); } },
+    { label: "工具栏上的按钮…", icon: "settings", words: "自定义 显示 隐藏 图标", run: () => { const bar = document.querySelector(".workspace-toolbar")!.getBoundingClientRect(); setToolbarMenu({ x: bar.right - 220, y: bar.bottom + 4 }); } },
     { label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", words: "侧栏", shortcut: shortcutPreferences.toggleSidebar, run: toggleDirectory },
     { label: "回收站", icon: "trash", words: "删除 恢复", run: () => setTrashOpen(true) },
     { label: "窗口", icon: "windows", words: "工作组 最近关闭 布局", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
     { label: "合并标签", icon: "tag", words: "融合 别名", run: () => void openTagManager() },
     { label: "切换想法库…", icon: "library", shortcut: shortcutPreferences.switchLibrary, run: openLibrarySwitcher },
     closeWindowsCommand,
-    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示"], ["other", "写作与目录", "标签 草稿 导出 工具栏 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
+    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示"], ["other", "写作与目录", "标签 草稿 导出 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
       ["library", "想法库", "路径 改名"], ["backup", "备份", "数据库 恢复"], ["about", "关于", "帮助 版本 诊断"]] as const).map(([section, label, words]) =>
       ({ label: `设置：${label}`, icon: "settings" as const, words, run: () => openSettingsAt(section) })),
     { label: "记下刚才的问题", icon: "info", words: "诊断 反馈", shortcut: shortcutPreferences.markDiagnosticMoment, run: () => setDiagnosticMarkOpen(true) }
@@ -5624,7 +5666,7 @@ export function DesktopApp({
           searchFields={searchFields}
           onSearchFieldsChange={setSearchFields}
           fuzzySearchEnabled={fuzzySearchEnabled}
-          onFuzzySearchChange={setFuzzySearchOverride}
+          onFuzzySearchChange={ai.settings.embeddingModel || fuzzySearchEnabled ? setFuzzySearchOverride : undefined}
           fuzzySearchHint={fuzzySearchHint}
           onConfigureFuzzySearch={() => { openSemanticSettingsRef.current = true; setSettingsSection("ai"); setSettingsOpen(true); }}
           searchWholeLibrary={searchWholeLibrary}
@@ -5738,7 +5780,14 @@ export function DesktopApp({
           onPermanentlyDelete={(documentId) => void permanentlyDeleteFromTrash(documentId)}
         />
       )}
-        <header ref={toolbar.ref} inert={historyVisible || trashOpen} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
+        {toolbarMenu && <ContextActionMenu label="工具栏上的按钮" heading="工具栏上的按钮" position={toolbarMenu} onClose={() => setToolbarMenu(null)} actions={[
+          ...QUICK_TOOLBAR_ITEMS.filter(item => item.id !== "more").map(item => command(item.label, () => toggleToolbarItem(item.id), { checked: !quickHiddenTools.includes(item.id) })),
+          command("恢复默认", () => setEditorDisplayPreferences(current => ({ ...current, quickToolbarHidden: DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden })), { divider: true })
+        ]} />}
+        <header ref={toolbar.ref} onContextMenu={event => {
+          if (event.defaultPrevented || (event.target as Element).closest(".tab, [role=menu]")) return;
+          event.preventDefault(); setToolbarMenu({ x: event.clientX, y: event.clientY });
+        }} inert={historyVisible || trashOpen} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
           <button
             type="button"
             className="icon-button"
@@ -5752,45 +5801,43 @@ export function DesktopApp({
             <Icon name="sidebar" size={18} />
           </button>
           {documentNavigation}
-          <div data-toolbar-tool="view" className="view-switch" role="group" aria-label="视图模式" hidden={quickToolbarHidden("view")}>
-            {([["single", "单篇"], ["flow", "一图流"]] as const).map(([mode, label]) =>
-              <button type="button" key={mode} className={viewMode === mode ? "is-active" : ""} aria-pressed={viewMode === mode}
-                title={mode === "single" ? "一次写一篇" : "把文件夹里的文档连成一页"} onClick={() => void changeViewMode(mode)}>{label}</button>)}
-          </div>
           {sidebarHidden && !quickIdeaMode && <div className="toolbar-shortcuts">
             <button type="button" className="icon-button" aria-label="新建文档" title={`新建文档（${shortcutPreferences.newDocument}）`}
               onClick={() => void quickCapture()}><Icon name="plus" size={18} /></button>
             <button type="button" className="icon-button" aria-label="搜索" title={`搜索（${shortcutPreferences.commandPalette}）`}
               onClick={() => setPaletteOpen(true)}><Icon name="search" size={17} /></button>
           </div>}
-          {viewMode === "flow" && !quickPair ? (
-            <FlowRangeTitle
-              name={searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
-                : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName}
-              sorting={{ mode: activeSortMode, manualSelectable: manualSortSelectable, manualAvailable: manualSortingAvailable,
-                reordering: reorderModeActive, busy: reorderBusy, onChange: mode => void changeDocumentSortMode(mode),
-                onReorderingChange: active => void changeReorderMode(active) }}
-            />
-          ) : <div className="toolbar-tabs">
-            {viewMode === "single" && <DocumentTabs
-              onPinPreview={keepPreviewTab}
+          <div className="toolbar-tabs">
+            {!quickPair && <DocumentTabs
+              onPinPreview={editorDisplayPreferences.multiTabEnabled ? keepPreviewTab : undefined}
               documentMap={documentMap}
               previewId={previewId}
               pinnedIds={pinnedIds}
-              activeId={activeDocumentId}
-              hidden={quickIdeaMode || !editorDisplayPreferences.multiTabEnabled}
+              activeId={flowOpen ? null : activeDocumentId}
+              hidden={quickIdeaMode || !editorDisplayPreferences.multiTabEnabled && !flowTabShown}
               temporaryDraftIndicator={temporaryDraftIndicator}
-              onActivate={activateDocument}
-              onClosePinned={closePinnedDocument}
-            />}
-          </div>}
+              onActivate={id => void activateTab(id)}
+              onClosePinned={editorDisplayPreferences.multiTabEnabled ? closePinnedDocument : undefined}
+            >
+              {flowTabShown && <FlowTab active={flowOpen}
+                name={!flowOpen ? flowTabName! : searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
+                  : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName}
+                onActivate={() => void showFlowTab()} onClose={() => void closeFlowTab()}
+                sorting={{ mode: activeSortMode, manualSelectable: manualSortSelectable, manualAvailable: manualSortingAvailable,
+                  reordering: reorderModeActive, busy: reorderBusy, onChange: mode => void changeDocumentSortMode(mode),
+                  onReorderingChange: active => void changeReorderMode(active) }} />}
+            </DocumentTabs>}
+          </div>
           {quickPair && viewMode === "flow" && <button data-toolbar-tool="dissolve" type="button" className="text-action"
             onClick={() => void dissolveQuickPair()}>解散组合</button>}
           {pinnedCommands.map(item => <button type="button" className="icon-button" key={item.tool} data-toolbar-tool={item.tool}
             aria-label={item.label} title={item.label} disabled={item.disabled} onClick={item.run}><Icon name={item.icon!} size={18} /></button>)}
+          {!quickPair && <button type="button" data-toolbar-tool="view" className="icon-button" hidden={quickToolbarHidden("view")} aria-pressed={flowOpen} aria-label="一图流"
+            title={flowOpen ? "单独写正在读的这一篇" : `一图流：把「${activeFolderName}」连成一页`}
+            onClick={() => void changeViewMode(flowOpen ? "single" : "flow")}><Icon name="stack" size={18} /></button>}
           <AiToolbarMenu
             openRequest={quickAiMenuRequest}
-            hideTrigger={quickToolbarHidden("ai")}
+            hideTrigger={quickToolbarHidden("ai") || aiIdle}
             overflowed={toolbar.overflow.includes("ai")}
             modelMenu={modelMenus.menu("toolbar")}
             unreadCount={aiQueueUnreadCount}
@@ -5855,10 +5902,7 @@ export function DesktopApp({
                 { label: "窗口…", icon: "windows", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
                 { label: "全部命令", icon: "command", shortcut: shortcutPreferences.commandPalette, run: () => setPaletteOpen(true) }]
             ]}
-            onTogglePin={id => setEditorDisplayPreferences(current => {
-              const hidden = current.quickToolbarHidden ?? [];
-              return { ...current, quickToolbarHidden: hidden.includes(id) ? hidden.filter(item => item !== id) : [...hidden, id] };
-            })} />
+            onTogglePin={toggleToolbarItem} />
         </header>
 
         <SaveConflictAlert
@@ -6070,7 +6114,9 @@ export function DesktopApp({
       {sideVisible && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH}
         width={sideLayout.width} minWidth={sideLayout.minWidth} maxWidth={sideLayout.maxWidth}
         onChange={sideLayout.setWidth}/>}
+      {sideVisible && <ExcerptHandle shortcut={shortcutPreferences.collectSideExcerpt} />}
       <SideDraftPanel open={sideVisible} setOpen={setSideDraftsOpen} libraryId={windowLibraryContext?.libraryId}
+          closable={quickToolbarHidden("sideDrafts") || toolbar.overflow.includes("sideDrafts")}
           initialQuickMode={!!quickIdeaMode} displayPreferences={editorDisplayPreferences}
           onTransferUndoChange={onTransferUndoChange} onTransferred={onSideTransferred}
           owner={documentLeases.ready ? activeDocument : null} ownerTitle={activeDocument ? documentDisplayTitle(activeDocument, editorDisplayPreferences.showDraftTitles) : ""}
@@ -6450,6 +6496,7 @@ export function DesktopApp({
           folderName={id => folders.find(folder => folder.id === id)?.name}
           showTitle={organizeTargetId !== activeDocumentId}
           showTags={organizeTargetId !== activeDocumentId || quickPage}
+          lockable={!modelsUnset}
           saving={organizeSaving}
           error={organizeError}
           relations={documentRelations}

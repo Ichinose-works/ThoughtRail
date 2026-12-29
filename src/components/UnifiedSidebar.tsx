@@ -1666,7 +1666,7 @@ export function Sidebar({
             {proposal && <span className="document-ai-origin" title={`拟定标题 · 正式标题：${document.title}`}>拟</span>}
             {showAiTitleOrigin && document.titleOrigin === "ai" && <span className="document-ai-origin" title="当前标题由 AI 生成并已应用" aria-label="AI 标题来源">AI</span>}
           </span>
-          <DocumentModifiedTime className="document-row__date" document={document} compact />
+          {preservedViewId === PINNED_LIST_ID ? <Icon name="pin" size={13} /> : <DocumentModifiedTime className="document-row__date" document={document} compact />}
           {flatSearch && <span className="document-row__search-path" title={folderPath(document.folderId)}>
             <bdi>{documentFolderNames(document.folderId, folders).join(" › ")}</bdi></span>}
           {searchMatch && !titleHit && <SearchSnippet match={searchMatch} />}
@@ -1720,7 +1720,7 @@ export function Sidebar({
     const { folder } = branch;
     const viewId = aggregateFolderViewId(folder.id);
     const expanded = expandedAggregateFolderIds.has(folder.id);
-    const depth = branch.depth + 1;
+    const depth = branch.depth;
     const source = searching
       ? activeFolderId === viewId ? currentViewDocuments : aggregateSearchByFolder.get(folder.id) ?? []
       : aggregateDocumentsForView(documents, aggregateSnapshot, viewId);
@@ -1953,10 +1953,10 @@ export function Sidebar({
     if (target.kind === "aggregate-folder" && !folder) return null;
     const id = folder?.id ?? null;
     const name = folder?.name ?? "总集";
-    const expanded = folder ? expandedAggregateFolderIds.has(folder.id) : aggregateRootExpanded;
     const sortMode = folder?.sortMode ?? aggregateSnapshot.settings.rootSortMode;
     return menu(folder ? `${name} 的总集操作` : "总集的操作", name, [
-      command(expanded ? "收起文件夹" : "展开文件夹", () => folder ? toggleAggregateFolder(folder.id) : setAggregateRootExpanded(current => !current)),
+      folder && command(expandedAggregateFolderIds.has(folder.id) ? "收起文件夹" : "展开文件夹", () => toggleAggregateFolder(folder.id)),
+      !folder && command(SIDEBAR_REGION_COLLAPSE_LABELS.aggregate, () => collapseSidebarRegion("aggregate")),
       onOpenFlow && command("用一图流打开", () => onOpenFlow(folder ? aggregateFolderViewId(folder.id) : AGGREGATE_ROOT_VIEW_ID)),
       !folder && onCreateAggregateFolder && command("新建默认子文件夹", () => onCreateAggregateFolder(null, null)),
       onCreateAggregateFolder && command(folder ? "新建子文件夹…" : "新建并命名…", async () => {
@@ -2264,45 +2264,18 @@ export function Sidebar({
               className="sidebar-aggregate-tree sidebar-region"
               aria-label="总集文件树"
               hidden={shownSection !== "aggregate"}
-              onContextMenu={(event) => openRegionContextMenu(event, "aggregate")}
+              onContextMenu={(event) => {
+                if (event.defaultPrevented || (event.target as HTMLElement).closest("button, input, [data-reorder-kind], [role='menu']")) return;
+                openAggregateContextMenu(event, null);
+              }}
             >
-              <div
-                data-reorder-kind="folder"
-                data-reorder-id={AGGREGATE_ROOT_VIEW_ID}
-                data-reorder-parent-id={treeReorderParentToken(null)}
-                data-reorder-disabled="true"
-                data-reorder-drag-disabled="true"
-                data-reorder-drop-disabled={reorderBusy || Boolean(query.trim())}
-                data-reorder-accepts-inside="folder"
-                data-reorder-parent-accepts="none"
-                className={`folder-entry sidebar-tree__folder sidebar-tree__folder--aggregate-root${aggregateDropTarget?.id === AGGREGATE_ROOT_VIEW_ID ? ` is-drop-${aggregateDropTarget.placement}` : ""}`}
-                onClickCapture={suppressPostAggregateDragClick}
-                onContextMenu={(event) => openAggregateContextMenu(event, null)}
-              >
-                <button
-                  type="button"
-                  className={`folder-row${activeFolderId === AGGREGATE_ROOT_VIEW_ID ? " is-active" : ""}`}
-                  aria-label={`总集，${aggregateRootExpanded ? "已展开" : "已收起"}`}
-                  aria-expanded={aggregateRootExpanded}
-                  onClick={() => browse(AGGREGATE_ROOT_VIEW_ID, () => setAggregateRootExpanded(current => !current))}
-                >
-                  <span className="folder-row__rail" />
-                  <span>{aggregateSnapshot.rootName}</span>
-                  <span className="folder-row__count">
-                    {aggregateSnapshot.memberships.filter(({ documentId }) => documentById.has(documentId)).length}
-                  </span>
-                </button>
+              <div className="sidebar-aggregate-tree__contents">
+                {aggregateFolderTree.map(renderAggregateFolder)}
+                {aggregateFolderTree.length === 0 && <p className="sidebar-tree__empty sidebar-tree__empty--aggregate">
+                  总集会自动收入文档，也可以自己分类
+                  {onCreateAggregateFolder && <button type="button" className="sidebar-inline-action" onClick={() => void onCreateAggregateFolder(null, null)}>新建文件夹</button>}
+                </p>}
               </div>
-              <SidebarCollapse open={aggregateRootExpanded} enabled={expansionReady}>
-                <div className="sidebar-aggregate-tree__contents">
-                  {aggregateFolderTree.map(renderAggregateFolder)}
-                  {aggregateFolderTree.length === 0 && (
-                    <p className="sidebar-tree__empty sidebar-tree__empty--aggregate">
-                      右键「总集」可建立第一个子文件夹
-                    </p>
-                  )}
-                </div>
-              </SidebarCollapse>
             </div>
           )}
 

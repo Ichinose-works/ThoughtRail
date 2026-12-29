@@ -29,7 +29,7 @@ export function useToolbarOverflow() {
           if (child.classList.contains("toolbar-spacer")) width = 0;
           // The range title and the tabs can grow into free space. Reserve enough for
           // a label before assigning space to the collapsible commands.
-          if (child.matches(".flow-range-title, .toolbar-tabs:has(.tab)")) width = Math.min(88, available * 0.2);
+          if (child.matches(".toolbar-tabs:has(.tab)")) width = Math.min(88, available * 0.2);
           else if (child.classList.contains("toolbar-tabs")) width = 0;
           width += (parseFloat(childStyle.marginLeft) || 0) + (parseFloat(childStyle.marginRight) || 0) + gap;
           total += width;

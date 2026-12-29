@@ -199,7 +199,7 @@ try {
   await primary.locator(".side-draft-content .cm-content").click();
   await primary.keyboard.press("Control+w");
   await primary.getByRole("tab",{name:"草稿 1",selected:true}).waitFor();
-  const archive=primary.getByRole("button",{name:"归档",exact:true});
+  const archive=primary.getByRole("button",{name:"已关闭的侧稿",exact:true});
   await archive.click();
   await primary.getByRole("menuitem",{name:"晚班提纲",exact:true}).click();
   await primary.getByRole("tab",{name:"晚班提纲",selected:true}).waitFor();

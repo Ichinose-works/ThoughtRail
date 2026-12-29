@@ -1,5 +1,5 @@
 import type { ThoughtDocument } from "../types";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { orderedDocumentTabIds } from "../utils/windowState";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { Icon } from "./Icon";
@@ -13,8 +13,12 @@ interface DocumentTabsProps {
   temporaryDraftIndicator?: boolean;
   onActivate: (documentId: string) => void;
   onPinPreview?: (documentId: string) => void;
-  onClosePinned: (documentId: string) => void;
+  onClosePinned?: (documentId: string) => void;
+  /** The flow's own tab, after the drafts. */
+  children?: ReactNode;
 }
+
+export const FLOW_TAB_ID = "flow";
 
 export function DocumentTabs({
   documentMap,
@@ -25,7 +29,8 @@ export function DocumentTabs({
   temporaryDraftIndicator = true,
   onActivate,
   onPinPreview,
-  onClosePinned
+  onClosePinned,
+  children
 }: DocumentTabsProps) {
   const displayTitle = useDocumentTitleDisplay();
   const tabs = orderedDocumentTabIds(previewId, pinnedIds, documentMap).map(id => {
@@ -33,7 +38,7 @@ export function DocumentTabs({
     return { id, title: displayTitle(document), temporary: temporaryDraftIndicator && document.temporaryDraft };
   });
   return <EditorTabs label="打开的文档" tabs={tabs} previewId={pinnedIds.includes(previewId ?? "") ? null : previewId}
-    activeId={activeId} hidden={hidden || tabs.length < 2} onActivate={onActivate} onPinPreview={onPinPreview} onClose={onClosePinned} />;
+    activeId={activeId} hidden={hidden || !children && tabs.length < 2} onActivate={onActivate} onPinPreview={onPinPreview} onClose={onClosePinned}>{children}</EditorTabs>;
 }
 
 interface EditorTabsProps {
@@ -46,6 +51,7 @@ interface EditorTabsProps {
   onPinPreview?: (id: string) => void;
   onClose?: (id: string) => void;
   onTabMenu?: (id: string, position: { x: number; y: number }, tab: HTMLButtonElement) => void;
+  children?: ReactNode;
 }
 
 /** Names the ends that hide tabs; the styles fade those. */
@@ -54,7 +60,7 @@ function markOverflow(strip: HTMLElement) {
   if (ends.length) strip.dataset.overflow = ends.join(" "); else delete strip.dataset.overflow;
 }
 
-export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivate, onPinPreview, onClose, onTabMenu }: EditorTabsProps) {
+export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivate, onPinPreview, onClose, onTabMenu, children }: EditorTabsProps) {
   const tabsRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const strip = tabsRef.current;
@@ -115,6 +121,7 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
           </div>
         );
       })}
+      {children}
     </div>
   );
 }

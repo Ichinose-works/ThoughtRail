@@ -8,8 +8,10 @@ import { ask } from "./AskDialog";
 import { captureDocumentSearchSelection, clearExpectedSearchReplacement, expectSelectionSearchReplacement,
   listenSelectionSearch, type SearchSelectionRange } from "../selectionSearch";
 import {
+  applyFlowEdit,
   buildFlowSearchPreview,
   type FlowReplacePlanItem,
+  type FlowSearchOptions,
   type FlowSearchMatch
 } from "../utils/flowSearchReplace";
 
@@ -53,7 +55,7 @@ export function FlowSearchPanel({
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [replacement, setReplacement] = useState("");
-  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [options, setOptions] = useState<FlowSearchOptions>({});
   const [scope, setScope] = useState<"selected" | "all" | "text">("all");
   const [selectionScope, setSelectionScope] = useState<{ documentId: string; range: SearchSelectionRange | null } | null>(null);
   const activeIdRef = useRef(activeDocumentId);
@@ -78,10 +80,10 @@ export function FlowSearchPanel({
       includedDocumentIds,
       query,
       replacement,
-      caseSensitive,
+      options,
       scope === "text" && selectionScope?.range ? { documentId: selectionScope.documentId, ...selectionScope.range } : undefined
     ),
-    [caseSensitive, documents, includedDocumentIds, query, replacement, scope, selectionScope]
+    [options, documents, includedDocumentIds, query, replacement, scope, selectionScope]
   );
 
   const hitDocumentIds = useMemo(() => [...new Set(preview.matches.map(match => match.documentId))], [preview.matches]);
@@ -174,12 +176,12 @@ export function FlowSearchPanel({
     revealRelativeMatch(1);
   }, [preview.matches, busy]);
   async function replaceCurrent() {
-    const match = preview.matches[currentMatchIndex], doc = match && documents.find(item => item.id === match.documentId);
+    const match = preview.matches[currentMatchIndex], edit = preview.edits[currentMatchIndex], doc = match && documents.find(item => item.id === match.documentId);
     if (busy || !preview.matches.length) return;
     if (!match || !doc) { revealRelativeMatch(1); return; }
-    const newBody = doc.body.slice(0, match.anchor) + replacement + doc.body.slice(match.head);
+    const newBody = applyFlowEdit(doc.body, edit);
     if (newBody === doc.body) { revealRelativeMatch(1); return; }
-    if (scope === "text") expectSelectionSearchReplacement(doc.id, doc.body, newBody, [{ from: match.anchor, to: match.head, insert: replacement }]);
+    if (scope === "text") expectSelectionSearchReplacement(doc.id, doc.body, newBody, [{ from: match.anchor, to: match.head, insert: edit.insert }]);
     advanceFrom.current = preview.matches;
     let done: void | boolean = false;
     try { done = await onReplaceAll([{ documentId: doc.id, expectedBody: doc.body, newBody, matchCount: 1 }], 1); } catch { /* The panel shows why. */ }
@@ -192,8 +194,8 @@ export function FlowSearchPanel({
     if (!await ask({ title: `替换 ${preview.affectedDocumentCount} 篇中的 ${replacementCount} 处？`, detail: "原文会先存入历史。", confirm: "全部替换" })) return;
     if (scope === "text") for (const item of preview.replacements) {
       expectSelectionSearchReplacement(item.documentId, item.expectedBody, item.newBody,
-        preview.matches.filter(match => match.documentId === item.documentId)
-          .map(match => ({ from: match.anchor, to: match.head, insert: replacement })));
+        preview.matches.flatMap((match, index) => match.documentId === item.documentId
+          ? [{ from: match.anchor, to: match.head, insert: preview.edits[index].insert }] : []));
     }
     try {
       const result = await onReplaceAll(preview.replacements, replacementCount);
@@ -233,8 +235,10 @@ export function FlowSearchPanel({
             }
           }}
         />
-        <label className="search-toggle" title="区分大小写"><input type="checkbox" checked={caseSensitive}
-          onChange={(event) => { setCaseSensitive(event.target.checked); resetSearchHit(); }} /><b aria-hidden="true">Aa</b><span>区分大小写</span></label>
+        {([["caseSensitive", "Aa", "区分大小写"], ["regexp", ".*", "正则表达式"], ["wholeWord", "词", "全词匹配"]] as const).map(([key, sign, label]) =>
+          <label className="search-toggle" key={key} title={label}><input type="checkbox" checked={!!options[key]}
+            onChange={event => { const checked = event.target.checked; setOptions(current => ({ ...current, [key]: checked })); resetSearchHit(); }} />
+            <b aria-hidden="true" className={key === "wholeWord" ? "is-word" : undefined}>{sign}</b><span>{label}</span></label>)}
         <select aria-label="查找范围" value={scope} onChange={event => chooseScope(event.target.value as typeof scope)}>
           <option value="all">全部 {documents.length} 篇</option>
           <option value="selected" disabled={selectedIdsInFlow.length === 0}>选中 {selectedIdsInFlow.length} 篇</option>
@@ -243,6 +247,7 @@ export function FlowSearchPanel({
         <span className="flow-search-panel__count" role="status">
           {scope === "text" && !selectionScope?.range ? "在正文里选中一段"
             : scope === "selected" && selectedIdsInFlow.length === 0 ? "没有选中文档" : !query ? ""
+            : preview.invalid ? "正则有误"
             : preview.matches.length === 0 ? "没有匹配"
             : `${currentMatchIndex < 0 ? `${preview.matchCount} 处` : `${currentMatchIndex + 1} / ${preview.matchCount}`} · ${hitDocumentIds.length} 篇`}
         </span>

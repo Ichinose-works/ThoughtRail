@@ -50,6 +50,7 @@ export function InlineTitleEditor({
   const inputRef = useRef<HTMLInputElement>(null);
   const commitInFlightRef = useRef(false);
   const wasEditingRef = useRef(false);
+  const caretRef = useRef<number | null>(null);
   const focusHandledRef = useRef(onFocusHandled);
   focusHandledRef.current = onFocusHandled;
 
@@ -67,7 +68,9 @@ export function InlineTitleEditor({
     const frame = requestAnimationFrame(() => {
       inputRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       inputRef.current?.focus({ preventScroll: true });
-      inputRef.current?.select();
+      if (caretRef.current === null) inputRef.current?.select();
+      else inputRef.current?.setSelectionRange(caretRef.current, caretRef.current);
+      caretRef.current = null;
       focusHandledRef.current?.();
     });
     return () => cancelAnimationFrame(frame);
@@ -97,7 +100,13 @@ export function InlineTitleEditor({
 
   if (!editing) {
     return (
-      <Heading title="双击修改标题" onDoubleClick={onStart}>
+      <Heading title="修改标题" onClick={event => {
+        // Dragging over a title selects it; only a plain click starts writing, where it landed.
+        if (event.detail > 1 || !window.getSelection()?.isCollapsed) return;
+        const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+        caretRef.current = at && event.currentTarget.contains(at.offsetNode) && !/^无标题( \d+)?$/u.test(currentTitle) ? at.offset : null;
+        onStart();
+      }}>
         {currentTitle}
       </Heading>
     );

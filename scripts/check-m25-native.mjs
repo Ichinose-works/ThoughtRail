@@ -121,7 +121,7 @@ if(mode==="state"){
  await main.locator(".cm-content").click();
  await main.keyboard.press("Control+End");
  await main.keyboard.press("Shift+ArrowLeft");
- if(!await main.getByRole("textbox",{name:"搜索文档",exact:true}).count()) await main.getByRole("button",{name:"搜索资料库",exact:true}).click();
+ if(!await main.getByRole("textbox",{name:"搜索文档",exact:true}).count()) await main.keyboard.press("Control+Shift+F");
  await main.getByRole("textbox",{name:"搜索文档",exact:true}).fill("独立");
  await main.getByRole("combobox",{name:"搜索字段",exact:true}).selectOption("body");
  if(!await other.locator('.app-settings-backdrop').count()) {
@@ -129,7 +129,7 @@ if(mode==="state"){
   await other.getByRole("button",{name:"设置",exact:true}).click();
  }
  await other.evaluate(()=>window.__TAURI_INTERNALS__.invoke("plugin:window|maximize"));
- await child.locator('[title="双击修改标题"]').first().dblclick();
+ await child.locator('[title="修改标题"]').first().click();
  await child.getByRole("textbox",{name:"文档标题",exact:true}).fill("尚未确认的临时标题");
  await main.waitForTimeout(1600);
  const journal=JSON.parse(await readFile(process.env.THOUGHTRAIL_SESSION_JOURNAL,"utf8"));

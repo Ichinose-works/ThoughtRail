@@ -35,6 +35,8 @@ interface Props {
   open: boolean;
   setOpen: (value: boolean) => void;
   initialQuickMode: boolean;
+  /** Offers its own way to close where the toolbar's switch is not on screen. */
+  closable?: boolean;
   displayPreferences: EditorDisplayPreferences;
   onTransferUndoChange: (documentId: string, available: boolean) => void;
   onTransferred: (documentId: string, sideName: string) => void;
@@ -393,7 +395,7 @@ export function SideDraftPanel(props: Props) {
         const side = state?.drafts.find(d => d.id === record.sideId);
         if (!state || side?.body.includes(record.appended.text) || current.current.libraryId !== target.libraryId) return;
         current.current.notice(side ? `重做只删了正文：${named(state)}里已没有这段。按 Ctrl+Z 可以把它恢复到正文`
-          : `没能把文字放回${named(state)}：这份侧稿已归档或删除。按 Ctrl+Z 可以把它恢复到正文`);
+          : `没能把文字放回${named(state)}：这份侧稿已关闭或删除。按 Ctrl+Z 可以把它恢复到正文`);
       }
       return;
     }
@@ -419,7 +421,7 @@ export function SideDraftPanel(props: Props) {
       if (current.current.libraryId !== target.libraryId) return;
       current.current.notice(!withdrawing ? `没能把文字放回${name}：${reason}。按 Ctrl+Z 可以把它恢复到正文`
         : reason.includes("SIDE_EXCERPT_CHANGED") ? `${name}在剪切后有改动，只恢复了正文；剪切的文字仍留在侧稿`
-        : reason.includes("SIDE_EXCERPT_MISSING") ? `只恢复了正文：${name}已归档或删除，没有从中撤回这段`
+        : reason.includes("SIDE_EXCERPT_MISSING") ? `只恢复了正文：${name}已关闭或删除，没有从中撤回这段`
         : `只恢复了正文，没能从${name}撤回这段：${reason}`);
     }
   }
@@ -642,8 +644,8 @@ export function SideDraftPanel(props: Props) {
       <div className="toolbar-spacer" />
       {quick && <button type="button" className="icon-button single-view-toggle--return" aria-label="退出专注" title="退出专注"
         onClick={() => setQuickMode(false)}><Icon name="exitQuick" size={18} /></button>}
-      <SideDraftArchiveMenu key={key} ready={!!state && !busy} current={side ?? null} archived={state?.archived ?? []}
-        onCloseCurrent={closeTab} onDelete={requestDelete}
+      <SideDraftArchiveMenu key={key} ready={!!state && !busy} archived={state?.archived ?? []}
+        onDelete={requestDelete}
         onReopen={draft=>run({kind:"reopen",sideId:draft.id,expectedRevision:draft.revision})}/>
       <div ref={more.ref} className="toolbar-menu side-draft-more" onKeyDown={e => {
         if (e.key === "Escape" && !e.defaultPrevented) more.ref.current?.querySelector("button")?.focus();
@@ -667,9 +669,9 @@ export function SideDraftPanel(props: Props) {
           </button>
         </div>
       </div>
-      <button type="button" className="icon-button side-draft-return" title="收起侧稿" aria-label="收起侧稿" onClick={closePanel}>
-        <Icon name="collapseRight" size={16} />
-      </button>
+      {props.closable && <button type="button" className="icon-button side-draft-return" title="收起侧稿" aria-label="收起侧稿" aria-pressed onClick={closePanel}>
+        <Icon name="panelRight" size={18} />
+      </button>}
     </header>
     {tabMenu && <ContextActionMenu label="侧稿页签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
       actions={[command("改名",()=>startRename(tabMenu.draft.id)),command("删除…",()=>requestDelete(tabMenu.draft,tabMenu.opener),{danger:true})]}/>}

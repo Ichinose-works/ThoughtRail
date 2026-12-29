@@ -441,10 +441,10 @@ describe("library sidebar recovery and window-local expansion", () => {
     await click(action);
     expect(a.container.querySelectorAll('.sidebar-tree .document-row')).toHaveLength(5);
     expect(onFolderChange).not.toHaveBeenCalled();
-    await rightClick(query(a.container, '.sidebar-tree__folder--aggregate-root button'));
-    expect(query(a.container, '[role="menuitem"]').textContent).toBe('收起文件夹');
+    await rightClick(query(a.container, '.sidebar-aggregate-tree__contents'));
+    expect(query(a.container, '[role="menuitem"]').textContent).toBe('折叠总集及全部子文件夹');
     await click(query(a.container, '[role="menuitem"]'));
-    expect(own.exportSnapshot()!.aggregateRoot).toBe(false);
+    expect(own.exportSnapshot()!.aggregateFolders).toEqual([]);
     expect(onFolderChange).not.toHaveBeenCalled();
   });
 
@@ -691,7 +691,7 @@ describe("mounted sidebar interactions", () => {
     expect(b.container.querySelectorAll('.sidebar-recent .document-row')).toHaveLength(7);
     persistSidebarExpansion(LIBRARY_A, collapsed);
     const c = await mount({ expansionSession: new SidebarExpansionSession(LIBRARY_A), activeFolderId: "aggregate:aggregate-folder" }, true);
-    expect(query(c.container, '.sidebar-tree__folder--aggregate-root button').getAttribute('aria-expanded')).toBe('false');
+    expect(query(c.container, '.sidebar-tree__folder--aggregate button').getAttribute('aria-expanded')).toBe('false');
   });
 
   it.each([
@@ -699,8 +699,6 @@ describe("mounted sidebar interactions", () => {
     [".sidebar-primary-actions", "折叠侧栏全部列表"],
     [".sidebar-library", "折叠所有文件夹"],
     [".sidebar-tree", "折叠所有文件夹"],
-    [".sidebar-aggregate-tree", "折叠总集及全部子文件夹"],
-    [".sidebar-aggregate-tree__contents", "折叠总集及全部子文件夹"],
     [".tag-filter-list", "折叠所有标签"],
     [".sidebar__scroll-body", "折叠所有文件夹"]
   ])("gives %s blank space only its own collapse menu", async (selector, label) => {
@@ -731,7 +729,8 @@ describe("mounted sidebar interactions", () => {
     const menu = query(a.container, '[role="menu"]');
     const menuEvent = await rightClick(menu); expect(menuEvent.defaultPrevented).toBe(false);
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    await rightClick(query(a.container, '.sidebar-tree__folder--aggregate-root button'));
+    await rightClick(query(a.container, '.sidebar-aggregate-tree'));
+    expect(query(a.container, '[role="menu"]').getAttribute('aria-label')).toBe('总集的操作');
     expect(a.container.querySelector('.sidebar-context-menu--region')).toBeNull();
     await rightClick(query(a.container, '.tag-filter-row'));
     expect(a.container.querySelector('.sidebar-context-menu--region')).toBeNull();
@@ -802,7 +801,6 @@ describe("mounted sidebar interactions", () => {
     [".tag-filter-list", 44],
     [".sidebar-recent .document-row", 260],
     ['.sidebar-tree [data-reorder-kind="folder"]', 180],
-    ['.sidebar-tree__folder--aggregate-root button', 210],
     ['.sidebar-tree__folder--aggregate button', 170],
     ['.tag-filter-row', 112]
   ])("places %s by its actual rendered menu height (%s px)", async (selector, height) => {
