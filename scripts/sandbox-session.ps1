@@ -28,8 +28,10 @@ if($Action -eq 'Open'){
     }
     # Only connect when the test desktop has no existing viewer.
     if(-not (Get-Process WindowsSandboxRemoteSession -ErrorAction SilentlyContinue | Where-Object MainWindowHandle)){
-        & wsb.exe connect --id $owned --raw | Out-Host
-        if($LASTEXITCODE -ne 0){throw 'Viewer connection not confirmed. Inspect the current instance before retrying.'}
+        # A pipeline can stay open as long as the viewer inherits its output handle.
+        # Wait for the CLI process alone, not its interactive child.
+        $cli=Start-Process -FilePath (Get-Command wsb.exe).Source -ArgumentList @('connect','--id',$owned,'--raw') -WindowStyle Hidden -PassThru
+        if(!$cli.WaitForExit(30000) -or $cli.ExitCode -ne 0){throw 'Viewer connection not confirmed. Inspect the current instance before retrying.'}
     }
 }
 [pscustomobject]@{State=$state; Id=if($state -like 'owned-*'){$owned}else{$null}; RunningIds=$active}

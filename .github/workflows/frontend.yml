@@ -22,3 +22,6 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - run: npm test -- --maxWorkers=4
+      - name: Check editor selection and composition in Edge
+        run: node scripts/check-m35-selection.mjs
+        timeout-minutes: 3
