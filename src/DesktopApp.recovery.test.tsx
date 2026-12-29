@@ -340,8 +340,12 @@ it("keeps the flow on a tab of its own, beside the drafts and behind them", asyn
   const tab = (name: string) => [...host.querySelectorAll(".tabs [role=tab]")].find(item => item.textContent === name)!;
   await p.event(p.row("b"), "click");
   expect(tabNames()).toEqual(["~b", "a"]);
+  // The toolbar names the place of the draft in front, whatever else stands open on a tab.
+  const flowButton = () => host.querySelector('.workspace-toolbar > [data-toolbar-tool="view"]')!.textContent;
+  expect(flowButton()).toBe("一图流未整理 · 2 篇");
 
   await p.event(host.querySelector('[aria-label="用一图流打开「未整理」"]')!, "click");
+  expect(flowButton()).toBe("回到单篇");
   expect([flow(), tabNames()]).toEqual(["a,b", ["~b", "a", "未整理"]]);
   expect(tab("未整理").getAttribute("aria-selected")).toBe("true");
   // A draft on the page is only scrolled to; one from elsewhere opens by itself, and the flow waits.
@@ -349,6 +353,7 @@ it("keeps the flow on a tab of its own, beside the drafts and behind them", asyn
   expect([flow(), tabNames()]).toEqual(["a,b", ["~b", "a", "未整理"]]);
   await p.event(host.querySelector('[data-reorder-id="c"] .document-row__main')!, "click");
   expect([flow(), open(), tabNames()]).toEqual([undefined, "c", ["~c", "a", "未整理"]]);
+  expect(flowButton()).toBe("一图流其他文件夹 · 1 篇");
 
   await p.event(tab("未整理"), "click");
   expect([flow(), tabNames()]).toEqual(["a,b", ["~c", "a", "未整理"]]);

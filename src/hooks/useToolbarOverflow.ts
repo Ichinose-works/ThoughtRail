@@ -38,7 +38,14 @@ export function useToolbarOverflow() {
         return { total, widths };
       };
       toolbar.setAttribute("data-measuring-tools", "");
-      const measured = measureTools(), { widths } = measured;
+      // Names that only say more about a button go before any button does.
+      toolbar.removeAttribute("data-compact");
+      let measured = measureTools();
+      if (measured.total > available) {
+        toolbar.setAttribute("data-compact", "");
+        measured = measureTools();
+      }
+      const { widths } = measured;
       let { total } = measured;
       const collapsed: OverflowTool[] = [];
       for (const id of collapseOrder) {

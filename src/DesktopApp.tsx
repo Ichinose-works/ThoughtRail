@@ -5177,6 +5177,8 @@ export function DesktopApp({
     .filter(place => flowOpen && place === activeFolderId || placeName(place) !== null);
   const flowName = searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
     : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName;
+  // The button names the place it leads to: the folder of the draft in front, which need not be that of any flow already open.
+  const flowHint = flowOpen ? "单独打开正在读的这一篇" : `把「${flowName}」的 ${folderDocuments.length} 篇连成一页`;
   useCloseTabShortcut({
     enabled: flowOpen || editorDisplayPreferences.multiTabEnabled && viewMode === "single",
     activeTabId: flowOpen ? flowTabId(activeFolderId) : activeDocumentId && (pinnedIds.includes(activeDocumentId) || previewId === activeDocumentId)
@@ -5574,7 +5576,7 @@ export function DesktopApp({
     off("sidebar") && { tool: "sidebar", label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", run: toggleDirectory },
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
-    off("view") && !quickPair && { tool: "view", label: flowOpen ? "退出一图流" : "一图流（连续阅读）", icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
+    off("view") && !quickPair && { tool: "view", label: flowOpen ? "回到单篇" : `一图流 · ${flowName}`, hint: flowHint, icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
     off("ai") && !aiIdle && aiCommand,
     off("sideDrafts") && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
@@ -5584,7 +5586,7 @@ export function DesktopApp({
   const openSettingsAt = (section: AppSettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
   const paletteCommands = (): PaletteCommand[] => [
     { label: "新建文档", icon: "plus", shortcut: shortcutPreferences.newDocument, run: () => void quickCapture() },
-    { label: viewMode === "flow" ? "退出一图流" : "一图流（连续阅读）", icon: viewMode === "flow" ? "page" : "stack", words: "连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
+    { label: viewMode === "flow" ? "回到单篇" : `一图流 · ${flowName}`, icon: viewMode === "flow" ? "page" : "stack", words: "退出一图流 连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
     { label: "新建并专注", icon: "quick", words: "快速记录 记一条", run: captureInFocus },
     { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void (quickPage ? leaveFocus() : enterFocus()) },
     { label: sideDraftsOpen ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
@@ -5900,6 +5902,10 @@ export function DesktopApp({
             <button type="button" className="icon-button" aria-label="搜索" title={`搜索（${shortcutPreferences.commandPalette}）`}
               onClick={() => setPaletteOpen(true)}><Icon name="search" size={17} /></button>
           </div>}
+          {!quickPair && <button type="button" data-toolbar-tool="view" className="toolbar-flow" hidden={quickToolbarHidden("view")}
+            title={`${flowHint}（${shortcutPreferences.openFlow}）`} onClick={() => void changeViewMode(flowOpen ? "single" : "flow")}>
+            <Icon name={flowOpen ? "page" : "stack"} size={17} /><span>{flowOpen ? "回到单篇" : "一图流"}</span>{!flowOpen && <small>{flowName} · {folderDocuments.length} 篇</small>}
+          </button>}
           <div className="toolbar-tabs">
             {!quickPair && <DocumentTabs
               onPinPreview={editorDisplayPreferences.multiTabEnabled ? keepPreviewTab : undefined}
@@ -5921,9 +5927,6 @@ export function DesktopApp({
             onClick={() => void dissolveQuickPair()}>解散组合</button>}
           {pinnedCommands.map(item => <button type="button" className="icon-button" key={item.tool} data-toolbar-tool={item.tool}
             aria-label={item.label} title={item.label} disabled={item.disabled} onClick={item.run}><Icon name={item.icon!} size={18} /></button>)}
-          {!quickPair && <button type="button" data-toolbar-tool="view" className="icon-button" hidden={quickToolbarHidden("view")} aria-pressed={flowOpen} aria-label="一图流"
-            title={flowOpen ? "单独写正在读的这一篇" : `一图流：把「${activeFolderName}」连成一页`}
-            onClick={() => void changeViewMode(flowOpen ? "single" : "flow")}><Icon name="stack" size={18} /></button>}
           <AiToolbarMenu
             openRequest={quickAiMenuRequest}
             hideTrigger={quickToolbarHidden("ai") || aiIdle}
@@ -6113,6 +6116,7 @@ export function DesktopApp({
                 temporaryDraftPath={temporaryDraftPath}
                 folderTrail={documentTrail}
                 onOpenFolder={() => void openFlow(activeDocument.folderId)}
+                flowNamed={off("view")}
                 onLocate={() => locateInSidebar(activeDocument.id)}
                 onOpenTag={showTag}
                 alwaysShowDocumentPath={editorDisplayPreferences.alwaysShowDocumentPath}

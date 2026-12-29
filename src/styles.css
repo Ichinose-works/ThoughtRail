@@ -2060,6 +2060,32 @@ kbd {
   white-space: nowrap;
 }
 
+/* The one view with a name on the toolbar, and the name of what it would open. */
+.toolbar-flow {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  margin-inline: 2px 8px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+  background: var(--surface-raised);
+  cursor: pointer;
+  font-size: 13px;
+}
+.toolbar-flow:hover { background: var(--hover-background); }
+.toolbar-flow > .tr-icon { color: var(--accent-strong); }
+.toolbar-flow > small {
+  max-width: 11em;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+.workspace-toolbar[data-compact] .toolbar-flow > small { display: none; }
+
 :is(.workspace-toolbar, .side-draft-toolbar) .icon-button { width: 32px; height: 32px; }
 
 .icon-button > .warning-dot { position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; margin: 0; box-shadow: 0 0 0 2px var(--dot-ground, var(--editor-background)); }

@@ -14,8 +14,9 @@ export const QUICK_TOOLBAR_ITEMS = [
   { id: "pair", label: "拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
 ] as const;
 /** Defaults of earlier versions. Left as they were, they follow the present default instead. */
-const EARLIER_DEFAULTS_HIDDEN = [["more", "pair"], ["transfer", "more", "pair"], ["transfer", "history", "organize", "more", "pair"]];
-const TOOLBAR_REVISION = 2;
+const EARLIER_DEFAULTS_HIDDEN = [["more", "pair"], ["transfer", "more", "pair"], ["transfer", "history", "organize", "more", "pair"],
+  ["view", "transfer", "history", "organize", "more", "pair"]];
+const TOOLBAR_REVISION = 3;
 export type QuickToolbarItem = typeof QUICK_TOOLBAR_ITEMS[number]["id"];
 
 export interface EditorDisplayPreferences {
@@ -141,7 +142,7 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   titleCustomFontName: "",
   titleFontSize: "auto",
   titleDividerVisible: true,
-  quickToolbarHidden: ["view", "transfer", "history", "organize", "more", "pair"],
+  quickToolbarHidden: ["transfer", "history", "organize", "more", "pair"],
   toolbarRevision: TOOLBAR_REVISION
 };
 
