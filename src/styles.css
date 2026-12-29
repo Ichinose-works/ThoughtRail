@@ -2453,7 +2453,7 @@ kbd {
 }
 
 .workspace-menu__row { position: relative; display: grid; }
-.workspace-menu__row kbd { margin-left: auto; color: var(--text-faint); font: inherit; font-size: 12px; }
+.workspace-menu__row kbd { margin-left: auto; }
 .workspace-menu__row > .workspace-menu__pin {
   position: absolute;
   top: 3px;
@@ -4930,6 +4930,36 @@ kbd {
   .history-view__page { padding: 20px 22px 40px; }
   .history-page h1 { font-size: 22px; }
 }
+
+/* Go somewhere or do something, from one field. */
+.palette-backdrop { position: fixed; z-index: 60; inset: 0; background: rgb(23 26 36 / 22%); }
+.palette {
+  position: absolute;
+  top: min(14vh, 130px);
+  left: 50%;
+  display: flex;
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(560px, 72vh);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--dialog-text);
+  background: var(--surface-raised);
+  box-shadow: 0 24px 64px rgb(15 19 32 / 26%);
+  transform: translateX(-50%);
+}
+.palette__field { display: flex; flex: none; align-items: center; gap: 11px; padding: 0 18px; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
+.palette__field input { height: 52px; min-width: 0; flex: 1; padding: 0; border: 0; outline: 0; color: var(--text-primary); background: transparent; font-size: 17px; }
+.palette__list { padding: 6px; overflow-y: auto; }
+.palette__item { display: flex; min-height: 38px; align-items: center; gap: 12px; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.palette__item[aria-selected="true"] { background: color-mix(in srgb, var(--text-primary) 7%, var(--surface-raised)); }
+.palette__item > .tr-icon { color: var(--text-secondary); }
+.palette__name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette__name small { display: block; overflow: hidden; color: var(--text-secondary); font-size: 13px; text-overflow: ellipsis; }
+.palette__detail { flex: none; max-width: 40%; overflow: hidden; color: var(--text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+:is(.palette, .workspace-menu) kbd { flex: none; padding: 0; border: 0; color: var(--text-secondary); background: none; font: inherit; font-size: 12px; }
+.palette mark { border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--accent) 24%, transparent); }
 
 /* Labels and relations, edited next to the title they belong to. */
 .info-backdrop { position: fixed; z-index: 50; inset: 0; }

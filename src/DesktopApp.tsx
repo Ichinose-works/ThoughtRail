@@ -27,6 +27,7 @@ import { DEFAULT_SIDE_DRAFT_WIDTH, useSideDraftLayout } from "./hooks/useSideDra
 import { settleSideDrafts } from "./services/sideDrafts";
 import { ResourceObjectMenu } from "./components/ResourceObjectMenu";
 import { insertFileReference } from "./fileReferenceExtensions";
+import { dispatchEditorSearchRequest } from "./utils/editorSearch";
 import { registerParagraphWorkspace } from "./paragraphReferences";
 import { waitForFileReferenceOperations, scheduleResourceCleanup } from "./services/fileSnapshots";
 import { canOpenAiTask, captureQueuedPolishSelection, latestDocumentTask, queuedPolishSelection } from "./utils/aiToolbarQueue";
@@ -64,6 +65,7 @@ import { FlowSearchPanel } from "./components/FlowSearchPanel";
 import { DocumentHistory } from "./components/HistoryView";
 import { LibrarySwitchDialog } from "./components/LibrarySwitchDialog";
 import { DocumentInfoPanel } from "./components/DocumentInfoPanel";
+import { CommandPalette, type PaletteCommand } from "./components/CommandPalette";
 import { OrganizationSuggestionDialog } from "./components/OrganizationSuggestionDialog";
 import { PolishSuggestionDialog } from "./components/PolishSuggestionDialog";
 import { SaveConflictAlert } from "./components/SaveConflictAlert";
@@ -429,6 +431,7 @@ export function DesktopApp({
   );
   const [previewGuideHeld, setPreviewGuideHeld] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [historyDocumentId, setHistoryDocumentId] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -5158,6 +5161,11 @@ export function DesktopApp({
         toggleDirectory();
         return;
       }
+      if (matches("commandPalette")) {
+        event.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
       if (matches("focusSearch")) {
         event.preventDefault();
         if (sidebarHidden) toggleDirectory();
@@ -5360,6 +5368,36 @@ export function DesktopApp({
     toolbar.overflow.includes("notification") && { label: "AI 新通知", run: () => setAiQueueOpen(true) }
   ];
   const pinnedCommands = [...documentCommands, pairCommand, closeWindowsCommand].filter(item => item.tool && !quickToolbarHidden(item.tool));
+  const openSettingsAt = (section: AppSettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
+  const paletteCommands = (): PaletteCommand[] => [
+    { label: "新建想法", icon: "plus", shortcut: shortcutPreferences.newDocument, run: () => void quickCapture() },
+    { label: viewMode === "flow" ? "切换到单篇" : "切换到一图流", icon: viewMode === "flow" ? "page" : "stack", run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
+    { label: "快速记录", icon: "quick", words: "返回标准视图 专注", disabled: viewMode !== "single", run: toggleQuickIdeaMode },
+    { label: sideDraftsOpen ? "收起侧稿" : "打开侧稿", icon: "panelRight", disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
+    ...documentCommands.map(item => item.tool === "organize" ? { ...item, words: "整理 分类 系列 类型 续作" } : item.tool === "transfer" ? { ...item, words: "导出 markdown" } : item),
+    { label: "导入…", icon: "import", words: "txt markdown word docx 文件夹", run: openToolbarTransfer },
+    { label: "插入文件引用…", icon: "link", words: "附件", disabled: documentActionsDisabled, run: insertReference },
+    { label: "在正文中查找", icon: "search", shortcut: "Ctrl+F", disabled: !activeDocument, run: () => dispatchEditorSearchRequest("find") },
+    { label: "在正文中替换", icon: "search", shortcut: "Ctrl+H", disabled: !activeDocument, run: () => dispatchEditorSearchRequest("replace") },
+    { label: "生成标题", icon: "sparkle", words: "ai 拟题", shortcut: shortcutPreferences.generateTitle, disabled: documentActionsDisabled, run: requestAiTitle },
+    { label: "润色", icon: "sparkle", words: "ai", shortcut: shortcutPreferences.polish, disabled: documentActionsDisabled, run: () => void requestPolish() },
+    { label: "AI 整理", icon: "sparkle", words: "标签 分类", shortcut: shortcutPreferences.organize, disabled: documentActionsDisabled, run: requestAiOrganization },
+    { label: "AI 处理队列", icon: "sparkle", run: () => setAiQueueOpen(true) },
+    { label: "为全库未命名文档拟题", icon: "sparkle", words: "ai 标题", disabled: !windowLibraryContext?.libraryId || !!libraryTitles.view, run: () => void libraryTitles.start() },
+    { label: "采纳拟定标题…", icon: "sparkle", words: "ai 标题", disabled: !adoptableProposalCount, run: openProposedTitleReview },
+    pairCommand, ...sideTransferCommands,
+    { label: "移入「已解决」", icon: "check", words: "完成", shortcut: shortcutPreferences.completeDocument, disabled: documentActionsDisabled, run: () => { if (activeDocument) void completeDocument(activeDocument.id); } },
+    { label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", words: "侧栏", shortcut: shortcutPreferences.toggleSidebar, run: toggleDirectory },
+    { label: "回收站", icon: "trash", words: "删除 恢复", run: () => setTrashOpen(true) },
+    { label: "窗口", icon: "windows", words: "工作组 置顶 最近关闭 布局", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
+    { label: "合并标签", icon: "tag", words: "融合 别名", run: () => void openTagManager() },
+    { label: "切换想法库…", icon: "library", shortcut: shortcutPreferences.switchLibrary, run: openLibrarySwitcher },
+    closeWindowsCommand,
+    ...([["editor", "编辑与显示", "主题 字体 字号 图标 颜色"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"], ["library", "想法库", "路径 改名"],
+      ["backup", "备份", "数据库 恢复"], ["other", "其他偏好", "标签 草稿 导出"], ["about", "关于", "帮助 版本 诊断"]] as const).map(([section, label, words]) =>
+      ({ label: `设置：${label}`, icon: "settings" as const, words, run: () => openSettingsAt(section) })),
+    { label: "记下刚才的问题", icon: "info", words: "诊断 反馈", shortcut: shortcutPreferences.markDiagnosticMoment, run: () => setDiagnosticMarkOpen(true) }
+  ];
   const settingsTitle = settingsWarnings.length > 0 ? `设置 · ${settingsWarnings[0].message}` : "设置";
   const libraryTools = <>
     <button type="button" className="icon-button" data-library-tool="windows" disabled={!workspaceWindows.available}
@@ -5706,7 +5744,7 @@ export function DesktopApp({
                 { label: "窗口", icon: "windows", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
                 { label: "设置", icon: "settings", run: openSettings }
               ] : [],
-              [closeWindowsCommand]
+              [closeWindowsCommand, { label: "全部命令", icon: "command", shortcut: shortcutPreferences.commandPalette, run: () => setPaletteOpen(true) }]
             ]}
             onTogglePin={id => setEditorDisplayPreferences(current => {
               const hidden = current.quickToolbarHidden ?? [];
@@ -6300,6 +6338,16 @@ export function DesktopApp({
           onClose={() => dismissAiReview("title")}
         />
       )}
+      {paletteOpen && <CommandPalette documents={listedDocuments} folders={folders} commands={paletteCommands()}
+        recentIds={navigationHistory.current.entries.map(entry => entry.documentId).filter(id => id !== activeDocumentId).reverse()}
+        showDraftTitles={editorDisplayPreferences.showDraftTitles}
+        onOpenDocument={(id, match) => void previewDocument(id, match)}
+        onOpenFolder={id => void changeFolder(id).then(() => changeViewMode("flow"))}
+        onSearchLibrary={query => {
+          setSidebarHidden(false); changeSearchWholeLibrary(true); changeSearchQuery(query);
+          window.dispatchEvent(new Event("thoughtrail:focus-search"));
+        }}
+        onClose={() => setPaletteOpen(false)} />}
       {organizeTargetId && documentMap.has(organizeTargetId) && (
         <DocumentInfoPanel
           key={organizeTargetId}
