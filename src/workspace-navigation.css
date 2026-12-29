@@ -114,6 +114,10 @@
   min-height: 26px;
 }
 
+@container sidebar-heading (max-width: 222px) {
+  .sidebar .sidebar-primary-actions__search > kbd { display: none; }
+}
+
 @container sidebar-heading (max-width: 208px) {
   .sidebar-search-options {
     column-gap: 7px;

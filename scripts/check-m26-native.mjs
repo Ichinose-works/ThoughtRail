@@ -68,9 +68,9 @@ if (mode === 'followup') {
   const header = p.locator('.workspace-toolbar');
   const navigation = await header.locator('.document-navigation').boundingBox();
   assert.ok(navigation);
-  await p.getByRole('button', { name: '隐藏目录', exact: true }).click();
+  await p.getByRole('button', { name: '收起目录', exact: true }).click();
   assert.equal(await p.locator('.workspace-toolbar .document-navigation').count(), 1);
-  await p.getByRole('button', { name: '显示目录', exact: true }).click();
+  await p.getByRole('button', { name: '打开目录', exact: true }).click();
   await p.getByRole('button', { name: '单篇', exact: true }).click();
   const folder = p.locator(`.sidebar-library [data-reorder-id="${samples.parent}"] .folder-row`).first();
   if (await folder.getAttribute('aria-expanded') !== 'true') await folder.click();
@@ -223,7 +223,7 @@ await p.getByRole('button',{name:'返回上一文档',exact:true}).click();await
 const after=await p.locator('.flow-scroll').evaluate(el=>el.scrollTop);
 assert.equal(await p.locator('.flow-card.is-active .cm-editor').getAttribute('data-editor-document-id'), samples.docs[0]);
 assert.ok(Math.abs(before-after)<10,`flow reading ${before} vs ${after}`);
-const colors=await p.locator('.workspace-toolbar').evaluate(el=>[...el.querySelectorAll('button')].filter(e=>['隐藏目录','AI','侧稿','更多操作'].includes(e.getAttribute('aria-label'))&&e.getAttribute('aria-pressed')!=='true'&&!e.disabled).map(e=>({text:e.getAttribute('aria-label'),color:getComputedStyle(e).color})));
+const colors=await p.locator('.workspace-toolbar').evaluate(el=>[...el.querySelectorAll('button')].filter(e=>['AI','专注','更多操作'].includes(e.getAttribute('aria-label'))&&e.getAttribute('aria-pressed')!=='true'&&!e.disabled).map(e=>({text:e.getAttribute('aria-label'),color:getComputedStyle(e).color})));
 assert.equal(new Set(colors.map(c=>c.color)).size,1,JSON.stringify(colors));
 await p.getByRole('button',{name:/^设置/}).click();await p.getByRole('button',{name:/外观/}).click();
 const borders=await p.locator('.settings-section-row').evaluateAll(els=>els.filter(el=>!el.classList.contains('is-active')).map(el=>({label:el.innerText,warning:el.classList.contains('has-warning'),border:getComputedStyle(el).borderColor})));

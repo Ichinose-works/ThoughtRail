@@ -4,7 +4,7 @@ import { useLayoutEffect, useState } from "react";
 // the actual controls, user settings and available pane width.
 const collapseOrder = [
   "transfer", "organize", "history", "more", "pair", "navigation",
-  "notification", "ai", "view", "sideDrafts", "dissolve", "sidebar"
+  "notification", "ai", "view", "dissolve"
 ] as const;
 export type OverflowTool = typeof collapseOrder[number];
 

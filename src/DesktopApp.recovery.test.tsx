@@ -370,6 +370,17 @@ it("keeps the flow on a tab of its own, beside the drafts and behind them", asyn
   expect([flow(), open(), tabNames()]).toEqual([undefined, "a", ["~c", "a"]]);
 });
 
+it("opens and closes each side column from one switch that never moves", async () => {
+  const p = await navigationFixture();
+  for (const [side, name, shown] of [["left", "目录", true], ["right", "侧稿", false]] as const) {
+    const toggle = host.querySelector(`.panel-toggle--${side}`)!, label = (open: boolean) => `${open ? "收起" : "打开"}${name}`;
+    expect(toggle.getAttribute("aria-label")).toBe(label(shown));
+    await p.event(toggle, "click"); expect(toggle.getAttribute("aria-label")).toBe(label(!shown));
+    await p.event(toggle, "click"); expect(toggle.getAttribute("aria-label")).toBe(label(shown));
+    expect(host.querySelector(`.panel-toggle--${side}`)).toBe(toggle);
+  }
+});
+
 it("chooses the toolbar's tools from the toolbar itself", async () => {
   const p = await navigationFixture();
   const tool = () => host.querySelector('.workspace-toolbar > [data-toolbar-tool="history"]');

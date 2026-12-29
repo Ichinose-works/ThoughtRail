@@ -26,7 +26,7 @@
   align-items: center;
   gap: 2px;
   height: 48px;
-  padding: 0 10px;
+  padding-left: 10px;
   background: var(--editor-background);
   color: var(--toolbar-text);
   white-space: nowrap;

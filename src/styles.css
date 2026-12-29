@@ -454,7 +454,7 @@ input[type="range"]::-webkit-slider-thumb {
 .app-shell {
   position: relative;
   display: grid;
-  grid-template-columns: var(--sidebar-width, 276px) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width, 276px) minmax(0, 1fr) 0px;
   width: 100%;
   height: 100%;
   background: var(--canvas);
@@ -463,18 +463,18 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .app-shell--sidebar-hidden {
-  grid-template-columns: 0px minmax(0, 1fr);
+  grid-template-columns: 0px minmax(0, 1fr) 0px;
 }
 
 .app-shell--side-drafts {
   grid-template-columns: var(--sidebar-width, 276px) minmax(0, 1fr) var(--side-draft-width, 350px);
-  transition: none;
 }
 .app-shell--side-drafts.app-shell--sidebar-hidden {
   grid-template-columns: 0px minmax(0, 1fr) var(--side-draft-width, 350px);
 }
 .app-shell > .sidebar, .app-shell > .workspace, .app-shell > .side-draft-panel { grid-row: 1; }
-.app-shell > .side-draft-panel { grid-column: 3; }
+/* Like the directory, it keeps its width and slides past the edge instead of being squeezed. */
+.app-shell > .side-draft-panel { grid-column: 3; width: var(--side-draft-width, 350px); }
 .app-shell > .workspace {
   grid-column: 2;
 }
@@ -491,9 +491,31 @@ input[type="range"]::-webkit-slider-thumb {
   transition-delay: 0s, 210ms;
 }
 
-body.is-resizing-sidebar .app-shell {
+body.is-resizing-sidebar .app-shell,
+.app-shell--still,
+.app-shell--still > .sidebar {
   transition: none;
 }
+
+/* The switches of both columns stay in the window's upper corners, open or closed. */
+.app-shell > .panel-toggle {
+  position: absolute;
+  z-index: 21;
+  top: 8px;
+  width: 32px;
+  height: 32px;
+}
+.app-shell > .panel-toggle--left { left: 10px; }
+.app-shell > .panel-toggle--right { right: 10px; }
+.app-shell > .panel-toggle:disabled { opacity: 0.4; cursor: default; }
+.app-shell > .panel-toggle--left[data-open] { color: var(--sidebar-muted); }
+.app-shell > .panel-toggle--left[data-open]:hover { color: var(--sidebar-text); background: var(--sidebar-hover-background); }
+.app-shell--left-toggle .sidebar :is(.sidebar-primary-actions, .sidebar-search-row) { padding-left: 34px; }
+.app-shell > .workspace > .workspace-toolbar { transition: padding 210ms cubic-bezier(.2, 0, 0, 1); }
+.app-shell--still > .workspace > .workspace-toolbar { transition: none; }
+.app-shell--left-toggle.app-shell--sidebar-hidden > .workspace > :is(.workspace-toolbar, .history-view > .history-view__bar) { padding-left: 44px; }
+.app-shell--right-toggle:not(.app-shell--side-drafts) > .workspace > .workspace-toolbar { padding-right: 44px; }
+.side-draft-toolbar, .side-draft-panel > .history-view > .history-view__bar { padding-right: 44px; }
 
 .sidebar-collapse {
   overflow: clip;
@@ -505,7 +527,8 @@ body.is-resizing-sidebar .app-shell {
 
 @media (prefers-reduced-motion: reduce) {
   .app-shell,
-  .app-shell > .sidebar {
+  .app-shell > .sidebar,
+  .app-shell > .workspace > .workspace-toolbar {
     transition: none;
   }
 }
@@ -6928,6 +6951,8 @@ body.is-document-reordering * {
 /* Quick record: the tools step back while the writer types. */
 .workspace-toolbar--quick > * { transition: opacity 160ms ease; }
 .workspace-toolbar--quick[data-quiet]:not(:hover, :focus-within) > * { opacity: 0; }
+.app-shell--quick > .panel-toggle { transition: opacity 160ms ease; }
+.app-shell--quick > .panel-toggle[data-quiet]:not(:hover, :focus-visible, [data-open]) { opacity: 0; }
 
 /* One row per setting; what a task is told opens underneath it. */
 .ai-task-strength { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px 16px; font-size: 13px; }

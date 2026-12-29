@@ -6,6 +6,7 @@ import { EditorSelection } from "@codemirror/state";
 import { foldEffect, foldedRanges } from "@codemirror/language";
 import { isolateHistory, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { SideDraftPanel } from "../../src/components/SideDraftPanel";
+import { PanelToggle } from "../../src/components/PanelToggle";
 import { MarkdownEditor } from "../../src/components/MarkdownEditor";
 import { SidebarResizeHandle } from "../../src/components/SidebarResizeHandle";
 import { useSideDraftLayout, DEFAULT_SIDE_DRAFT_WIDTH } from "../../src/hooks/useSideDraftLayout";
@@ -140,12 +141,12 @@ function App() {
   const dirty=useRef(false);
   const layout=useSideDraftLayout(open,directoryHidden,276);
   useEditorSearchShortcuts({active:true,flow:false,onFlowSearch:()=>{}});
-  return <div className={`app-shell ${layout.className}`} style={{height:"100vh","--sidebar-width":layout.leftWidth+"px","--side-draft-width":layout.width+"px"} as CSSProperties}>
+  return <div className={`app-shell app-shell--right-toggle ${layout.className}`} style={{height:"100vh","--sidebar-width":layout.leftWidth+"px","--side-draft-width":layout.width+"px"} as CSSProperties}>
     <aside className="sidebar" inert={directoryHidden}>目录</aside>
     <EditorBodyMenu documents={new Map([[ownerId,owner]])} folders={[]} onLocate={()=>{}} onMove={()=>{}}
       onError={setMessage} onToggleSidebar={()=>{}} onQuickCapture={()=>{}} sidebarHidden reorderBusy={false}/>
     <section className="workspace">
-      <header className="workspace-toolbar"><button onClick={()=>setOpen(!open)}>侧稿</button>
+      <header className="workspace-toolbar">
         <button onClick={()=>setDirectoryHidden(!directoryHidden)}>切换目录</button>
         {[false, true].map(undo => <button key={String(undo)} disabled={undo && !canUndo}
           onClick={()=>window.dispatchEvent(new CustomEvent("thoughtrail:side-transfer", {detail:{libraryId:"fixture",documentId:ownerId,undo}}))}>
@@ -154,9 +155,10 @@ function App() {
         <MarkdownEditor documentId={ownerId} value={owner.body} ariaLabel="正文" onChange={body=>{
           dirty.current=true; setOwner(old=>({...old,body}));
         }}/></main></div></div><output>{message}</output></section>
+        <PanelToggle side="right" name="侧稿" open={open} onToggle={()=>setOpen(old=>!old)}/>
         {open && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH} width={layout.width}
           minWidth={layout.minWidth} maxWidth={layout.maxWidth} onChange={layout.setWidth} onCommit={layout.setWidth}/>}
-        <SideDraftPanel owner={owner} ownerTitle={owner.title} libraryId="fixture" open={open} setOpen={setOpen}
+        <SideDraftPanel owner={owner} ownerTitle={owner.title} libraryId="fixture" open={open} leaving={layout.leaving} setOpen={setOpen}
           initialQuickMode={false}
           displayPreferences={{...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickIdeaTitleVisible:false}} onTransferUndoChange={(_id,available)=>setCanUndo(available)}
           onTransferred={(_id,name)=>setMessage(`全文已移到《${name}》`)}

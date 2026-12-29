@@ -95,8 +95,46 @@ try {
   await grip.focus(); await page.keyboard.press("ArrowLeft");
   assert.equal(await grip.getAttribute("aria-valuenow"),"358");
   await page.getByRole("button",{name:"收起侧稿"}).click();
-  await page.getByRole("button",{name:"侧稿",exact:true}).click();
+  await page.getByRole("button",{name:"打开侧稿",exact:true}).click();
   assert.equal(await grip.getAttribute("aria-valuenow"),"358");
+  // One place opens and closes the column, and it slides there and back without squeezing its text.
+  const slide=async(presses,gap=0)=>{
+    const {x,y,width,height}=await page.locator(".panel-toggle--right").boundingBox();
+    await page.mouse.move(x+width/2,y+height/2);
+    const frames=page.evaluate(async()=>{
+      const seen=[], start=performance.now();
+      while(performance.now()-start<650) {
+        await new Promise(requestAnimationFrame);
+        seen.push({edge:document.querySelector(".workspace").getBoundingClientRect().right,left:document.querySelector(".workspace").getBoundingClientRect().left,
+          width:document.querySelector(".side-draft-panel")?.getBoundingClientRect().width,wide:document.documentElement.scrollWidth>innerWidth});
+      }
+      return seen;
+    });
+    for(let i=0;i<presses;i++) { await page.mouse.down(); await page.mouse.up(); if(gap) await page.waitForTimeout(gap); }
+    return await frames;
+  };
+  const between=frames=>frames.filter(({edge})=>edge>743 && edge<1099).length;
+  await page.locator(".side-draft-content .cm-content").click();
+  await page.keyboard.press("Control+End"); await page.keyboard.insertText("边收边存");
+  const closing=await slide(1);
+  assert(between(closing)>3 && closing.every(frame=>!frame.wide && [undefined,358].includes(frame.width)),JSON.stringify(closing));
+  assert.equal(closing.at(-1).edge,1100); assert.equal(await page.locator(".side-draft-panel").count(),0);
+  assert(await page.evaluate(()=>window.sideFixture.status("main").focus),"侧稿里写着时收起，光标回到正文");
+  assert(between(await slide(1))>3);
+  await page.waitForFunction(()=>window.sideFixture.status("side").text.endsWith("边收边存"));
+  assert.equal((await slide(3,60)).at(-1).edge,1100);
+  await slide(1);
+  // The directory still slides while this column is open.
+  const directory=page.evaluate(async()=>{
+    const seen=new Set(), start=performance.now();
+    while(performance.now()-start<400) { await new Promise(requestAnimationFrame); seen.add(Math.round(document.querySelector(".workspace").getBoundingClientRect().left)); }
+    return seen.size;
+  });
+  await page.getByRole("button",{name:"切换目录"}).click(); assert(await directory>4);
+  await page.getByRole("button",{name:"切换目录"}).click(); await page.waitForTimeout(300);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  assert.equal(between(await slide(2,80)),0,"减少动态效果时直接到位");
+  await page.emulateMedia({reducedMotion:"no-preference"});
   async function dragDividerTo(x) {
     const bounds=await grip.boundingBox();
     assert(bounds);
@@ -164,7 +202,7 @@ try {
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头");
   assert.equal(await primary.locator(".side-draft-panel").count(),0);
   await primary.locator("output").getByText("选中文字已复制到《草稿 2》").waitFor();
-  await primary.getByRole("button",{name:"侧稿",exact:true}).click();
+  await primary.getByRole("button",{name:"打开侧稿",exact:true}).click();
   await primary.locator(".side-draft-content .cm-content").click();
   await primary.keyboard.press("Control+h");
   await primary.getByRole("region",{name:"侧稿搜索替换"}).waitFor();

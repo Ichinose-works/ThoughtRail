@@ -54,6 +54,7 @@ import { BackupDialog } from "./components/BackupDialog";
 import { BatchTagDialog } from "./components/BatchTagDialog";
 import { adoptableProposals, ProposedTitleReviewDialog, unchangedSinceShown, type AdoptionResult } from "./components/ProposedTitleReviewDialog";
 import { useScrolledEdge } from "./hooks/useScrolledEdge";
+import { PanelToggle } from "./components/PanelToggle";
 import { DocumentTabs, flowTabId, flowTabPlace } from "./components/DocumentTabs";
 import { command, ContextActionMenu } from "./components/ContextActionMenu";
 import { ExcerptHandle } from "./components/ExcerptHandle";
@@ -1927,7 +1928,10 @@ export function DesktopApp({
     const timer = window.setTimeout(() => setSideTransferToast(null), 12_000);
     return () => window.clearTimeout(timer);
   }, [sideTransferToast]);
-  const sideLayout = useSideDraftLayout(sideVisible, sidebarHidden, sidebarWidth);
+  // The column keeps its place while a newly opened draft is being registered.
+  const sideColumn = Boolean(windowLibraryContext && activeDocument && !activeDocument.isDraft && !documentLeases.error);
+  const sideLayout = useSideDraftLayout(sideDraftsOpen, sidebarHidden, sidebarWidth, sideColumn);
+  const sideShown = sideDraftsOpen && sideColumn;
   // A single draft is always read in its own folder, so that is where 「一图流」 and new drafts go.
   useEffect(() => {
     if (viewMode !== "single" || quickPair || peekOriginRef.current || !activeDocument || activeDocument.folderId === activeFolderId) return;
@@ -5569,16 +5573,17 @@ export function DesktopApp({
   // Without a model there is nothing for AI to do yet; its menu waits under 「⋯」.
   const aiIdle = modelsUnset && !aiQueueUnreadCount && !aiQueuePendingCount && !aiQueue.processing && !ai.generating && !ai.polishing && !ai.organizing;
   // Tools the user took off the toolbar, or that no longer fit, stay reachable from the menu.
-  const off = (id: Parameters<typeof quickToolbarHidden>[0]) => quickToolbarHidden(id) || toolbar.overflow.includes(id);
+  const off = (id: QuickToolbarItem) => quickToolbarHidden(id) || toolbar.overflow.some(folded => folded === id);
+  const leftToggle = !quickToolbarHidden("sidebar"), rightToggle = !quickToolbarHidden("sideDrafts");
   const aiCommand: WorkspaceMenuItem = aiIdle ? { label: "设置 AI…", icon: "sparkle", run: () => { setSettingsSection("ai"); setSettingsOpen(true); } }
     : { tool: "ai", label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) };
   const foldedCommands: (WorkspaceMenuItem | false)[] = [
-    off("sidebar") && { tool: "sidebar", label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", run: toggleDirectory },
+    !leftToggle && { tool: "sidebar", label: sidebarHidden ? "打开目录" : "收起目录", icon: "sidebar", run: toggleDirectory },
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
     off("view") && !quickPair && { tool: "view", label: flowOpen ? "回到单篇" : `一图流 · ${flowName}`, hint: flowHint, icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
     off("ai") && !aiIdle && aiCommand,
-    off("sideDrafts") && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
+    !rightToggle && !sideShown && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
     toolbar.overflow.includes("notification") && { label: "AI 新通知", run: () => setAiQueueOpen(true) }
   ];
@@ -5589,7 +5594,7 @@ export function DesktopApp({
     { label: viewMode === "flow" ? "回到单篇" : `一图流 · ${flowName}`, icon: viewMode === "flow" ? "page" : "stack", words: "退出一图流 连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
     { label: "新建并专注", icon: "quick", words: "快速记录 记一条", run: captureInFocus },
     { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void (quickPage ? leaveFocus() : enterFocus()) },
-    { label: sideDraftsOpen ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
+    { label: sideShown ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
     ...documentCommands.map(item => item.tool === "organize" ? { ...item, words: "整理 分类 系列 类型 续作" } : item.tool === "transfer" ? { ...item, words: "导出 markdown" } : item),
     { label: "导入…", icon: "import", words: "txt markdown word docx 文件夹", run: openToolbarTransfer },
     { label: "插入文件引用…", icon: "link", words: "附件", disabled: documentActionsDisabled, run: insertReference },
@@ -5604,7 +5609,7 @@ export function DesktopApp({
     pairCommand, ...sideTransferCommands,
     { label: "移入「已解决」", icon: "check", words: "完成", shortcut: shortcutPreferences.completeDocument, disabled: documentActionsDisabled, run: () => { if (activeDocument) void completeDocument(activeDocument.id); } },
     { label: "工具栏上的按钮…", icon: "settings", words: "自定义 显示 隐藏 图标", run: () => { const bar = document.querySelector(".workspace-toolbar")!.getBoundingClientRect(); setToolbarMenu({ x: bar.right - 220, y: bar.bottom + 4 }); } },
-    { label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", words: "侧栏", shortcut: shortcutPreferences.toggleSidebar, run: toggleDirectory },
+    { label: sidebarHidden ? "打开目录" : "收起目录", icon: "sidebar", words: "侧栏", shortcut: shortcutPreferences.toggleSidebar, run: toggleDirectory },
     { label: "回收站", icon: "trash", words: "删除 恢复", run: () => setTrashOpen(true) },
     { label: "窗口", icon: "windows", words: "工作组 最近关闭 布局", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
     { label: "合并标签", icon: "tag", words: "融合 别名", run: () => void openTagManager() },
@@ -5643,7 +5648,7 @@ export function DesktopApp({
       manage:provider=>{setManageAiInterface({provider});setSettingsSection("ai");setSettingsOpen(true);} }}>
     <DocumentTitleDisplayPreference.Provider value={editorDisplayPreferences.showDraftTitles === true}>
     <div
-      className={`app-shell ${sideLayout.className}${quickIdeaMode ? " app-shell--quick" : ""}`}
+      className={`app-shell ${sideLayout.className}${leftToggle ? " app-shell--left-toggle" : ""}${rightToggle ? " app-shell--right-toggle" : ""}${quickIdeaMode ? " app-shell--quick" : ""}`}
       data-view={viewMode}
       data-page={trashOpen ? "trash" : undefined}
       data-window-id={windowId ?? "main"}
@@ -5709,6 +5714,7 @@ export function DesktopApp({
         onQuickCapture={() => quickCapture()} excerptShortcut={shortcutPreferences.collectSideExcerpt}
         onPolish={modelsUnset ? undefined : id => requestToolbarTask("polish", id)}
         sidebarHidden={sidebarHidden} onToggleSidebar={toggleDirectory} onLocate={locateInSidebar} />
+      {leftToggle && <PanelToggle side="left" name="目录" open={!sidebarHidden} shortcut={shortcutPreferences.toggleSidebar} onToggle={toggleDirectory} />}
       <Sidebar
           pinnedDocumentIds={workspaceWindows.pins}
           onTogglePinnedDocument={id => void workspaceWindows.act({
@@ -5883,18 +5889,6 @@ export function DesktopApp({
           if (event.defaultPrevented || (event.target as Element).closest(".tab, [role=menu]")) return;
           event.preventDefault(); setToolbarMenu({ x: event.clientX, y: event.clientY });
         }} inert={textCovered} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
-          <button
-            type="button"
-            className="icon-button"
-            data-toolbar-tool="sidebar"
-            aria-label={sidebarHidden ? "显示目录" : "隐藏目录"}
-            title={`${sidebarHidden ? "显示目录" : "隐藏目录"}（${shortcutPreferences.toggleSidebar}）`}
-            hidden={quickToolbarHidden("sidebar")}
-            onMouseDown={(event) => { if (event.button === 0) event.preventDefault(); }}
-            onClick={toggleDirectory}
-          >
-            <Icon name="sidebar" size={18} />
-          </button>
           {documentNavigation}
           {sidebarHidden && !quickIdeaMode && <div className="toolbar-shortcuts">
             <button type="button" className="icon-button" aria-label="新建文档" title={`新建文档（${shortcutPreferences.newDocument}）`}
@@ -5975,9 +5969,6 @@ export function DesktopApp({
           />
           {quickToolbarHidden("ai") && aiQueueUnreadCount > 0 && <button data-toolbar-tool="notification" type="button" className="text-action has-warning"
             onClick={() => setAiQueueOpen(true)}>AI 新通知 {aiQueueUnreadCount}</button>}
-          <button type="button" data-toolbar-tool="sideDrafts" className="icon-button" hidden={quickToolbarHidden("sideDrafts") || sideVisible}
-            aria-pressed={sideDraftsOpen} disabled={!activeDocument || activeDocument.isDraft || !documentLeases.ready}
-            aria-label="侧稿" title={`侧稿：在旁边写草稿（${shortcutPreferences.toggleSideDraft}）`} onClick={toggleSideDrafts}><Icon name="panelRight" size={18} /></button>
           {!quickPair && <button type="button" data-toolbar-tool="mode" className="icon-button" aria-pressed={quickPage} aria-label="专注"
             title={`${quickPage ? "退出专注" : "专注：只留正文"}（${shortcutPreferences.focusMode}）`} disabled={!activeDocument && !quickPage}
             onClick={() => void (quickPage ? leaveFocus() : enterFocus())}><Icon name="focus" size={18} /></button>}
@@ -6211,11 +6202,14 @@ export function DesktopApp({
         </div>
         </div>
       </section>
+      {(rightToggle || sideShown) && <PanelToggle side="right" name="侧稿" open={sideShown} shortcut={shortcutPreferences.toggleSideDraft}
+        // A history or the trash covers the manuscript the column belongs to.
+        hidden={textCovered && !sideShown} disabled={textCovered || !activeDocument || activeDocument.isDraft || !documentLeases.ready} onToggle={toggleSideDrafts} />}
       {sideVisible && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH}
         width={sideLayout.width} minWidth={sideLayout.minWidth} maxWidth={sideLayout.maxWidth}
         onChange={sideLayout.setWidth}/>}
       {sideVisible && <ExcerptHandle shortcut={shortcutPreferences.collectSideExcerpt} />}
-      <SideDraftPanel covered={textCovered} open={sideVisible} setOpen={setSideDraftsOpen} libraryId={windowLibraryContext?.libraryId}
+      <SideDraftPanel covered={textCovered} open={sideVisible} leaving={sideLayout.leaving} setOpen={setSideDraftsOpen} libraryId={windowLibraryContext?.libraryId}
           onTransferAll={documentActionsDisabled || !activeDocument?.body ? undefined : () => requestSideTransfer(false)}
           initialQuickMode={!!quickIdeaMode} displayPreferences={editorDisplayPreferences}
           onTransferUndoChange={onTransferUndoChange} onTransferred={onSideTransferred}
