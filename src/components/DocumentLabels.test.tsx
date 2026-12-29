@@ -47,6 +47,15 @@ it("keeps a half-typed tag when the writer clicks elsewhere or the draft is swit
   expect(input()).not.toBeNull();
 });
 
+it("goes to the tag that is clicked and edits only from the plus", async () => {
+  const openTag = vi.fn(), locate = vi.fn(), openFolder = vi.fn();
+  await mount({ onOpenTag: openTag, onLocate: locate, onOpenFolder: openFolder, folderTrail: ["M31", "渡口采写"] });
+  await act(async () => button("#列车").click());
+  expect(openTag).toHaveBeenCalledExactlyOnceWith("列车"); expect(input()).toBeNull();
+  await act(async () => button("渡口采写").click()); expect(locate).toHaveBeenCalledOnce(); expect(openFolder).not.toHaveBeenCalled();
+  await act(async () => button("用一图流打开「渡口采写」").click()); expect(openFolder).toHaveBeenCalledOnce();
+});
+
 it("completes a tag from the ones in use, and Escape first drops what is half typed", async () => {
   await mount(); await act(async () => button("编辑标签").click());
   const chosen = () => host.querySelector('[role="option"][aria-selected="true"]')?.textContent;

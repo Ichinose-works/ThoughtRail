@@ -77,7 +77,7 @@ import { Icon } from "./Icon";
 
 
 export interface SidebarRevealRequest {
-  id: string; kind: "folder" | "document"; space: "library" | "aggregate"; requestId: string; collapseOthers?: boolean;
+  id: string; kind: "folder" | "document" | "tag"; space: "library" | "aggregate"; requestId: string; collapseOthers?: boolean;
 }
 export interface SidebarProps {
   quickPairRow?: { documents: ThoughtDocument[]; onFocus: (id: string) => void; onDissolve: () => void };
@@ -1353,6 +1353,13 @@ export function Sidebar({
   useLayoutEffect(() => {
     if (flatSearch || !revealRequest || !expansionReady || preparedRevealRef.current === revealRequest.requestId) return;
     const { id, kind, space } = revealRequest;
+    if (kind === "tag") {
+      showSection("tags");
+      setExpandedTagViewIds(current => new Set([...current, id]));
+      preparedRevealRef.current = completedRevealRef.current = revealRequest.requestId;
+      requestAnimationFrame(() => sidebarBodyRef.current?.querySelector(`[data-tag-view="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: "nearest" }));
+      return;
+    }
     showSection("library");
     const document = kind === "document" ? documentById.get(id) : null;
     // An untouched initial draft stays hidden until the first real input.
@@ -2315,7 +2322,7 @@ export function Sidebar({
               const active = activeFolderId === viewId;
               const expanded = expandedTagViewIds.has(viewId);
               return (
-                <div className="tag-filter-entry" key={tag}>
+                <div className="tag-filter-entry" key={tag} data-tag-view={viewId}>
                   <button
                     type="button"
                     className={`folder-row tag-filter-row${active ? " is-active" : ""}`}

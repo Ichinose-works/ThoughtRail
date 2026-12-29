@@ -25,6 +25,9 @@ function dayName(at: number, now = Date.now()): string {
 
 export function versionTime(at: number): string { return `${dayName(at)} ${clock.format(at)}`; }
 
+/** Which way versions are being read, kept while the app is open. */
+let plainByChoice = true;
+
 /** Reads an old version in place of the text: versions on the left, the page they produce on the right. */
 export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, modal = false, loading = false, busy = false, error, diff, unchanged = false, name, restoreLabel = "恢复这一版", children }: {
   items: readonly HistoryItem[];
@@ -44,7 +47,8 @@ export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, m
   restoreLabel?: string;
   children?: ReactNode;
 }) {
-  const [plain, setPlain] = useState(false);
+  const [plain, setPlain] = useState(plainByChoice);
+  const show = (next: boolean) => { plainByChoice = next; setPlain(next); };
   const list = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
   const origin = useRef<Element | null>(null);
@@ -75,8 +79,8 @@ export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, m
       <strong>{name ? `${name} · 历史` : "历史"}</strong>
       <span className="toolbar-spacer" />
       {selectedId && !unchanged && <div className="view-switch" role="group" aria-label="显示方式">
-        <button type="button" className={plain ? "" : "is-active"} aria-pressed={!plain} title="红色会删去，绿色会找回" onClick={() => setPlain(false)}>恢复后的变化</button>
-        <button type="button" className={plain ? "is-active" : ""} aria-pressed={plain} onClick={() => setPlain(true)}>当时全文</button>
+        <button type="button" className={plain ? "is-active" : ""} aria-pressed={plain} onClick={() => show(true)}>当时全文</button>
+        <button type="button" className={plain ? "" : "is-active"} aria-pressed={!plain} title="恢复这一版时，红色会删去，绿色会找回" onClick={() => show(false)}>与现在对比</button>
       </div>}
       {selectedId && !unchanged && diff && diff.changeCount > 0 && <span className="history-view__counts" title="恢复这一版会带来的变化">
         {diff.deletedCharacterCount > 0 && <del>删去 {diff.deletedCharacterCount.toLocaleString()} 字</del>}

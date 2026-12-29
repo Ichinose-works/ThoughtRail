@@ -193,6 +193,7 @@ export function AiSettingsDialog({
   };
   useEffect(() => { onRefreshEmbeddingIndex(); }, []);
   const visibleModelRows = separate ? taskRows : taskRows.slice(0, 1);
+  const modelChosen = visibleModelRows.some(task => task.model.trim());
   const usedProviders = PROVIDERS.filter(provider => visibleModelRows.some(task => task.provider === provider));
   const otherProviders = PROVIDERS.filter(provider => !usedProviders.includes(provider));
   const connection = (provider: AiProvider) => {
@@ -339,7 +340,7 @@ export function AiSettingsDialog({
                           onChange={(event) => { for (const row of separate ? [task] : taskRows) row.onModelChange(event.target.value); }}
                           placeholder={missingCredential ? "先在下方保存 API 密钥" : "输入或选择模型 ID"}
                         />
-                        {onPickModel && <button type="button" aria-label={`为${TASK_LABELS[task.kind]}选择模型`} aria-haspopup="menu" aria-expanded="false"
+                        {onPickModel && (task.model || !availableModels.length) && <button type="button" aria-label={`为${TASK_LABELS[task.kind]}选择模型`} aria-haspopup="menu" aria-expanded="false"
                           onClick={event => onPickModel(task.kind, event.currentTarget, !separate)}>
                           选择…
                         </button>}
@@ -421,7 +422,8 @@ export function AiSettingsDialog({
             <OperationNotice notice={credentialNotice} className="ai-setting-help" />
             {usedProviders.some(provider => provider !== "ollama") && <div className="ai-setting-help">运行任务时，正文会发送给所选的服务商。</div>}
           </section>
-          <SettingsGroup title="润色">
+          {/* What AI does can wait until there is a model to do it. */}
+          {modelChosen && <SettingsGroup title="润色">
             <label className="ai-task-strength">
               <span><strong>润色程度</strong><small>{POLISH_STRENGTH_OPTIONS.find(option => option.value === settings.polishStrength)?.description}</small></span>
               <select
@@ -434,10 +436,10 @@ export function AiSettingsDialog({
                 ))}
               </select>
             </label>
-          </SettingsGroup>
-          {drafting}
+          </SettingsGroup>}
+          {modelChosen && drafting}
           <details className="settings-more" open={Boolean(protectedTermsError || embeddingIndexError) || undefined}><summary>高级</summary>
-          <SettingsGroup title="指令">
+          {modelChosen && <SettingsGroup title="指令">
             <details className="ai-task-details" open={Boolean(protectedTermsError) || undefined}>
               <summary>润色时不改的词{protectedTerms.length > 0 && <small>{protectedTerms.length} 个</small>}</summary>
               <label className="ai-setting-field">
@@ -478,7 +480,7 @@ export function AiSettingsDialog({
                   onClick={() => onTaskInstructionChange(kind, standard)}>恢复默认</button>
               </details>;
             })}
-          </SettingsGroup>
+          </SettingsGroup>}
           <section className="settings-group" aria-labelledby="semantic-index-title">
             <h4 id="semantic-index-title">语义搜索</h4>
             <div className="settings-rows">

@@ -10,12 +10,16 @@ const EDIT_TAGS = "thoughtrail:edit-tags";
 export const editTagsInPlace = (documentId: string) => !window.dispatchEvent(new CustomEvent(EDIT_TAGS, { detail: documentId, cancelable: true }));
 
 /** The quiet line beside a title. Each part opens what it describes; tags are edited where they stand. */
-export function DocumentLabels({ document, className = "document-meta", folderTrail, onOpenFolder, onOpenHistory, onOrganize, onOpenAlone, onSaveTags, knownTags = [], related, wordCount, labelsHidden = false }: {
+export function DocumentLabels({ document, className = "document-meta", folderTrail, onLocate, onOpenFolder, onOpenTag, onOpenHistory, onOrganize, onOpenAlone, onSaveTags, knownTags = [], related, wordCount, labelsHidden = false }: {
   document: Pick<ThoughtDocument, "id" | "updatedAt" | "displayModifiedAt" | "updatedLabel" | "kind" | "seriesName" | "tags" | "isDraft">;
   className?: string;
   /** Folder names from the library root down to this document. */
   folderTrail?: readonly string[];
+  /** Shows where the draft is in the directory. */
+  onLocate?: () => void;
+  /** Reads its folder as one page. */
   onOpenFolder?: () => void;
+  onOpenTag?: (tag: string) => void;
   onOpenHistory?: () => void;
   /** Series, type and relations. */
   onOrganize?: () => void;
@@ -40,18 +44,21 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
   const kind = !!type || !!series, kindText = <>{type}{series && <>{type && " "}系列 <span>{series}</span></>}</>;
   const tags = labelsHidden ? [] : document.tags;
   return <div className={`${className}${kind || tags.length ? " has-labels" : ""}${editing ? " is-editing" : ""}`}>
-    {folderTrail?.length ? <button type="button" className="document-location" title={`${folderTrail.join(" › ")}\n一图流：把这个文件夹连成一页`}
-      onClick={onOpenFolder}><Icon name="stack" size={13} />{folderTrail.at(-1)}</button> : null}
+    {folderTrail?.length ? <span className="document-place">
+      {onOpenFolder && <button type="button" className="document-flow" aria-label={`用一图流打开「${folderTrail.at(-1)}」`} title={`一图流：把「${folderTrail.at(-1)}」连成一页`} onClick={onOpenFolder}><Icon name="stack" size={15} /></button>}
+      <button type="button" className="document-location" title={`${folderTrail.join(" › ")}\n在目录里找到它`} onClick={onLocate}>{folderTrail.at(-1)}</button></span> : null}
     {wordCount !== undefined && <span>{wordCount.toLocaleString()} 字</span>}
     {onOpenHistory && !document.isDraft ? <button type="button" className="document-time" aria-label="历史" title="看历史" onClick={onOpenHistory}><DocumentModifiedTime document={document} /></button>
       : <DocumentModifiedTime document={document} />}
     {kind && (onOrganize ? <button type="button" className="document-labels" title="系列、类型与关系" onClick={onOrganize}>{kindText}</button> : <span>{kindText}</span>)}
     {editing && onSaveTags ? <TagEditor tags={tags} known={knownTags} onSave={onSaveTags} onClose={() => setEditing(false)} onMore={onOrganize} />
-      : editable ? <button type="button" className="document-tags" aria-label={tags.length ? "编辑标签" : "添加标签"} title={tags.length ? "编辑标签" : "添加标签"} onClick={() => setEditing(true)}>
-        {tags.length ? tags.map(tag => <span key={tag}>#{tag}</span>) : <Icon name="tag" size={13} />}</button>
+      : editable && !tags.length ? <button type="button" aria-label="添加标签" title="添加标签" onClick={() => setEditing(true)}><Icon name="tag" size={15} /></button>
+      : editable ? <span className="document-tags">{tags.map(tag => <button type="button" key={tag} title={`看「${tag}」的文档`} onClick={() => onOpenTag?.(tag)}>#{tag}</button>)}
+      </span>
       : tags.length > 0 && <span className="document-tags">{tags.map(tag => <span key={tag}>#{tag}</span>)}</span>}
     {!editing && related?.slice(0, 2).map(item => <button type="button" key={item.id} className="document-relation" title={`打开《${item.title}》`} onClick={item.open}>
       {item.label} <span>{item.title}</span></button>)}
+    {editable && !editing && tags.length > 0 && <button type="button" className="document-tags__edit" aria-label="编辑标签" title="编辑标签" onClick={() => setEditing(true)}><Icon name="plus" size={13} /></button>}
     {onOpenAlone && <button type="button" aria-label="单独打开" title="单独打开" onMouseDown={event => event.stopPropagation()} onClick={onOpenAlone}><Icon name="page" size={13} /></button>}
   </div>;
 }

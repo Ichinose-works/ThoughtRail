@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildMockDocuments } from "../data/mock";
 import { calculateTextStatistics } from "../utils/textStatistics";
-import { FlowTab, FlowView } from "./FlowView";
+import { FlowHead, FlowTab, FlowView } from "./FlowView";
 import { WorkspaceEmptyState } from "./WorkspaceEmptyState";
 
 describe("FlowView empty range", () => {
@@ -93,21 +93,21 @@ describe("FlowView empty range", () => {
   });
 });
 
-describe("FlowTab", () => {
+describe("FlowHead", () => {
   let host: HTMLElement, root: Root;
   beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
   afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
   const sorting = { mode: "updated" as const, manualSelectable: true, manualAvailable: false, reordering: false, busy: false, onChange: vi.fn(), onReorderingChange: vi.fn() };
   const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')];
 
-  it("orders the flow from its own tab, offering a saved manual order even where dragging is unsupported", async () => {
-    await act(async () => root.render(<FlowTab name="总集" active sorting={sorting} onActivate={vi.fn()} onClose={vi.fn()} />));
-    await act(async () => host.querySelector<HTMLButtonElement>(".tab__sort")!.click());
+  it("orders the flow from its own heading, offering a saved manual order even where dragging is unsupported", async () => {
+    await act(async () => root.render(<FlowHead name="总集" summary="3 篇" sorting={sorting} />));
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="排序方式"]')!.click());
     expect(items().map(item => [item.textContent, item.getAttribute("aria-checked"), item.disabled])).toEqual([
       ["手动顺序", "false", false], ["最近修改", "true", false], ["创建时间", "false", false], ["标题", "false", false], ["拖动调整顺序", null, true]]);
     await act(async () => items()[0].click());
     expect(sorting.onChange).toHaveBeenCalledExactlyOnceWith("manual");
-    await act(async () => root.render(<FlowTab name="总集" active sorting={{ ...sorting, reordering: true }} onActivate={vi.fn()} onClose={vi.fn()} />));
+    await act(async () => root.render(<FlowHead name="总集" summary="3 篇" sorting={{ ...sorting, reordering: true }} />));
     await act(async () => [...host.querySelectorAll("button")].find(item => item.textContent === "完成排序")!.click());
     expect(sorting.onReorderingChange).toHaveBeenCalledExactlyOnceWith(false);
   });

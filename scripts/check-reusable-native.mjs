@@ -231,7 +231,6 @@ function ui(page) {
   const body = sample => page.getByRole('textbox', { name: sample.title + ' 正文', exact: true });
   const enterFolder = async id => {
     const target = folder(id);
-    if (!(await target.evaluate(element => element.classList.contains('is-active')))) await target.click();
     if ((await target.getAttribute('aria-expanded')) === 'false') await target.click();
     assert.equal(await target.getAttribute('aria-expanded'), 'true');
   };
@@ -339,8 +338,9 @@ async function searchLong(page, controls) {
 }
 
 async function searchScopes(page, controls, fixtureFolder) {
-  const { button, enterFolder, folder, result, results, row, scope, search, searchBody, whole } = controls;
-  await enterFolder('inbox');
+  const { button, enterFolder, folder, open, result, results, row, scope, search, searchBody, whole } = controls;
+  // 「当前范围」 is the open document's folder.
+  await open(purchase);
   await searchBody();
   await scope.getByText('未整理', { exact: true }).waitFor({ state: 'attached' });
   await whole.selectOption('here');
@@ -363,6 +363,8 @@ async function searchScopes(page, controls, fixtureFolder) {
   await screenshot(page, 'whole-library-result');
   await search.fill(absent);
   await page.getByText('整个想法库中没有匹配文档', { exact: true }).waitFor();
+  await search.fill('');
+  await open(long);
   await whole.selectOption('here');
   await enterFolder(fixtureFolder.id);
   await folder(fixtureFolder.id).click();
@@ -427,15 +429,16 @@ async function checkSearchScroll(page, controls, scrollFolder) {
 }
 
 async function searchFlow(page, controls) {
-  const { button, enterFolder, field, result, row, search, searchBody, whole } = controls;
-  await enterFolder('inbox');
+  const { button, field, open, result, row, search, searchBody, whole } = controls;
+  await open(purchase);
   await searchBody();
+  await whole.selectOption('here');
   await search.fill(localTerm);
   await row(purchase).getByText(localTerm, { exact: true }).waitFor();
   await row(purchase).click();
   await hitInViewport(page, localTerm, purchase);
   await search.fill('');
-  await button('一图流').click();
+  await page.locator('.document-location').click();
   const flow = page.getByRole('main', { name: '一图流编辑', exact: true });
   await flow.waitFor();
   await search.fill(ending);
@@ -494,7 +497,7 @@ async function searchFlow(page, controls) {
   await search.fill(ending);
   await flow.locator('.flow-card').waitFor();
   await result(long).waitFor();
-  await button('单篇').click();
+  await page.getByRole('button', { name: /^关闭一图流/ }).click();
   await search.fill('');
   await whole.selectOption('here');
   await search.press('Escape');

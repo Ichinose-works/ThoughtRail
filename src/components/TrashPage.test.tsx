@@ -12,7 +12,7 @@ beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = docum
   for (const call of Object.values(calls)) call.mockClear(); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 const doc = (id: string) => ({ id, title: id, body: `${id}的正文`, folderId: "f", updatedLabel: "今天" }) as ThoughtDocument;
-const mount = (ids: string[]) => act(async () => root.render(<><TrashPage documents={ids.map(doc)} folderPath={() => "采写 / 渡口"}
+const mount = (ids: string[]) => act(async () => root.render(<><TrashPage documents={ids.map(doc)} folderPath={() => "采写 › 渡口"}
   restoringId={null} deletingId={null} error={null} notice={null} {...calls} /><AskHost /></>));
 const button = (text: string) => [...host.querySelectorAll("button")].find(item => item.textContent === text)!;
 const click = (element: HTMLElement, init: MouseEventInit = {}) => act(async () => { element.dispatchEvent(new MouseEvent("click", { bubbles: true, ...init })); });
@@ -23,7 +23,7 @@ it("shows the whole text and where it goes back to before restoring", async () =
   expect(host.querySelector(".history-page__text")!.textContent).toBe("甲的正文");
   await click(option("乙"));
   expect(host.querySelector(".history-page__text")!.textContent).toBe("乙的正文");
-  expect(host.querySelector(".history-page__changes")!.textContent).toContain("采写 / 渡口");
+  expect(host.querySelector(".history-page__place")!.textContent).toContain("采写 › 渡口");
   await click(button("恢复"));
   expect(calls.onRestore).toHaveBeenCalledExactlyOnceWith("乙");
 });

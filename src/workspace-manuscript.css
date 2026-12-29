@@ -191,10 +191,6 @@
 .tab button:focus-visible { outline: 2px solid var(--keyboard-focus); outline-offset: -2px; }
 .tab--flow .tab__activate { gap: 6px; padding-inline-end: 34px; }
 .tab--flow .tab__activate > .tr-icon { flex: none; }
-.tab--flow.is-active .tab__activate { padding-inline-end: 56px; }
-.tab--flow.is-active .tab__tools { opacity: 1; }
-.tab__done { flex: none; height: 28px; margin-inline-start: 4px; padding: 0 10px; border: 0; border-radius: var(--radius-control); color: var(--accent-fill-contrast); background: var(--accent-fill); font-size: 13px; }
-.tab__done:hover { background: color-mix(in srgb, var(--accent-fill) 88%, #000); }
 
 /* A stacked side draft leaves the manuscript only the upper part of the window. */
 @container side-draft-shell (max-width: 640px) {

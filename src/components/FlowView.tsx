@@ -64,6 +64,7 @@ interface FlowViewProps {
   onOpenAlone?: (documentId: string) => void;
   onSaveTags?: (documentId: string, tags: string[]) => Promise<boolean>;
   knownTags?: readonly string[];
+  onOpenTag?: (tag: string) => void;
   searchHitDocumentIds?: readonly string[];
   persistent?: boolean;
   saveStatus?: DocumentSaveStatus;
@@ -102,9 +103,13 @@ interface FlowViewProps {
   searchRevealRequest?: EditorRevealRequest | null;
   navigationRequest?: FlowNavigationRequest | null;
   searchReplaceBusy?: boolean;
+  /** Names the page above its first draft. */
+  head?: { name: string; sorting?: FlowSorting };
+  /** Opened as a place to read, not from a draft in it: begins at the top unless it was left somewhere. */
+  startAtTop?: boolean;
 }
 
-const FLOW_CARD_GAP = 12;
+const FLOW_CARD_GAP = 12, FLOW_HEAD_HEIGHT = 64;
 
 export const FLOW_SORT_LABELS: Record<DocumentSortMode, string> = {
   manual: "手动顺序", updated: "最近修改", created: "创建时间", title: "标题"
@@ -121,34 +126,38 @@ export interface FlowSorting {
   onReorderingChange: (active: boolean) => void;
 }
 
-/** The flow's tab names what it shows; its order is set where the name is. */
-export function FlowTab({ name, active, sorting, onActivate, onClose }: { name: string; active: boolean; sorting?: FlowSorting; onActivate: () => void; onClose: () => void }) {
+/** A place being read as one page, on a tab of its own. */
+export function FlowTab({ name, active, onActivate, onClose }: { name: string; active: boolean; onActivate: () => void; onClose: () => void }) {
+  return <div className={`tab tab--flow${active ? " is-active" : ""}`}>
+    <button type="button" role="tab" className="tab__activate" aria-selected={active} aria-label={`一图流：${name}`} title={`一图流：${name}`} onClick={onActivate}>
+      <Icon name="stack" size={15} /><span className="tab__title">{name}</span></button>
+    <span className="tab__tools"><button type="button" className="tab__close" aria-label={`关闭一图流 ${name}`} title="关闭" onClick={onClose}><Icon name="close" size={14} /></button></span>
+  </div>;
+}
+
+/** What the page is made of, above its first draft; its order is set here. */
+export function FlowHead({ name, summary, sorting }: { name: string; summary: string; sorting?: FlowSorting }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  return <>
-    <div className={`tab tab--flow${active ? " is-active" : ""}`}>
-      <button type="button" role="tab" className="tab__activate" aria-selected={active} aria-label={`一图流：${name}`} title={`一图流：${name}`} onClick={onActivate}>
-        <Icon name="stack" size={15} /><span className="tab__title">{name}</span></button>
-      <span className="tab__tools">
-        {active && sorting && <button ref={trigger} type="button" className="tab__sort" aria-label="排序方式" aria-haspopup="menu" aria-expanded={!!menu} disabled={sorting.busy}
-          title={`按${FLOW_SORT_LABELS[sorting.mode]}排列`} onClick={() => {
-            const bounds = trigger.current!.closest(".tab")!.getBoundingClientRect();
-            setMenu({ x: bounds.left, y: bounds.bottom + 4 });
-          }}><Icon name="chevronDown" size={12} /></button>}
-        <button type="button" className="tab__close" aria-label={`关闭一图流 ${name}`} title="关闭" onClick={onClose}><Icon name="close" size={14} /></button>
-      </span>
-    </div>
-    {active && sorting?.reordering && <button type="button" className="tab__done" onClick={() => sorting.onReorderingChange(false)}>完成排序</button>}
+  return <header className="flow-head">
+    <h1 title={name}>{name}</h1><span>{summary}</span>
+    {sorting && <button ref={trigger} type="button" aria-label="排序方式" aria-haspopup="menu" aria-expanded={!!menu} disabled={sorting.busy} onClick={() => {
+      const bounds = trigger.current!.getBoundingClientRect();
+      setMenu({ x: bounds.left, y: bounds.bottom + 4 });
+    }}>{FLOW_SORT_LABELS[sorting.mode]}<Icon name="chevronDown" size={12} /></button>}
+    {sorting?.reordering && <button type="button" className="flow-head__done" onClick={() => sorting.onReorderingChange(false)}>完成排序</button>}
     {menu && sorting && createPortal(<ContextActionMenu label="一图流排序方式" position={menu} onClose={() => setMenu(null)} actions={[
       ...(Object.keys(FLOW_SORT_LABELS) as DocumentSortMode[]).map(mode => command(FLOW_SORT_LABELS[mode], () => sorting.onChange(mode),
         { radio: true, checked: mode === sorting.mode, disabled: mode === "manual" && !sorting.manualSelectable })),
       !sorting.reordering && command("拖动调整顺序", () => sorting.onReorderingChange(true), { disabled: !sorting.manualAvailable })
     ]} />, trigger.current?.closest(".app-shell") ?? document.body)}
-  </>;
+  </header>;
 }
 
 export function FlowView({
   quickPair = false,
+  head,
+  startAtTop = false,
   sidebarHidden = false,
   overviewMode = "compressed",
   onOverviewModeChange,
@@ -167,6 +176,7 @@ export function FlowView({
   onOpenAlone,
   onSaveTags,
   knownTags,
+  onOpenTag,
   searchHitDocumentIds = [],
   imageAssets,
   imagePreviewHeightPercent,
@@ -234,10 +244,11 @@ export function FlowView({
 
   // Cards keep the same air above them at the top of the page and after a jump.
   const cardMargin = quickPair ? 0 : FLOW_CARD_GAP;
+  const headHeight = head && !quickPair ? FLOW_HEAD_HEIGHT : 0;
   const virtualizer = useVirtualizer({
     count: documents.length,
     gap: quickPair ? 18 : FLOW_CARD_GAP,
-    paddingStart: cardMargin,
+    paddingStart: cardMargin + headHeight,
     scrollPaddingStart: cardMargin,
     getScrollElement: () => scrollRef.current,
     estimateSize: (index) => estimateFlowLayoutHeight(documents[index].body, assetsById, textGeometry.current),
@@ -517,12 +528,14 @@ export function FlowView({
       ? documents.findIndex((document) => document.id === initialFlowAnchor.documentId)
       : -1;
     const activeIndex = documents.findIndex((document) => document.id === activeDocumentId);
-    const targetIndex = Math.max(0, savedAnchorIndex >= 0 ? savedAnchorIndex : activeIndex);
-    currentFlowAnchorRef.current = initialFlowAnchor ?? { documentId: documents[targetIndex].id, anchorOffset: cardMargin };
+    const targetIndex = Math.max(0, savedAnchorIndex >= 0 ? savedAnchorIndex : startAtTop ? 0 : activeIndex);
+    currentFlowAnchorRef.current = initialFlowAnchor ?? { documentId: documents[targetIndex].id, anchorOffset: targetIndex ? cardMargin : cardMargin + headHeight };
     restoringAnchorRef.current = true;
     let adjustmentFrame: number | null = null;
     const frame = requestAnimationFrame(() => {
-      virtualizer.scrollToIndex(targetIndex, { align: "start" });
+      // The first draft comes with the page's own name above it.
+      if (targetIndex || savedAnchorIndex >= 0) virtualizer.scrollToIndex(targetIndex, { align: "start" });
+      else if (scrollRef.current) scrollRef.current.scrollTop = 0;
       adjustmentFrame = requestAnimationFrame(() => {
         const element = scrollRef.current;
         const item = virtualizer
@@ -745,6 +758,7 @@ export function FlowView({
               updateViewportState();
             }} onContextMenu={event => openOverviewMenu(event, true)}>
               <div className="flow-canvas" style={{ height: `${totalLayoutHeight}px` }}>
+                {headHeight > 0 && <FlowHead name={head!.name} sorting={head!.sorting} summary={`${documents.length} 篇${wordCountVisible ? ` · ${totalWords.toLocaleString()} 字` : ""}`} />}
                 {quickPair && virtualItems.filter(item => item.index === 1).map(item =>
                   <div key="pair-divider" role="separator" aria-label="两篇文档的分隔线"
                     className="quick-pair-divider" style={{ top: item.start - 12 }} />)}
@@ -803,7 +817,7 @@ export function FlowView({
                         <DocumentLabels className="flow-card__meta" document={document}
                           wordCount={wordCountVisible ? documentWordCounts.get(document.id) ?? 0 : undefined}
                           onOpenHistory={onOpenHistory && (() => onOpenHistory(document.id))} onOrganize={onOrganize && (() => onOrganize(document.id))}
-                          onSaveTags={onSaveTags && (tags => onSaveTags(document.id, tags))} knownTags={knownTags}
+                          onSaveTags={onSaveTags && (tags => onSaveTags(document.id, tags))} knownTags={knownTags} onOpenTag={onOpenTag}
                           onOpenAlone={onOpenAlone && (() => onOpenAlone(document.id))} />
                       </header>
                       <MarkdownEditor
@@ -903,7 +917,8 @@ export function FlowView({
         {persistent && <SaveStatusIndicator status={saveStatus} />}
         {(alwaysShowDocumentPath || temporaryDraftIndicator) && temporaryDraftPath && <span className="temporary-draft-path" title={temporaryDraftPath}>{temporaryDraftPath}</span>}
         {sortError && <span className="flow-statusbar__note is-error" role="alert">{sortError}</span>}
-        {wordCountVisible && <span className="flow-statusbar__summary editor-word-count">{documents.length > 1 && `${activeDocumentIndex >= 0 ? `第 ${activeDocumentIndex + 1} 篇，` : ""}共 ${documents.length} 篇 · `}{totalWords.toLocaleString()} 字</span>}
+        {headHeight > 0 ? documents.length > 1 && activeDocumentIndex >= 0 && <span className="flow-statusbar__summary editor-word-count">第 {activeDocumentIndex + 1} 篇，共 {documents.length} 篇</span>
+          : wordCountVisible && <span className="flow-statusbar__summary editor-word-count">{documents.length > 1 && `${activeDocumentIndex >= 0 ? `第 ${activeDocumentIndex + 1} 篇，` : ""}共 ${documents.length} 篇 · `}{totalWords.toLocaleString()} 字</span>}
       </footer>
     </main>
   );

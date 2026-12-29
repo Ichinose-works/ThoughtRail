@@ -36,7 +36,7 @@ const collapsed: SidebarExpansionSnapshot = {
   folders: [], aggregateRoot: false, aggregateFolders: [], tags: [], recent: false, documentGroups: []
 };
 const expanded: SidebarExpansionSnapshot = {
-  ...defaultSidebarExpansion(views, "recent"), tags: [tag],
+  ...defaultSidebarExpansion(views, "recent"), aggregateRoot: true, tags: [tag],
   documentGroups: ["inbox", "folder", "aggregate:aggregate-folder", tag, "__recent__"]
 };
 const roots = new Set<Root>();
@@ -791,6 +791,16 @@ describe("mounted sidebar interactions", () => {
     expect(restarted.container.querySelector('.tag-filter-entry .document-row')).not.toBeNull();
   });
 
+  it("opens a tag's drafts when the writer asks for them from a page", async () => {
+    sessionStorage.clear();
+    const a = await mount();
+    await a.render({ revealRequest: { id: tag, kind: "tag", space: "library", requestId: "tag" } });
+    expect(query(a.container, '.sidebar-sections [aria-selected="true"]').textContent).toBe("标签");
+    expect(a.container.querySelectorAll('.tag-filter-entry .document-row')).toHaveLength(7);
+    await click(query(a.container, ".tag-filter-row"));
+    expect(a.container.querySelectorAll('.tag-filter-entry .document-row')).toHaveLength(0);
+  });
+
   it("offers the recent drafts as one page from their blank space", async () => {
     const onOpenFlow = vi.fn(), a = await mount({ onOpenFlow });
     await rightClick(query(a.container, ".sidebar-recent"));
@@ -816,7 +826,8 @@ describe("mounted sidebar interactions", () => {
       if (this.matches('.sidebar-context-menu')) return { width: 208, height } as DOMRect;
       return original.call(this);
     });
-    const a = await mount({ activeFolderId: 'recent', onManageTags: vi.fn(), onRenameFolder: vi.fn() });
+    const own = session(); own.update(() => expanded);
+    const a = await mount({ expansionSession: own, activeFolderId: 'recent', onManageTags: vi.fn(), onRenameFolder: vi.fn() });
     // The short menu fits below the pointer; tall document/folder menus flip above it.
     await rightClick(query(a.container, selector), { clientX: 40, clientY: window.innerHeight - 64 });
     let menu = query(a.container, '[role="menu"]');

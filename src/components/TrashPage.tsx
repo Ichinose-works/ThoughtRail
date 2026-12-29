@@ -95,8 +95,8 @@ export function TrashPage({ documents, imageAssets = NO_ASSETS, folderPath, rest
       </div>
       </div>
       <div className="history-view__page" tabIndex={0} aria-label="这篇的内容">
-        <article className="history-page"><h1>{displayTitle(shown)}</h1>
-          <p className="history-page__changes">会回到「{folderPath(shown.folderId)}」</p>
+        <article className="history-page"><p className="history-page__place">恢复后回到 {folderPath(shown.folderId).replaceAll(" / ", " › ")}</p>
+          <h1>{displayTitle(shown)}</h1>
           <div className="history-page__text">{shown.body.trim() ? <PageText body={shown.body} assets={imageAssets} /> : "空白文档"}</div></article>
       </div>
     </div>}

@@ -47,7 +47,7 @@ function marked(text: string, terms: readonly string[]) {
 }
 
 /** The one place to look for something: a draft by name or by its words, a folder, or a command. */
-export function CommandPalette({ documents, folders, recentIds, openId, commands, showDraftTitles, onOpenDocument, onOpenFolder, onSearchLibrary, onClose }: {
+export function CommandPalette({ documents, folders, recentIds, openId, commands, showDraftTitles, onOpenDocument, onOpenFolder, onSearchLibrary, commandsFirst = false, onClose }: {
   documents: readonly ThoughtDocument[];
   folders: ThoughtFolder[];
   /** Most recently visited first. */
@@ -59,6 +59,8 @@ export function CommandPalette({ documents, folders, recentIds, openId, commands
   onOpenDocument: (id: string, match?: DocumentSearchMatch) => void;
   onOpenFolder: (id: string) => void;
   onSearchLibrary: (query: string) => void;
+  /** Opened to look through the commands, not to go somewhere. */
+  commandsFirst?: boolean;
   onClose: () => void;
 }) {
   const displayTitle = useDocumentTitleDisplay();
@@ -84,8 +86,9 @@ export function CommandPalette({ documents, folders, recentIds, openId, commands
       const known = new Map(documents.map(doc => [doc.id, doc]));
       const recent = [...new Set([...recentIds, ...[...documents].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).map(doc => doc.id)])]
         .filter(id => id !== openId).flatMap(id => known.get(id) ?? []).slice(0, 5);
-      return [...recent.map(doc => ({ ...documentEntry(doc), group: "刚看过" })),
-        ...available.slice(0, LIMIT - recent.length).map(item => ({ ...commandEntry(item), group: "命令" }))];
+      // Every command is here to be scrolled to, for whoever does not know its name.
+      return [...(commandsFirst ? [] : recent).map(doc => ({ ...documentEntry(doc), group: "刚看过" })),
+        ...available.map(item => ({ ...commandEntry(item), group: "命令" }))];
     }
     const ranked: { score: number; entry: Entry }[] = [];
     const titled = new Set<string>();
@@ -114,7 +117,7 @@ export function CommandPalette({ documents, folders, recentIds, openId, commands
     const named = ranked.filter(item => !item.entry.group).sort((a, b) => a.score - b.score).slice(0, LIMIT - bodies);
     return [...named, ...ranked.filter(item => item.entry.group)].map(item => item.entry)
       .concat({ key: "search", icon: "search", label: "在左栏列出全部结果", group: "", run: () => onSearchLibrary(settled.trim()) });
-  }, [settled, documents, folders, recentIds, openId, commands, displayTitle, showDraftTitles]);
+  }, [settled, documents, folders, recentIds, openId, commands, commandsFirst, displayTitle, showDraftTitles]);
   const terms = plain(settled).split(/\s+/u).filter(Boolean);
   const index = Math.min(selected, entries.length - 1);
   // Run once the palette is gone: many commands do nothing while a dialog is open.

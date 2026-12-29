@@ -156,7 +156,7 @@ function App() {
         }}/></main></div></div><output>{message}</output></section>
         {open && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH} width={layout.width}
           minWidth={layout.minWidth} maxWidth={layout.maxWidth} onChange={layout.setWidth} onCommit={layout.setWidth}/>}
-        <SideDraftPanel closable owner={owner} ownerTitle={owner.title} libraryId="fixture" open={open} setOpen={setOpen}
+        <SideDraftPanel owner={owner} ownerTitle={owner.title} libraryId="fixture" open={open} setOpen={setOpen}
           initialQuickMode={false}
           displayPreferences={{...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickIdeaTitleVisible:false}} onTransferUndoChange={(_id,available)=>setCanUndo(available)}
           onTransferred={(_id,name)=>setMessage(`全文已移到《${name}》`)}

@@ -2025,8 +2025,6 @@ kbd {
 }
 
 /* The bar has no rule of its own. One fades in once text has scrolled underneath. */
-.workspace, .side-draft-panel { timeline-scope: --page-scroll; }
-:is(.workspace, .side-draft-panel) :is(.single-view, .flow-scroll) { scroll-timeline: --page-scroll block; }
 .workspace-toolbar::after,
 .side-draft-toolbar::after {
   position: absolute;
@@ -2038,11 +2036,10 @@ kbd {
   content: "";
   opacity: 0;
   pointer-events: none;
-  animation: toolbar-edge linear both;
-  animation-timeline: --page-scroll;
-  animation-range: 0 32px;
+  transition: opacity 120ms ease;
 }
-@keyframes toolbar-edge { from { opacity: 0; } to { opacity: 1; } }
+.workspace[data-scrolled] .workspace-toolbar::after,
+.side-draft-panel[data-scrolled] .side-draft-toolbar::after { opacity: 1; }
 .workspace-toolbar--no-divider::after { display: none; }
 
 .workspace-toolbar > :not(.toolbar-spacer, .toolbar-tabs) { flex: none; }
@@ -5466,7 +5463,7 @@ kbd {
   font-size: 12px;
 }
 
-:is(.document-meta, .flow-card__meta) > * + :not([aria-label="单独打开"], [aria-label="添加标签"])::before {
+:is(.document-meta, .flow-card__meta) > * + :not([aria-label="单独打开"], [aria-label="添加标签"], .document-tags__edit)::before {
   margin-inline: 8px;
   color: var(--text-faint);
   content: "·";
@@ -5491,11 +5488,13 @@ kbd {
 /* Tags and tied drafts read as things to touch; time and folder stay plain. */
 .document-meta { min-height: 24px; }
 .document-tags { display: inline-flex; gap: 4px; }
-:is(.document-meta, .flow-card__meta) .document-tags:has(> span)::before { margin-inline: 8px 4px; }
-.document-tags > span { padding: 1px 7px; border-radius: 9px; background: color-mix(in srgb, var(--text-primary) 6%, var(--editor-background)); }
-:is(.document-meta, .flow-card__meta) .document-tags:has(> span) { margin-inline: 0; padding: 0; overflow: visible; }
-:is(.document-meta, .flow-card__meta) .document-tags:has(> span):hover { background: transparent; }
-.document-tags:hover > span { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 11%, var(--editor-background)); }
+:is(.document-meta, .flow-card__meta) .document-tags::before { margin-inline: 8px 4px; }
+.document-tags { align-items: center; }
+.document-tags > :is(span, button) { margin-inline: 0; padding: 1px 8px; border-radius: 9px; background: color-mix(in srgb, var(--text-primary) 6%, var(--editor-background)); }
+.document-tags > button:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 11%, var(--editor-background)); }
+.document-tags__edit { margin-inline-start: 4px; }
+.document-tags__edit:not(:focus-visible) { opacity: 0; }
+:is(.document-meta, .flow-card__meta):hover .document-tags__edit { opacity: 1; }
 .document-tag-editor { display: inline-flex; min-width: 0; flex: 1; align-items: center; gap: 8px; }
 .document-tag-editor .info-tags { min-width: 0; flex: 0 1 auto; padding: 0; }
 .document-tag-editor .info-tag { height: 22px; border-radius: 9px; font-size: 12px; }
@@ -7025,9 +7024,20 @@ body.is-document-reordering * {
 .excerpt-handle { position: fixed; z-index: 30; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised); box-shadow: 0 6px 20px rgb(0 0 0 / 14%); }
 .excerpt-handle button { height: 28px; max-width: 240px; padding: 0 10px; overflow: hidden; border: 0; border-radius: 6px; color: var(--text-primary); background: transparent; cursor: pointer; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .excerpt-handle button:hover { background: var(--hover-background); }
-.excerpt-handle > span { max-width: 180px; align-self: center; overflow: hidden; padding: 0 4px 0 10px; color: var(--text-secondary); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.document-location { display: inline-flex; align-items: center; gap: 5px; }
-.document-tags[aria-label="添加标签"] { margin-inline-start: 6px; }
+.excerpt-handle button + button { color: var(--text-secondary); }
+.document-place { display: inline-flex; min-width: 0; align-items: center; gap: 6px; }
+:is(.document-meta, .flow-card__meta) > [aria-label="添加标签"] { margin-inline-start: 6px; }
+.document-meta, .document-meta button { font-size: 13px; }
+.document-meta button { min-height: 26px; }
+.document-tags > button { min-height: 0; }
 .document-tag-editor .info-tags input:is(:hover, :focus-visible, :focus):not(:disabled) { border-color: var(--border); background: var(--surface-raised); }
 .side-draft-empty--create { flex: 1; margin: 12px; border: 1px dashed var(--border); border-radius: 10px; color: var(--text-secondary); background: transparent; cursor: pointer; font-size: 14px; }
 .side-draft-empty--create:hover { color: var(--text-primary); background: var(--hover-background); }
+.history-page__place { margin: 0 0 6px; color: var(--text-secondary); font-size: 13px; }
+.flow-head { position: absolute; top: 0; left: 0; display: flex; width: 100%; height: 64px; align-items: center; gap: 12px; padding: 22px 28px 0; color: var(--text-secondary); font-size: 13px; }
+.flow-head h1 { min-width: 0; margin: 0; overflow: hidden; color: var(--text-secondary); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.flow-head > span { flex: none; }
+.flow-head button { flex: none; display: inline-flex; height: 28px; align-items: center; gap: 4px; margin-inline-start: auto; padding: 0 8px; border: 0; border-radius: var(--radius-control); color: inherit; background: transparent; cursor: pointer; font-size: 13px; }
+.flow-head button:is(:hover:not(:disabled), [aria-expanded="true"]) { color: var(--text-primary); background: var(--hover-background); }
+.flow-head .flow-head__done { margin-inline-start: 0; color: var(--accent-fill-contrast); background: var(--accent-fill); }
+.flow-head .flow-head__done:hover { color: var(--accent-fill-contrast); background: color-mix(in srgb, var(--accent-fill) 88%, #000); }

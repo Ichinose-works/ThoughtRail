@@ -28,6 +28,8 @@ export function validateInlineTitle(title: string): string | null {
   return null;
 }
 
+const UNNAMED = /^无标题( \d+)?$/u;
+
 export function InlineTitleEditor({
   currentTitle,
   editing,
@@ -50,7 +52,7 @@ export function InlineTitleEditor({
   const inputRef = useRef<HTMLInputElement>(null);
   const commitInFlightRef = useRef(false);
   const wasEditingRef = useRef(false);
-  const caretRef = useRef<number | null>(null);
+  const rangeRef = useRef<[number, number] | null>(null);
   const focusHandledRef = useRef(onFocusHandled);
   focusHandledRef.current = onFocusHandled;
 
@@ -68,9 +70,8 @@ export function InlineTitleEditor({
     const frame = requestAnimationFrame(() => {
       inputRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       inputRef.current?.focus({ preventScroll: true });
-      if (caretRef.current === null) inputRef.current?.select();
-      else inputRef.current?.setSelectionRange(caretRef.current, caretRef.current);
-      caretRef.current = null;
+      if (rangeRef.current) inputRef.current?.setSelectionRange(...rangeRef.current); else inputRef.current?.select();
+      rangeRef.current = null;
       focusHandledRef.current?.();
     });
     return () => cancelAnimationFrame(frame);
@@ -101,10 +102,12 @@ export function InlineTitleEditor({
   if (!editing) {
     return (
       <Heading title="修改标题" onClick={event => {
-        // Dragging over a title selects it; only a plain click starts writing, where it landed.
-        if (event.detail > 1 || !window.getSelection()?.isCollapsed) return;
+        // Writing starts where the click landed, or over what was dragged across. A name nobody gave is replaced whole.
+        const selection = window.getSelection(), heading = event.currentTarget;
+        const dragged = selection && !selection.isCollapsed && heading.contains(selection.anchorNode) && heading.contains(selection.focusNode);
         const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
-        caretRef.current = at && event.currentTarget.contains(at.offsetNode) && !/^无标题( \d+)?$/u.test(currentTitle) ? at.offset : null;
+        rangeRef.current = UNNAMED.test(currentTitle) ? null : dragged ? [selection.anchorOffset, selection.focusOffset].sort((a, b) => a - b) as [number, number]
+          : at && heading.contains(at.offsetNode) ? [at.offset, at.offset] : null;
         onStart();
       }}>
         {currentTitle}
@@ -126,6 +129,7 @@ export function InlineTitleEditor({
           setValidationError(null);
           onDraftChange?.(event.target.value);
         }}
+        onDoubleClick={event => { if (UNNAMED.test(event.currentTarget.value)) event.currentTarget.select(); }}
         onBlur={() => commit(true)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.key === "Process" || event.keyCode === 229) return;

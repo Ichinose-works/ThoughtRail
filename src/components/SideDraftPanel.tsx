@@ -12,6 +12,7 @@ import { SideDraftArchiveMenu, SideDraftDeleteDialog } from "./SideDraftArchiveM
 import { titleFromFragments } from "../utils/selectionTitle";
 import { changeSignature, cutSignatures } from "../utils/sideCutHistory";
 import type { EditorDisplayPreferences } from "../utils/editorDisplayPreferences";
+import { useScrolledEdge } from "../hooks/useScrolledEdge";
 import { useSideDraftTabs } from "../hooks/useSideDraftTabs";
 import { observeSettingChange } from "../services/settingsSync";
 import { broadcastVaultChange } from "../services/windowing";
@@ -35,8 +36,8 @@ interface Props {
   open: boolean;
   setOpen: (value: boolean) => void;
   initialQuickMode: boolean;
-  /** Offers its own way to close where the toolbar's switch is not on screen. */
-  closable?: boolean;
+  /** Moves the whole manuscript into a new side draft. */
+  onTransferAll?: () => void;
   displayPreferences: EditorDisplayPreferences;
   onTransferUndoChange: (documentId: string, available: boolean) => void;
   onTransferred: (documentId: string, sideName: string) => void;
@@ -83,6 +84,7 @@ export function SideDraftPanel(props: Props) {
   const tabBook = useSideDraftTabs();
   const tabs = key ? tabBook.get(key) : null;
   const selected = tabs?.active;
+  useScrolledEdge(".side-draft-panel", `${open}/${key}/${selected}`);
   const [quickMode, setQuickMode] = useState<boolean | null>(null);
   const quick = quickMode ?? props.initialQuickMode;
   const more = useDismissibleToolbarMenu();
@@ -659,6 +661,7 @@ export function SideDraftPanel(props: Props) {
           }}>历史</button>
           <button type="button" role="menuitemcheckbox" aria-checked={quick} onClick={() => { setQuickMode(!quick); more.setOpen(false); }}>
             专注 {quick && <Icon name="check" size={14} />}</button>
+          {props.onTransferAll && <button type="button" role="menuitem" disabled={busy} title="原正文会清空，可以撤回" onClick={() => { more.setOpen(false); props.onTransferAll!(); }}>把正文全部移过来</button>}
           {side && <SideDraftAiMenu scope={scope} side={side} renderMenu={more.open} />}
           <button type="button" role="menuitemcheckbox" disabled={!state || busy} aria-checked={state?.separators ?? false}
             onClick={()=>{
@@ -669,9 +672,9 @@ export function SideDraftPanel(props: Props) {
           </button>
         </div>
       </div>
-      {props.closable && <button type="button" className="icon-button side-draft-return" title="收起侧稿" aria-label="收起侧稿" aria-pressed onClick={closePanel}>
+      <button type="button" className="icon-button side-draft-return" title="收起侧稿" aria-label="收起侧稿" aria-pressed onClick={closePanel}>
         <Icon name="panelRight" size={18} />
-      </button>}
+      </button>
     </header>
     {tabMenu && <ContextActionMenu label="侧稿页签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
       actions={[command("改名",()=>startRename(tabMenu.draft.id)),command("删除…",()=>requestDelete(tabMenu.draft,tabMenu.opener),{danger:true})]}/>}
