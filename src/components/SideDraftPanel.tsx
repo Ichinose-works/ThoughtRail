@@ -38,6 +38,8 @@ interface Props {
   initialQuickMode: boolean;
   /** Moves the whole manuscript into a new side draft. */
   onTransferAll?: () => void;
+  /** The draft it belongs to is out of sight, so nothing may be moved to or from it. */
+  covered?: boolean;
   displayPreferences: EditorDisplayPreferences;
   onTransferUndoChange: (documentId: string, available: boolean) => void;
   onTransferred: (documentId: string, sideName: string) => void;
@@ -212,6 +214,8 @@ export function SideDraftPanel(props: Props) {
 
   async function perform(target: SideScope, action: SideAction, selectAffected = true) {
     if (running.current) { showFailure("上一项侧稿操作正在保存，请稍后再试",target); return; }
+    // What is about to change must be in view, not under an old version of it.
+    setHistory(null);
     const targetKey = sideScopeKey(target);
     const initialExcerptTarget = tabBook.last(targetKey);
     const sourceView = visibleDraftEditor(target.documentId);
@@ -497,6 +501,7 @@ export function SideDraftPanel(props: Props) {
         (step.undo ? cut.restore : cut.cut) === changes);
       if (!record) return;
       record.wanted = !step.undo;
+      setHistory(null);
       const run = cutSteps.current.then(() => replayRef.current(record));
       cutSteps.current = run;
       void trackSideOperation(run);
@@ -602,7 +607,8 @@ export function SideDraftPanel(props: Props) {
       if (current.current.owner?.id === ownerId && !current.current.open) visibleDraftEditor(ownerId)?.focus();
     });
   }
-  return <aside className="side-draft-panel" aria-label="侧稿" onKeyDownCapture={event => {
+  const reading = history?.key === key;
+  return <aside className="side-draft-panel" aria-label="侧稿" inert={props.covered} onKeyDownCapture={event => {
     const keyEvent = event.nativeEvent;
     if (event.defaultPrevented || keyEvent.isComposing || event.key === "Process" ||
         (event.target as HTMLElement).closest('[role="dialog"]')) return;
@@ -633,6 +639,8 @@ export function SideDraftPanel(props: Props) {
       window.dispatchEvent(new CustomEvent("thoughtrail:side-ai-shortcut", {detail:{scope,side,kind:title ? "title" : "polish"}}));
     }
   }}>
+    {/* While its history covers the side draft, nothing underneath can be typed into. */}
+    <div className="side-draft-live" inert={reading}>
     <header className="side-draft-toolbar" aria-label="侧稿工具栏" onWheel={event => {
       if (!event.ctrlKey && !event.shiftKey && !event.deltaX) event.currentTarget.querySelector(".tabs")?.scrollBy({left:event.deltaY});
     }}>
@@ -682,8 +690,6 @@ export function SideDraftPanel(props: Props) {
       setDeletion(null);
       run({kind:"delete",sideId:deletion.draft.id,expectedRevision:deletion.draft.revision},false);
     }}/>}
-    {history?.key === key && <SideDraftHistoryDialog scope={scope} sideId={history.sideId} onClose={()=>setHistory(null)}
-      onRestored={()=>setRefresh(value=>value+1)}/>}
     {error && <div role="alert" className="side-draft-warning">{error}
       {!state && <button onClick={() => setRefresh(n=>n+1)}>重试</button>}</div>}
     {state && displacedSideWrites(scope,state).map(d => <div key={d.id} role="alert" className="side-draft-warning">
@@ -725,5 +731,8 @@ export function SideDraftPanel(props: Props) {
       highlightMatchingSelection={props.highlightMatchingSelection} autoCompletion={props.autoCompletion} />
       : !error && (state ? <button type="button" className="side-draft-empty--create" disabled={busy} onClick={() => run({ kind: "create" })}>在旁边写一份侧稿</button>
         : <p className="side-draft-empty">正在读取侧稿…</p>)}
+    </div>
+    {reading && <SideDraftHistoryDialog scope={scope} sideId={history.sideId} onClose={()=>setHistory(null)}
+      onRestored={()=>setRefresh(value=>value+1)}/>}
   </aside>;
 }

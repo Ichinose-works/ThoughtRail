@@ -2857,8 +2857,9 @@ export function DesktopApp({
   ]);
 
   useEffect(() => {
-    if (!selectedFlowOnly || viewMode !== "flow" || peekOriginRef.current) return;
-    if (selectedFlowDocuments.length === 0) {
+    if (!selectedFlowOnly || peekOriginRef.current) return;
+    // The choice belongs to the flow it was made for, whichever way that was left.
+    if (viewMode !== "flow" || selectedFlowDocuments.length === 0) {
       setSelectedFlowOnly(false);
       return;
     }
@@ -2983,7 +2984,7 @@ export function DesktopApp({
           flowOriginRef.current = activeDocumentId;
           // Back on its tab, a flow stands where it was left; opened afresh, it starts at the draft being written.
           enteringFlowRef.current = resumeFlowRef.current ? null : { from: activeDocumentId, left: flowLeftWithRef.current };
-        } else if (mode !== "flow") { flowLeftWithRef.current = activeDocumentId; setPreviewId(activeDocumentId); setSelectedFlowOnly(false); }
+        } else if (mode !== "flow") { flowLeftWithRef.current = activeDocumentId; setPreviewId(activeDocumentId); }
         setViewMode(mode);
       };
       try {
@@ -5529,9 +5530,11 @@ export function DesktopApp({
     && document.querySelector(viewMode === "flow" ? ".flow-card.is-active .flow-card__meta" : ".workspace .document-meta")
     || document.querySelector(`.sidebar [data-reorder-id="${organizeTargetId}"]`) || document.querySelector(".workspace-menu");
   const closeToolbarWindows = () => { void closeAllWindows().catch(error => setWindowActionError(String(error))); };
-  const documentActionsDisabled = !activeDocument || Boolean(activeDocument.isDraft);
+  // Under a history or the trash the draft is out of sight: no command may act on it.
+  const textCovered = historyVisible || trashOpen;
+  const documentActionsDisabled = !activeDocument || Boolean(activeDocument.isDraft) || textCovered;
   const requestSideTransfer = (undo: boolean) => {
-    if (!activeDocument || !windowLibraryContext?.libraryId) return;
+    if (!activeDocument || textCovered || !windowLibraryContext?.libraryId) return;
     window.dispatchEvent(new CustomEvent("thoughtrail:side-transfer", {
       detail: {documentId: activeDocument.id, libraryId: windowLibraryContext.libraryId, undo}
     }));
@@ -5539,7 +5542,7 @@ export function DesktopApp({
   const sideTransferCommands = [
     {label: "全文移到新侧稿", hint: "原正文会清空，可撤回", icon: "import" as const, disabled: documentActionsDisabled || !documentLeases.ready || !activeDocument?.body,
       run: () => requestSideTransfer(false)},
-    ...(sideTransferUndoAvailable ? [{label: "撤回全文转移", icon: "history" as const, run: () => requestSideTransfer(true)}] : [])
+    ...(sideTransferUndoAvailable ? [{label: "撤回全文转移", icon: "history" as const, disabled: textCovered, run: () => requestSideTransfer(true)}] : [])
   ];
   const insertReference = () => {
     const side = lastSideEditor.current;
@@ -5582,8 +5585,8 @@ export function DesktopApp({
     ...documentCommands.map(item => item.tool === "organize" ? { ...item, words: "整理 分类 系列 类型 续作" } : item.tool === "transfer" ? { ...item, words: "导出 markdown" } : item),
     { label: "导入…", icon: "import", words: "txt markdown word docx 文件夹", run: openToolbarTransfer },
     { label: "插入文件引用…", icon: "link", words: "附件", disabled: documentActionsDisabled, run: insertReference },
-    { label: "在正文中查找", icon: "search", shortcut: "Ctrl+F", disabled: !activeDocument, run: () => dispatchEditorSearchRequest("find") },
-    { label: "在正文中替换", icon: "search", shortcut: "Ctrl+H", disabled: !activeDocument, run: () => dispatchEditorSearchRequest("replace") },
+    { label: "在正文中查找", icon: "search", shortcut: "Ctrl+F", disabled: !activeDocument || textCovered, run: () => dispatchEditorSearchRequest("find") },
+    { label: "在正文中替换", icon: "search", shortcut: "Ctrl+H", disabled: !activeDocument || textCovered, run: () => dispatchEditorSearchRequest("replace") },
     { label: "生成标题", icon: "sparkle", words: "ai 拟题", shortcut: shortcutPreferences.generateTitle, disabled: documentActionsDisabled, run: requestAiTitle },
     { label: "润色", icon: "sparkle", words: "ai", shortcut: shortcutPreferences.polish, disabled: documentActionsDisabled, run: () => void requestPolish() },
     { label: "整理标签", icon: "sparkle", words: "ai 分类", shortcut: shortcutPreferences.organize, disabled: documentActionsDisabled, run: requestAiOrganization },
@@ -5871,7 +5874,7 @@ export function DesktopApp({
         <header ref={toolbar.ref} onContextMenu={event => {
           if (event.defaultPrevented || (event.target as Element).closest(".tab, [role=menu]")) return;
           event.preventDefault(); setToolbarMenu({ x: event.clientX, y: event.clientY });
-        }} inert={historyVisible || trashOpen} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
+        }} inert={textCovered} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
           <button
             type="button"
             className="icon-button"
@@ -6062,7 +6065,7 @@ export function DesktopApp({
             onDismiss={() => setSidebarUndoToastVisible(false)}
           />
         )}
-        {sideTransferToastVisible && (
+        {sideTransferToastVisible && !textCovered && (
           <TrashUndoToast
             message={`全文已移到侧稿《${sideTransferToast.sideName}》，原正文已清空`}
             actionLabel="撤回"
@@ -6083,7 +6086,7 @@ export function DesktopApp({
         )}
 
         {documentLeases.error && <div className="asset-warning" role="alert"><span>{documentLeases.error}</span><button type="button" disabled={documentLeases.pending} onClick={documentLeases.retry}>重试登记</button></div>}
-        <div className="side-draft-workspace" inert={historyVisible || trashOpen}><div className="side-draft-primary">
+        <div className="side-draft-workspace" inert={textCovered}><div className="side-draft-primary">
         {viewMode === "single" ? (
           <>
             {activeDocument && documentLeases.ready ? (
@@ -6202,7 +6205,7 @@ export function DesktopApp({
         width={sideLayout.width} minWidth={sideLayout.minWidth} maxWidth={sideLayout.maxWidth}
         onChange={sideLayout.setWidth}/>}
       {sideVisible && <ExcerptHandle shortcut={shortcutPreferences.collectSideExcerpt} />}
-      <SideDraftPanel open={sideVisible} setOpen={setSideDraftsOpen} libraryId={windowLibraryContext?.libraryId}
+      <SideDraftPanel covered={textCovered} open={sideVisible} setOpen={setSideDraftsOpen} libraryId={windowLibraryContext?.libraryId}
           onTransferAll={documentActionsDisabled || !activeDocument?.body ? undefined : () => requestSideTransfer(false)}
           initialQuickMode={!!quickIdeaMode} displayPreferences={editorDisplayPreferences}
           onTransferUndoChange={onTransferUndoChange} onTransferred={onSideTransferred}

@@ -7,6 +7,8 @@
 .side-draft-workspace { position: relative; }
 .side-draft-primary { flex-direction: column; }
 .side-draft-panel {
+  /* Its history covers this column, not the draft beside it. */
+  position: relative;
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -51,3 +53,5 @@
 .ask-dialog.side-draft-delete { margin: auto; }
 .ask-dialog.side-draft-delete:not([open]) { display: none; }
 .side-draft-delete::backdrop { background: rgb(23 26 36 / 46%); }
+
+.side-draft-live { display: contents; }
