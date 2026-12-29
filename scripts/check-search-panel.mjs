@@ -59,7 +59,7 @@ try {
 
   const handle = page.getByRole("button", { name: "移动搜索面板", exact: true });
   const drag = await handle.boundingBox();
-  await page.mouse.move(drag.x + 30, drag.y + 12); await page.mouse.down();
+  await page.mouse.move(drag.x + drag.width / 2, drag.y + 12); await page.mouse.down();
   await page.mouse.move(350, 410, { steps: 8 }); await page.mouse.up(); await settle();
   const moved = await box(); assert(moved.x < 400 && moved.y > 300);
   await page.getByRole("button", { name: "关闭搜索", exact: true }).click(); await open();
@@ -123,7 +123,7 @@ try {
   const total = page.locator(".flow-search-panel__count");
   const line = page.locator(".flow-card .cm-line").first();
   await line.click({ position: { x: (await line.boundingBox()).width - 6, y: 6 } }); await settle();
-  assert((await total.textContent()).startsWith("共 ")); assert.equal(await hits.count(), 0);
+  assert((await total.textContent()).match(/^\d+ 处/)); assert.equal(await hits.count(), 0);
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).press("Enter"); await settle(); await page.waitForTimeout(250);
   assert((await total.textContent()).startsWith("1 / ")); assert.equal(await hits.count(), 1);
   assert.equal(await bodies(), untouched);
@@ -150,7 +150,7 @@ try {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await settle(); await page.waitForTimeout(300);
-  assert((await total.textContent()).startsWith("共 ")); assert.equal(await selected(), before);
+  assert((await total.textContent()).match(/^\d+ 处/)); assert.equal(await selected(), before);
   // The mark belongs to the current search only.
   await page.getByRole("searchbox", { name: "搜索当前一图流" }).fill("need"); await settle();
   assert.equal(await hits.count(), 0);
@@ -168,7 +168,7 @@ try {
   assert.equal(await page.evaluate(() => window.searchFixture.plans.at(-1).length), 1);
   await page.evaluate(() => window.searchFixture.fail());
   assert((await panel.textContent()).includes("整批未写入")); assert((await bodyText()).includes("needle"));
-  await page.getByRole("radio", { name: "当前一图流全部（30）", exact: true }).check();
+  await page.getByRole("combobox", { name: "查找范围" }).selectOption({ label: "全部 30 篇" });
   page.once("dialog", dialog => dialog.accept());
   await panel.getByRole("button", { name: "全部替换", exact: true }).click();
   assert.equal(await page.evaluate(() => window.searchFixture.plans.at(-1).length), 30);

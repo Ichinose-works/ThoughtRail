@@ -11,6 +11,8 @@ import { resolveEditorReveal } from "../utils/library";
 import { abandonSearchJump, isSearchTarget, landSearchHit, unmarkSearchHit } from "../searchHit";
 import { estimateDocumentHeight } from "../data/mock";
 import { DocumentLabels } from "./DocumentLabels";
+import { command, ContextActionMenu } from "./ContextActionMenu";
+import { Icon } from "./Icon";
 import { usePointerDocumentReorder } from "../hooks/usePointerDocumentReorder";
 import type {
   DocumentSortMode,
@@ -80,12 +82,9 @@ interface FlowViewProps {
   onChange: (documentId: string, body: string) => void;
   sortMode?: DocumentSortMode;
   manualSortingAvailable?: boolean;
-  manualSortSelectable?: boolean;
   reorderBusy?: boolean;
   reorderModeActive?: boolean;
   sortError?: string | null;
-  onSortModeChange?: (sortMode: DocumentSortMode) => void;
-  onReorderModeChange?: (active: boolean) => void;
   onReorder?: (
     draggedDocumentId: string,
     targetDocumentId: string,
@@ -104,21 +103,39 @@ interface FlowViewProps {
 
 const FLOW_CARD_GAP = 12;
 
-interface FlowRangeTitleProps {
-  position?: number;
-  count?: number;
-  name: string;
+export const FLOW_SORT_LABELS: Record<DocumentSortMode, string> = {
+  manual: "手动顺序", updated: "最近修改", created: "创建时间", title: "标题"
+};
+
+export interface FlowSorting {
+  mode: DocumentSortMode;
+  /** Whether the manual order can be shown, and whether it can be changed here. */
+  manualSelectable: boolean;
+  manualAvailable: boolean;
+  reordering: boolean;
+  busy: boolean;
+  onChange: (mode: DocumentSortMode) => void;
+  onReorderingChange: (active: boolean) => void;
 }
 
-export function FlowRangeTitle({ name, position = 0, count = 0 }: FlowRangeTitleProps) {
+/** Names what the flow shows; its order is set where the name is. */
+export function FlowRangeTitle({ name, position = 0, count = 0, sorting }: { name: string; position?: number; count?: number; sorting?: FlowSorting }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <div
-      className="flow-range-title"
-      aria-label={`当前一图流范围：${name}`}
-      title={name}
-    >
-      <strong>{name}</strong>
-      {count > 0 && <span>{position > 0 ? `第 ${position} / ${count} 篇` : `${count} 篇`}</span>}
+    <div className="flow-range-title" aria-label={`当前一图流范围：${name}`}>
+      {sorting ? <button ref={trigger} type="button" aria-haspopup="menu" aria-expanded={!!menu} disabled={sorting.busy}
+        title={`${name} · ${FLOW_SORT_LABELS[sorting.mode]}`} onClick={() => {
+          const bounds = trigger.current!.getBoundingClientRect();
+          setMenu({ x: bounds.left, y: bounds.bottom + 4 });
+        }}><strong>{name}</strong><Icon name="chevronDown" size={12} /></button> : <strong title={name}>{name}</strong>}
+      {count > 0 && <span>{position > 0 ? `${position} / ${count}` : `${count} 篇`}</span>}
+      {sorting?.reordering && <button type="button" className="flow-range-title__done" onClick={() => sorting.onReorderingChange(false)}>完成排序</button>}
+      {menu && sorting && createPortal(<ContextActionMenu label="一图流排序方式" position={menu} onClose={() => setMenu(null)} actions={[
+        ...(Object.keys(FLOW_SORT_LABELS) as DocumentSortMode[]).map(mode => command(FLOW_SORT_LABELS[mode], () => sorting.onChange(mode),
+          { radio: true, checked: mode === sorting.mode, disabled: mode === "manual" && !sorting.manualSelectable })),
+        !sorting.reordering && command("拖动调整顺序", () => sorting.onReorderingChange(true), { disabled: !sorting.manualAvailable })
+      ]} />, trigger.current?.closest(".app-shell") ?? document.body)}
     </div>
   );
 }
@@ -156,12 +173,9 @@ export function FlowView({
   onChange,
   sortMode = "manual",
   manualSortingAvailable = false,
-  manualSortSelectable = manualSortingAvailable,
   reorderBusy = false,
   reorderModeActive = false,
   sortError = null,
-  onSortModeChange,
-  onReorderModeChange,
   onReorder,
   emptyState,
   onViewStateChange,
@@ -764,6 +778,7 @@ export function FlowView({
                           />
                         </div>
                         <DocumentLabels className="flow-card__meta" document={document}
+                          wordCount={wordCountVisible ? documentWordCounts.get(document.id) ?? 0 : undefined}
                           onOpenHistory={onOpenHistory && (() => onOpenHistory(document.id))} onOrganize={onOrganize && (() => onOrganize(document.id))} />
                       </header>
                       <MarkdownEditor
@@ -785,7 +800,6 @@ export function FlowView({
                         compact
                         ariaLabel={`${title} 正文`}
                       />
-                      {wordCountVisible && <div className="flow-card__word-count">{(documentWordCounts.get(document.id) ?? 0).toLocaleString()} 字</div>}
                     </article>
                   );
                 })}
@@ -863,38 +877,7 @@ export function FlowView({
       <footer className="flow-statusbar" aria-label="一图流状态">
         {persistent && <SaveStatusIndicator status={saveStatus} />}
         {(alwaysShowDocumentPath || temporaryDraftIndicator) && temporaryDraftPath && <span className="temporary-draft-path" title={temporaryDraftPath}>{temporaryDraftPath}</span>}
-        {onSortModeChange && (
-          <div className="flow-statusbar__controls">
-            <label>
-              <span>排序</span>
-              <select
-                value={sortMode}
-                aria-label="一图流排序方式"
-                disabled={reorderBusy}
-                onChange={(event) =>
-                  onSortModeChange(event.target.value as DocumentSortMode)
-                }
-              >
-                <option value="manual" disabled={!manualSortSelectable}>手动顺序</option>
-                <option value="updated">最近修改</option>
-                <option value="created">创建时间</option>
-                <option value="title">标题</option>
-              </select>
-            </label>
-            {onReorderModeChange && (
-              <button
-                type="button"
-                className={`flow-reorder-toggle${reorderModeActive ? " is-active" : ""}`}
-                disabled={!manualSortingAvailable || reorderBusy}
-                aria-pressed={reorderModeActive}
-                onClick={() => onReorderModeChange(!reorderModeActive)}
-              >
-                {reorderModeActive ? "完成排序" : "调整顺序"}
-              </button>
-            )}
-            {sortError && <span className="flow-statusbar__note is-error" role="alert">{sortError}</span>}
-          </div>
-        )}
+        {sortError && <span className="flow-statusbar__note is-error" role="alert">{sortError}</span>}
         {wordCountVisible && <span className="flow-statusbar__summary editor-word-count">共 {totalWords.toLocaleString()} 字</span>}
       </footer>
     </main>

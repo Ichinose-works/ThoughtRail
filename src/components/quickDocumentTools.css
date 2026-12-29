@@ -1,18 +1,11 @@
 .quick-ai-menu-anchor { position: absolute; }
 .quick-ai-menu-anchor:not(:has([role=menu])) { display: none; }
 
-.flow-view.flow-view--quick-pair, .flow-view--quick-pair .flow-scroll { background: var(--editor-background); }
 .flow-view--quick-pair .flow-stage { grid-template-columns: minmax(0, 1fr); }
-.flow-view--quick-pair .overview-rail,
-.flow-view--quick-pair .flow-statusbar__controls { display: none; }
+.flow-view--quick-pair .overview-rail{ display: none; }
 .flow-view--quick-pair .flow-canvas { width: 100%; }
 .flow-view--quick-pair .flow-scroll { padding-inline-end: 0; }
-.flow-view--quick-pair .flow-card, .flow-view--quick-pair .flow-card.is-active {
-  padding: 10px clamp(12px, 3vw, 28px);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
+.flow-view--quick-pair .flow-card { padding: 10px clamp(12px, 3vw, 28px); background: none; }
 .flow-view--quick-pair .flow-card__header { margin-bottom: 3px; }
 .flow-view--quick-pair .flow-card__header h2 { font-size: 1rem; }
 .quick-pair-divider {

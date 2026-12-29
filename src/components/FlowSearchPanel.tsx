@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FloatingSearchPanel } from "./FloatingSearchPanel";
+import { Icon } from "./Icon";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import type { ThoughtDocument } from "../types";
-import { resetSearchHit, sameMatch, searchStepBase, seekSearchHit, shownSearchHit, subscribeSearchHit, unmarkSearchHit } from "../searchHit";
+import { markSearchMatches, resetSearchHit, sameMatch, searchStepBase, seekSearchHit, shownSearchHit, subscribeSearchHit, unmarkSearchHit } from "../searchHit";
 import { captureDocumentSearchSelection, clearExpectedSearchReplacement, expectSelectionSearchReplacement,
   listenSelectionSearch, type SearchSelectionRange } from "../selectionSearch";
 import {
@@ -24,6 +25,7 @@ interface FlowSearchPanelProps {
   onClose: () => void;
   onReplaceExpandedChange: (expanded: boolean) => void;
   onReveal: (match: FlowSearchMatch) => void;
+  onHitsChange?: (documentIds: string[]) => void;
   onReplaceAll: (
     replacements: readonly FlowReplacePlanItem[],
     matchCount: number
@@ -43,6 +45,7 @@ export function FlowSearchPanel({
   onClose,
   onReplaceExpandedChange,
   onReveal,
+  onHitsChange,
   onReplaceAll
 }: FlowSearchPanelProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -80,6 +83,14 @@ export function FlowSearchPanel({
     [caseSensitive, documents, includedDocumentIds, query, replacement, scope, selectionScope]
   );
 
+  const hitDocumentIds = useMemo(() => [...new Set(preview.matches.map(match => match.documentId))], [preview.matches]);
+  // Every match is marked in the cards on screen, and the overview shows which documents have any.
+  useEffect(() => {
+    onHitsChange?.(open ? hitDocumentIds : []);
+    markSearchMatches(open ? preview.matches : []);
+  }, [open, preview.matches]);
+  useEffect(() => () => { markSearchMatches([]); onHitsChange?.([]); }, []);
+
   const currentMatchIndex = useMemo(() => hit ? preview.matches.findIndex(match => sameMatch(match, hit)) : -1, [hit, preview.matches]);
   useEffect(() => { if (hit && currentMatchIndex < 0) unmarkSearchHit(); }, [hit, currentMatchIndex]);
 
@@ -99,6 +110,23 @@ export function FlowSearchPanel({
     if (!open) return;
     setSelectionScope(current => current && current.documentId !== activeDocumentId ? { ...current, range: null } : current);
   }, [activeDocumentId, open]);
+  const takeRange = () => {
+    const documentId = activeIdRef.current;
+    const range = documentId ? captureDocumentSearchSelection(documentId).range : null;
+    if (documentId && range) setSelectionScope({ documentId, range });
+  };
+  // Without a range, the next passage the author selects in a card becomes it. A range lost to an
+  // outside change is not replaced by whatever the editor still has selected.
+  const awaitingRange = open && scope === "text" && !selectionScope?.range;
+  useEffect(() => {
+    if (!awaitingRange) return;
+    const capture = (event: Event) => {
+      if ((event.target as Element | null)?.closest?.(".flow-card")) requestAnimationFrame(takeRange);
+    };
+    window.addEventListener("pointerup", capture);
+    window.addEventListener("keyup", capture);
+    return () => { window.removeEventListener("pointerup", capture); window.removeEventListener("keyup", capture); };
+  }, [awaitingRange]);
 
   useEffect(() => {
     if (!open || !focusRequest) return;
@@ -114,6 +142,7 @@ export function FlowSearchPanel({
 
   function chooseScope(next: typeof scope) {
     setScope(next);
+    if (next === "text" && !selectionScope?.range) takeRange();
     resetSearchHit();
   }
 
@@ -140,7 +169,7 @@ export function FlowSearchPanel({
     if (preview.replacements.length === 0 || busy) return;
     const replacementCount = preview.replacements.reduce((total, item) => total + item.matchCount, 0);
     const accepted = window.confirm(
-      `将在当前一图流范围内替换 ${replacementCount} 处，影响 ${preview.affectedDocumentCount} 篇文档。\n\n每篇原文都会先写入正文历史；整批失败时不会保留部分修改。是否继续？`
+      `替换 ${replacementCount} 处，影响 ${preview.affectedDocumentCount} 篇。\n\n原文会先存入历史。`
     );
     if (!accepted) return;
     if (scope === "text") for (const item of preview.replacements) {
@@ -168,14 +197,13 @@ export function FlowSearchPanel({
       aria-label="一图流搜索替换"
     >
       <div className="flow-search-panel__query">
-        <span className="search-field-label" aria-hidden="true">查找</span>
         <input
           ref={searchInputRef}
           type="search"
           autoComplete="off"
           value={query}
           aria-label="搜索当前一图流"
-          placeholder="搜索当前一图流"
+          placeholder="查找"
           onChange={(event) => {
             setQuery(event.target.value);
             resetSearchHit();
@@ -187,17 +215,25 @@ export function FlowSearchPanel({
             }
           }}
         />
-        <button type="button" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(-1)}>
-          上一个
-        </button>
-        <button type="button" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(1)}>
-          下一个
-        </button>
+        <label className="search-toggle" title="区分大小写"><input type="checkbox" checked={caseSensitive}
+          onChange={(event) => { setCaseSensitive(event.target.checked); resetSearchHit(); }} /><b aria-hidden="true">Aa</b><span>区分大小写</span></label>
+        <select aria-label="查找范围" value={scope} onChange={event => chooseScope(event.target.value as typeof scope)}>
+          <option value="all">全部 {documents.length} 篇</option>
+          <option value="selected" disabled={selectedIdsInFlow.length === 0}>选中 {selectedIdsInFlow.length} 篇</option>
+          <option value="text">仅选区</option>
+        </select>
+        <span className="flow-search-panel__count" role="status">
+          {scope === "text" && !selectionScope?.range ? "在正文里选中一段"
+            : scope === "selected" && selectedIdsInFlow.length === 0 ? "没有选中文档" : !query ? ""
+            : preview.matches.length === 0 ? "没有匹配"
+            : `${currentMatchIndex < 0 ? `${preview.matchCount} 处` : `${currentMatchIndex + 1} / ${preview.matchCount}`} · ${hitDocumentIds.length} 篇`}
+        </span>
+        <button type="button" className="icon-button" aria-label="上一个" title="上一个（Shift+Enter）" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(-1)}><Icon name="arrowUp" /></button>
+        <button type="button" className="icon-button" aria-label="下一个" title="下一个（Enter）" disabled={preview.matches.length === 0} onClick={() => revealRelativeMatch(1)}><Icon name="arrowDown" /></button>
       </div>
 
       {replaceExpanded && (
         <div className="flow-search-panel__replace">
-          <span className="search-field-label" aria-hidden="true">替换</span>
           <input
             ref={replaceInputRef}
             autoComplete="off"
@@ -211,51 +247,10 @@ export function FlowSearchPanel({
             disabled={preview.replacements.length === 0 || busy}
             onClick={requestReplaceAll}
           >
-            {busy ? "正在安全替换…" : "全部替换"}
+            {busy ? "正在替换…" : "全部替换"}
           </button>
         </div>
       )}
-      <div className="flow-search-panel__scope" role="radiogroup" aria-label="查找范围">
-        <span className="search-field-label" aria-hidden="true">范围</span>
-        <label><input type="radio" name="flow-search-scope" checked={scope === "text"}
-          disabled={scope !== "text" && !selectionScope?.range} onChange={() => chooseScope("text")} />仅选区{selectionScope?.range || scope === "text" ? "（当前卡片）" : "（选好再打开）"}</label>
-        <label>
-          <input
-            type="radio"
-            name="flow-search-scope"
-            checked={scope === "selected"}
-            disabled={selectedIdsInFlow.length === 0}
-            onChange={() => chooseScope("selected")}
-          />
-          仅选中文档（{selectedIdsInFlow.length}）
-        </label>
-        <label>
-          <input
-            type="radio"
-            name="flow-search-scope"
-            checked={scope === "all"}
-            onChange={() => chooseScope("all")}
-          />
-          当前一图流全部（{documents.length}）
-        </label>
-      </div>
-      <div className="flow-search-panel__options">
-        <label>
-          <input
-            type="checkbox"
-            checked={caseSensitive}
-            onChange={(event) => { setCaseSensitive(event.target.checked); resetSearchHit(); }}
-          />
-          区分大小写
-        </label>
-        <span className="flow-search-panel__count" role="status">
-          {scope === "text" && !selectionScope?.range ? "选区已失效，请重新选择后打开查找"
-            : scope === "selected" && selectedIdsInFlow.length === 0 ? "没有选中文档" : !query ? "请输入查找内容"
-            : preview.matches.length === 0 ? "没有匹配"
-            : `${currentMatchIndex < 0 ? "共" : `${currentMatchIndex + 1} /`} ${preview.matchCount} 处 · ${new Set(preview.matches.map(match => match.documentId)).size} 篇`}
-        </span>
-      </div>
-
       {error ? <div className="flow-search-panel__message is-error" role="alert">{error}</div>
         : <OperationNotice notice={notice} className="flow-search-panel__message" />}
     </section>

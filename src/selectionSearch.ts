@@ -26,6 +26,11 @@ export const selectionSearchState = StateField.define<SelectionSearchState>({
     if (!searchPanelOpen(tr.startState) && searchPanelOpen(tr.state)) {
       next = { enabled: false, range: selectionRange(tr.startState) };
     } else if (searchPanelOpen(tr.startState) && !searchPanelOpen(tr.state)) next = empty;
+    // A passage the author selects while the panel is open becomes the range; stepping through matches does not.
+    if (tr.selection && searchPanelOpen(tr.state) && tr.isUserEvent("select") && !tr.isUserEvent("select.search") && (!next.enabled || !next.range)) {
+      const range = selectionRange(tr.state);
+      if (range) next = { ...next, range };
+    }
     for (const effect of tr.effects) {
       if (effect.is(captureSearchSelection)) next = { enabled: false, range: selectionRange(tr.startState) };
       if (effect.is(enableSelectionSearch)) next = { ...next, enabled: effect.value };

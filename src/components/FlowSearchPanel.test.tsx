@@ -27,6 +27,12 @@ async function type(label: string, value: string) {
     element.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+const scope = () => document.querySelector<HTMLSelectElement>("select[aria-label='查找范围']")!;
+const setScope = (value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(scope(), value);
+  scope().dispatchEvent(new Event("change", { bubbles: true }));
+});
+const named = (name: string) => [...document.querySelectorAll("button")].find(el => (el.ariaLabel ?? el.textContent) === name)!;
 let choose: (indexes: number[]) => Promise<void>;
 let rewrite: (index: number, body: string) => Promise<void>;
 async function mount(open = true, replace = true, bodies?: string[]) {
@@ -60,8 +66,8 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     const panel = document.querySelector(".floating-search-panel")!;
     expect(panel.parentElement?.className).toBe("app-shell");
     expect(document.querySelector(".flow-scroll .floating-search-panel")).toBeNull();
-    expect(panel.textContent).toContain("仅选中文档（1）");
-    expect(panel.textContent).toContain("当前一图流全部（3）");
+    expect([...scope().options].map(option => option.textContent)).toEqual(["全部 3 篇", "选中 1 篇", "仅选区"]);
+    expect(scope().value).toBe("selected");
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.querySelectorAll(".floating-search-panel")).toHaveLength(1);
   });
@@ -100,7 +106,7 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     const button = [...document.querySelectorAll("button")].find(el => el.textContent === "全部替换")!;
     await click(button); expect(view.replaceAll).not.toHaveBeenCalled();
     expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("替换 2 处，影响 1 篇"));
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("整批失败时不会保留部分修改"));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("原文会先存入历史"));
     confirm.mockReturnValue(true); await click(button);
     expect(view.replaceAll).toHaveBeenCalledExactlyOnceWith([{
       documentId: view.documents[0].id, expectedBody: "中文 needle 0 needle", newBody: "中文 $& 0 $&", matchCount: 2
@@ -117,50 +123,49 @@ describe("FlowSearchPanel in the shared floating shell", () => {
   it("starts at the first match, and starts over when the range changes", async () => {
     const view = await mount(); await type("搜索当前一图流", "needle");
     const count = () => document.querySelector(".flow-search-panel__count")!.textContent;
-    const button = (name: string) => [...document.querySelectorAll("button")].find(el => el.textContent === name)!;
-    expect(count()).toBe("共 2 处 · 1 篇");
-    await click(button("下一个"));
+    expect(count()).toBe("2 处 · 1 篇");
+    await click(named("下一个"));
     expect(view.reveal.mock.lastCall![0]).toMatchObject({ documentId: view.documents[0].id, anchor: 3 });
-    expect(count()).toBe("1 / 2 处 · 1 篇");
-    await click(button("下一个"));
+    expect(count()).toBe("1 / 2 · 1 篇");
+    await click(named("下一个"));
     expect(view.reveal.mock.lastCall![0]).toMatchObject({ documentId: view.documents[0].id, anchor: 12 });
-    await click([...document.querySelectorAll("label")].find(label => label.textContent?.includes("当前一图流全部"))!.querySelector("input")!);
-    expect(count()).toBe("共 6 处 · 3 篇");
-    await click(button("上一个"));
+    await setScope("all");
+    expect(count()).toBe("6 处 · 3 篇");
+    await click(named("上一个"));
     expect(view.reveal.mock.lastCall![0]).toMatchObject({ documentId: view.documents[2].id, anchor: 12 });
-    expect(count()).toBe("6 / 6 处 · 3 篇");
+    expect(count()).toBe("6 / 6 · 3 篇");
   });
   it("keeps the number, the match and the next step together while the range or the text changes", async () => {
     const view = await mount(true, true, ["甲 needle needle", "乙 needle", "丙 needle"]);
     await choose([2]); await type("搜索当前一图流", "needle");
     const count = () => document.querySelector(".flow-search-panel__count")!.textContent;
     const step = async (name: string) => {
-      await click([...document.querySelectorAll("button")].find(el => el.textContent === name)!);
+      await click(named(name));
       const { documentId, anchor } = view.reveal.mock.lastCall![0];
       return [view.documents.findIndex(doc => doc.id === documentId), anchor];
     };
     expect(await step("下一个")).toEqual([2, 2]);
-    expect(count()).toBe("1 / 1 处 · 1 篇");
+    expect(count()).toBe("1 / 1 · 1 篇");
     await choose([0, 2]);
-    expect(count()).toBe("3 / 3 处 · 2 篇");
+    expect(count()).toBe("3 / 3 · 2 篇");
     expect(await step("下一个")).toEqual([0, 2]);
-    expect(count()).toBe("1 / 3 处 · 2 篇");
+    expect(count()).toBe("1 / 3 · 2 篇");
     // Correct that match by hand: the next step is the one after it, not the one after that.
     await rewrite(0, "甲 修正 needle");
-    expect(count()).toBe("共 2 处 · 2 篇");
+    expect(count()).toBe("2 处 · 2 篇");
     expect(await step("下一个")).toEqual([0, 5]);
     // The document being read leaves the range: go on from there in either direction.
     await choose([1, 2]);
-    expect(count()).toBe("共 2 处 · 2 篇");
+    expect(count()).toBe("2 处 · 2 篇");
     expect(await step("上一个")).toEqual([2, 2]);
     await choose([0, 1]);
     expect(await step("上一个")).toEqual([1, 2]);
     // Out of the range and back in: it is a result again, but no longer the one marked in the text.
-    expect(count()).toBe("2 / 2 处 · 2 篇");
+    expect(count()).toBe("2 / 2 · 2 篇");
     await choose([0]);
-    expect(count()).toBe("共 1 处 · 1 篇");
+    expect(count()).toBe("1 处 · 1 篇");
     await choose([0, 1]);
-    expect(count()).toBe("共 2 处 · 2 篇");
+    expect(count()).toBe("2 处 · 2 篇");
     expect(await step("下一个")).toEqual([0, 5]);
     await choose([]);
     expect(count()).toBe("没有选中文档");
@@ -169,27 +174,26 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     const view = await mount(true, true, ["needle needle needle", "", ""]); await type("搜索当前一图流", "needle");
     const state = () => [document.querySelector(".flow-search-panel__count")!.textContent,
       view.flow.editor.dom.querySelectorAll(".cm-searchMatch-selected").length];
-    const next = () => click([...document.querySelectorAll("button")].find(el => el.textContent === "下一个")!);
+    const next = () => click(named("下一个"));
     await next();
-    expect(state()).toEqual(["1 / 3 处 · 1 篇", 1]);
+    expect(state()).toEqual(["1 / 3 · 1 篇", 1]);
     // The author scrolls while the card is still being laid out.
     view.flow.lands = false; await next();
-    expect(state()).toEqual(["1 / 3 处 · 1 篇", 1]);
+    expect(state()).toEqual(["1 / 3 · 1 篇", 1]);
     view.flow.lands = true; await next();
     expect(view.reveal.mock.lastCall![0].anchor).toBe(7);
-    expect(state()).toEqual(["2 / 3 处 · 1 篇", 1]);
+    expect(state()).toEqual(["2 / 3 · 1 篇", 1]);
     // Something else moves the selection, such as a hit opened from the sidebar.
     await act(async () => view.flow.editor.dispatch({ selection: { anchor: 0 } }));
-    expect(state()).toEqual(["共 3 处 · 1 篇", 0]);
+    expect(state()).toEqual(["3 处 · 1 篇", 0]);
     await next();
-    expect(state()).toEqual(["3 / 3 处 · 1 篇", 1]);
+    expect(state()).toEqual(["3 / 3 · 1 篇", 1]);
     await act(async () => view.flow.editor.destroy());
-    expect(state()[0]).toBe("共 3 处 · 1 篇");
+    expect(state()[0]).toBe("3 处 · 1 篇");
   });
   it("counts matches across documents but reports only the submitted replacement plan", async () => {
     const view = await mount(true, true, ["needle needle", "NEEDLE NEEDLE", "needle needle"]);
-    const all = [...document.querySelectorAll("label")].find(label => label.textContent?.includes("当前一图流全部"))!.querySelector("input")!;
-    await click(all);
+    await setScope("all");
     await type("搜索当前一图流", "needle"); await type("替换为", "needle");
     expect(document.querySelector(".flow-search-panel")!.textContent).toContain("6 处 · 3 篇");
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);

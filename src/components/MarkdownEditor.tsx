@@ -10,6 +10,7 @@ import { isolateHistory } from "@codemirror/commands";
 import { hiddenFormat } from "../hiddenFormat";
 import { EditorView, keymap, panels } from "@codemirror/view";
 import { FloatingSearchPanel } from "./FloatingSearchPanel";
+import { Icon } from "./Icon";
 import { enableSelectionSearch, externalSearchDocumentUpdate, publishSelectionSearch,
   registerSelectionSearchEditor, selectionSearchExtension, selectionSearchState,
   type SelectionSearchState } from "../selectionSearch";
@@ -247,7 +248,7 @@ export function MarkdownEditor({
   autoCompletion = true
 }: MarkdownEditorProps) {
   const value = storedValue.includes("\r") ? storedValue.replace(/\r\n?/g, "\n") : storedValue;
-  const [searchFeedback, setSearchFeedback] = useState("请输入查找内容");
+  const [searchFeedback, setSearchFeedback] = useState("");
   const [replacementFeedback, setReplacementFeedback] = useState("");
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -433,11 +434,14 @@ export function MarkdownEditor({
             if (searchPanelOpen(update.state)) {
               try { setSearchFeedback(editorSearchFeedback(update.state)); }
               catch { setSearchFeedback("查询执行失败，请检查查询内容"); }
+              // The result of a replacement stands until the author searches, moves on or edits.
+              if ((update.docChanged || update.selectionSet) && !update.transactions.some(transaction => transaction.isUserEvent("input.replace")))
+                setReplacementFeedback("");
               for (const transaction of update.transactions) {
                 if (!transaction.isUserEvent("input.replace")) continue;
                 let count = 0;
                 transaction.changes.iterChanges(() => ++count, true);
-                setReplacementFeedback(count ? `已替换 ${count} 处` : "未替换内容，已定位下一处匹配");
+                setReplacementFeedback(count ? `已替换 ${count} 处` : "已定位，再按一次替换");
               }
             }
           }
@@ -586,8 +590,18 @@ export function MarkdownEditor({
         if (view.state.doc === before) setReplacementFeedback("已替换 0 处");
       } catch { setReplacementFeedback("替换执行失败，正文请以当前显示为准"); }
     };
+    // CodeMirror reads its fields on keyup, which pasting and some input methods never send.
+    const commit = (event: Event) => {
+      if (!(event as InputEvent).isComposing) event.target?.dispatchEvent(new KeyboardEvent("keyup"));
+    };
     searchContainer.addEventListener("click", handleReplace, true);
-    return () => searchContainer.removeEventListener("click", handleReplace, true);
+    searchContainer.addEventListener("input", commit);
+    searchContainer.addEventListener("compositionend", commit);
+    return () => {
+      searchContainer.removeEventListener("click", handleReplace, true);
+      searchContainer.removeEventListener("input", commit);
+      searchContainer.removeEventListener("compositionend", commit);
+    };
   }, [searchContainer]);
 
   function focusSearchField() {
@@ -595,6 +609,8 @@ export function MarkdownEditor({
     // Nothing to replace yet: start with what to look for, or the replacement gets typed first.
     const name = searchFocusActionRef.current === "replace" && getSearchQuery(viewRef.current.state).search ? "replace" : "search";
     for (const input of searchContainer.querySelectorAll<HTMLInputElement>("input")) input.autocomplete = "off";
+    // The controls are drawn as symbols; their names move into tooltips.
+    for (const control of searchContainer.querySelectorAll<HTMLElement>("label, .cm-button")) control.title ||= control.textContent ?? "";
     const field = searchContainer.querySelector<HTMLInputElement>(`input[name='${name}']`);
     field?.focus();
     field?.select();
@@ -653,15 +669,12 @@ export function MarkdownEditor({
         view.focus();
       }}
     >
-      <span className="search-field-label search-field-label--find" aria-hidden="true">查找</span>
-      <span className="search-field-label search-field-label--replace" aria-hidden="true">替换</span>
-      <p className="search-feedback" role="status">{searchFeedback}</p>
-      {replacementFeedback && <p className="search-feedback" role="status">{replacementFeedback}</p>}
-      <label className="selection-search-option" title={selectionScope.range ? undefined : "先选中一段正文，再打开查找"}><input type="checkbox" checked={selectionScope.enabled}
+      <label className="search-toggle selection-search-option" title="仅选区"><input type="checkbox" checked={selectionScope.enabled}
         disabled={!selectionScope.enabled && !selectionScope.range}
-        onChange={event => viewRef.current?.dispatch({ effects: enableSelectionSearch.of(event.target.checked) })} />仅选区{!selectionScope.enabled && !selectionScope.range && "（选好再打开）"}
-        {selectionScope.enabled && !selectionScope.range && <span>选区已失效，请重新选择后打开查找</span>}
-      </label>
+        onChange={event => viewRef.current?.dispatch({ effects: enableSelectionSearch.of(event.target.checked) })} /><Icon name="selection" /><span>仅选区</span></label>
+      <span className="search-break" />
+      <p className={`search-feedback${/^\d|^没有|^$/u.test(searchFeedback) ? " is-count" : ""}`} role="status">{searchFeedback}</p>
+      <p className="search-feedback" role="status">{replacementFeedback}</p>
     </FloatingSearchPanel>}
     </>
   );

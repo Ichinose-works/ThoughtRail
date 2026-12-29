@@ -24,8 +24,8 @@ try {
   for (const mode of ["single", "quick", "flow"]) {
     await page.evaluate(mode => window.searchProbe.reset(mode), mode); await frames();
     await page.evaluate(() => { const view = window.searchProbe.view(); view.dispatch({ selection: { anchor: 14, head: 7 } }); view.focus(); window.searchProbe.open(); }); await frames();
-    const scope = mode === "flow" ? page.getByRole("radio", { name: "仅选区（当前卡片）" }) : page.getByRole("checkbox", { name: "仅选区", exact: true });
-    await scope.check();
+    if (mode === "flow") await page.getByRole("combobox", { name: "查找范围" }).selectOption({ label: "仅选区" });
+    else await page.getByRole("checkbox", { name: "仅选区", exact: true }).check();
     const find = mode === "flow" ? page.getByRole("searchbox", { name: "搜索当前一图流" }) : page.locator(".single-search-content input[name=search]");
     const replace = mode === "flow" ? page.getByRole("textbox", { name: "替换为" }) : page.locator(".single-search-content input[name=replace]");
     await find.fill("cat"); await replace.fill("dogs");
@@ -39,7 +39,7 @@ try {
     await panel.getByRole("button", { name: "全部替换", exact: true }).click(); await frames();
     assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].body), "cat xx X X yy cat");
     await page.evaluate(() => window.searchProbe.external()); await frames();
-    assert.ok((await panel.textContent()).includes("选区已失效"));
+    assert.ok((await panel.textContent()).includes(mode === "flow" ? "在正文里选中一段" : "选区已失效"));
     await find.fill("cat");
     const button = panel.getByRole("button", { name: "全部替换", exact: true });
     if (await button.isEnabled()) await button.click();

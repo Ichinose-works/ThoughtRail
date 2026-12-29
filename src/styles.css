@@ -2058,8 +2058,6 @@ kbd {
   background: var(--editor-background);
 }
 
-.app-shell[data-view="flow"]:not(.app-shell--quick) .workspace-toolbar { background: var(--editor-canvas); }
-
 /* The bar has no rule of its own. One fades in once text has scrolled underneath. */
 .workspace, .side-draft-panel { timeline-scope: --page-scroll; }
 :is(.workspace, .side-draft-panel) :is(.single-view, .flow-scroll) { scroll-timeline: --page-scroll block; }
@@ -2344,26 +2342,30 @@ kbd {
   display: flex;
   min-width: min(88px, 20%);
   flex: 1;
-  align-items: baseline;
-  gap: 8px;
-  margin-left: 6px;
+  align-items: center;
+  gap: 4px;
   color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.flow-range-title strong {
-  overflow: hidden;
-  color: var(--text-primary);
   font-size: 13px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-
-.flow-range-title span {
-  flex: none;
-  font-variant-numeric: tabular-nums;
+.flow-range-title strong { overflow: hidden; color: var(--text-primary); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.flow-range-title > strong { padding-inline: 8px; }
+.flow-range-title > span { flex: none; font-variant-numeric: tabular-nums; }
+.flow-range-title button {
+  display: inline-flex;
+  min-width: 0;
+  height: 30px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  color: inherit;
+  background: transparent;
+  font-size: 13px;
 }
+.flow-range-title button:is(:hover:not(:disabled), [aria-expanded="true"]) { background: var(--hover-background); }
+.flow-range-title .flow-range-title__done { flex: none; margin-inline-start: 6px; color: var(--accent-fill-contrast); background: var(--accent-fill); }
+.flow-range-title .flow-range-title__done:hover { background: color-mix(in srgb, var(--accent-fill) 88%, #000); }
 
 .text-action {
   display: inline-flex;
@@ -6119,7 +6121,7 @@ kbd {
   background: var(--editor-background);
 }
 
-.flow-scroll::-webkit-scrollbar-track { background: var(--editor-canvas); }
+.flow-scroll::-webkit-scrollbar-track { background: var(--editor-background); }
 
 /* Every other scroll area: slim, no arrow buttons, grabbable edge to edge. */
 .app-shell :not(.single-view, .flow-scroll)::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -6140,7 +6142,7 @@ kbd {
   border: 4px solid var(--editor-background);
   border-radius: 7px;
 }
-.flow-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--body-muted) 50%, var(--editor-canvas)); border-color: var(--editor-canvas); }
+.flow-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--body-muted) 50%, var(--editor-background)); border-color: var(--editor-background); }
 .single-view::-webkit-scrollbar-thumb:hover, .flow-scroll::-webkit-scrollbar-thumb:hover,
 .single-view::-webkit-scrollbar-thumb:active, .flow-scroll::-webkit-scrollbar-thumb:active {
   background: var(--body-muted);
@@ -6325,12 +6327,14 @@ kbd {
 .floating-search-panel {
   position: fixed;
   z-index: 40;
-  display: flex;
-  flex-direction: column;
-  width: min(520px, calc(100vw - 16px));
+  display: grid;
+  grid-template-columns: 14px 26px minmax(0, 1fr) 28px;
+  align-items: start;
+  gap: 0 2px;
+  width: min(500px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
-  min-width: 0;
-  overflow: hidden;
+  padding: 7px 7px 7px 5px;
+  overflow: auto;
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--ink);
@@ -6339,154 +6343,126 @@ kbd {
   font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
   font-size: 13px;
 }
-.floating-search-panel__header {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 4px;
-  min-height: 40px;
-  padding: 4px 8px 0 12px;
-}
+.floating-search-panel .icon-button { width: 28px; height: 30px; }
+.floating-search-panel > .icon-button:nth-child(2) { width: 26px; }
 .floating-search-panel__drag {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 0;
-  color: var(--toolbar-text);
+  display: grid;
+  height: 30px;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--text-faint);
   cursor: move;
   touch-action: none;
   user-select: none;
+  font-size: 12px;
 }
 .floating-search-panel__body {
   display: flex;
   flex-flow: row wrap;
   align-items: center;
-  gap: 8px 12px;
-  min-height: 0;
-  min-width: 0;
-  padding: 6px 12px 12px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  overflow-wrap: anywhere;
-}
-
-.floating-search-panel__body > .flow-search-panel {
-  flex: 1 0 100%;
+  gap: 6px 3px;
   min-width: 0;
 }
+.floating-search-panel__body > .flow-search-panel { flex: 1 0 100%; }
 
-/* CodeMirror builds its panel as one block. Letting its fields join this row lines
-   up 查找 with 替换 and puts all four options side by side. */
-.floating-search-panel__body:has(> .single-search-content) {
-  gap: 8px 6px;
-}
-
-/* The editor's own stylesheet marks this container !important. */
-.floating-search-panel__body > .single-search-content {
-  display: contents !important;
-}
-
+/* CodeMirror builds its panel as one block. Letting its fields join this row keeps
+   find, its options and its steps on one line. The editor's own stylesheet marks this container !important. */
+.floating-search-panel__body > .single-search-content { display: contents !important; }
 .floating-search-panel .cm-panels.cm-panels-top,
-.floating-search-panel .cm-panel.cm-search {
-  display: contents;
-}
+.floating-search-panel .cm-panel.cm-search { display: contents; }
 
-.floating-search-panel__body > .search-field-label {
-  flex: 0 0 28px;
-  color: var(--text-secondary);
-}
-
-.floating-search-panel__body > .search-field-label--find { order: -9; }
-.single-search-content input[name="search"] { order: -8; }
-.single-search-content button[name="prev"] { order: -7; }
-.single-search-content button[name="next"] { order: -6; }
-.single-search-content button[name="select"] { order: -5; }
-.floating-search-panel__body > .search-field-label--replace { order: -4; }
+.single-search-content input[name="search"] { order: -9; }
+.single-search-content label { order: -8; }
+.floating-search-panel__body > .selection-search-option { order: -7; }
+.single-search-content button[name="prev"] { order: -6; }
+.single-search-content button[name="next"] { order: -5; }
+.floating-search-panel__body > .search-break { order: -4; flex: 0 0 100%; height: 0; }
 .single-search-content input[name="replace"] { order: -3; }
-.single-search-content button[name="replace"] { order: -2; }
-.single-search-content button[name="replaceAll"] { order: -1; }
-.floating-search-panel__body > .selection-search-option { order: 1; }
-.floating-search-panel__body > .search-feedback { order: 2; margin: 0 0 0 auto; font-size: 12px; }
-.floating-search-panel[data-replace-expanded="false"] .search-field-label--replace { display: none; }
+.single-search-content button[name="select"] { order: -2; }
+.single-search-content button[name="replace"] { order: -1; }
+.single-search-content button[name="replaceAll"] { order: 0; }
+.floating-search-panel__body > .search-feedback { order: 1; flex: 0 0 100%; margin: 0; }
+.floating-search-panel__body > .search-feedback.is-count { order: -7; flex: none; }
+:is(.search-feedback.is-count, .flow-search-panel__count) { padding-inline: 5px; white-space: nowrap; }
+:is(.search-feedback, .flow-search-panel__count) { display: block; padding-inline-start: 9px; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+:is(.search-feedback, .flow-search-panel__count):empty { display: none; }
+.floating-search-panel[data-replace-expanded="false"] .search-break { display: none; }
 
-.floating-search-panel button {
+.floating-search-panel :is(input:not([type="checkbox"]), select),
+.floating-search-panel[data-replace-expanded] .cm-panel.cm-search input.cm-textfield {
+  height: 30px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background-color: var(--surface-raised);
+  font-size: 13px;
+}
+.floating-search-panel :is(input:not([type="checkbox"]), .cm-panel.cm-search input.cm-textfield) { flex: 1 1 120px; }
+.floating-search-panel select { flex: 0 0 104px; }
+
+.floating-search-panel[data-replace-expanded] :is(.cm-panel.cm-search .cm-button, .flow-search-panel__replace button) {
+  flex: none;
   min-height: 30px;
+  margin: 0;
   padding: 3px 10px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   color: var(--ink);
   background: var(--surface-raised);
   font-size: 13px;
-  cursor: pointer;
+  white-space: nowrap;
 }
-.floating-search-panel button:hover:not(:disabled) {
-  background: var(--hover-background);
-}
-.floating-search-panel__close {
-  flex: 0 0 28px;
-  padding: 0 !important;
-  border-color: transparent !important;
-  background: transparent !important;
-  font-size: 18px !important;
-}
-.floating-search-panel[data-replace-expanded] .cm-panel.cm-search :is(button, input, label) {
-  margin: 0;
-}
+.floating-search-panel :is(.cm-search .cm-button, .flow-search-panel__replace button):hover:not(:disabled) { background: var(--hover-background); }
+.floating-search-panel button:disabled { opacity: .4; cursor: default; }
 
-/* Three buttons above and two below end on the same edge, so both fields are equally wide. */
-.floating-search-panel[data-replace-expanded] .cm-panel.cm-search input.cm-textfield {
-  flex: 0 0 calc(100% - 252px);
+/* Options read as symbols that light up; the words stay as their names. */
+.search-toggle,
+.floating-search-panel[data-replace-expanded] .cm-panel.cm-search label {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  width: 28px;
   height: 30px;
-  min-height: 0;
-  padding: 4px 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  color: var(--ink);
-  background: var(--surface-raised);
-  font-size: 13px;
-}
-
-.floating-search-panel[data-replace-expanded] .cm-panel.cm-search .cm-button {
-  flex: 0 0 62px;
-  min-height: 30px;
-  padding: 3px 0;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface-raised);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.floating-search-panel[data-replace-expanded] .cm-panel.cm-search button[name="select"] { flex-basis: 76px; }
-.floating-search-panel[data-replace-expanded] .cm-panel.cm-search button[name="replaceAll"] { flex-basis: 144px; }
-.floating-search-panel .cm-search .cm-button:disabled { opacity: .5; cursor: default; }
-
-.floating-search-panel .cm-search label,
-.floating-search-panel .selection-search-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding-inline-end: 8px;
-  color: var(--text-primary);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.floating-search-panel input:is([type="checkbox"], [type="radio"]) {
+  grid-template-rows: 30px;
   margin: 0;
+  place-items: center;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0;
 }
+.search-toggle > input,
+.floating-search-panel .cm-search label > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.search-toggle > b { font-size: 13px; font-weight: 400; }
+.floating-search-panel .cm-search label::before { font-size: 13px; }
+.floating-search-panel .cm-search label:has(input[name="case"])::before { content: "Aa" / ""; }
+.floating-search-panel .cm-search label:has(input[name="re"])::before { content: ".*" / ""; }
+.floating-search-panel .cm-search label:has(input[name="word"])::before { content: "词" / ""; text-decoration: underline; text-underline-offset: 3px; }
+:is(.search-toggle, .floating-search-panel .cm-search label):hover { color: var(--text-primary); background: var(--hover-background); }
+:is(.search-toggle, .floating-search-panel .cm-search label):has(input:checked) { color: var(--accent-strong); background: var(--control-active-background); }
+:is(.search-toggle, .floating-search-panel .cm-search label):has(input:focus-visible) { outline: 2px solid var(--keyboard-focus); outline-offset: -2px; }
+:is(.search-toggle, .floating-search-panel .cm-search label):has(input:disabled) { opacity: .4; cursor: default; }
 
-.floating-search-panel label:has(> input:disabled) { color: var(--text-faint); cursor: default; }
+.floating-search-panel[data-replace-expanded] .cm-panel.cm-search :is(button[name="prev"], button[name="next"]) { width: 28px; padding: 0; border-color: transparent; font-size: 0; }
+.floating-search-panel .cm-search :is(button[name="prev"], button[name="next"])::before { font-size: 16px; line-height: 1; }
+.floating-search-panel .cm-search button[name="prev"]::before { content: "↑" / ""; }
+.floating-search-panel .cm-search button[name="next"]::before { content: "↓" / ""; }
 
-.single-search-content .cm-panel.cm-search br { display: none; }
-
+.single-search-content .cm-panel.cm-search br,
 .single-search-content .cm-panel.cm-search button[name="close"],
-.floating-search-panel[data-replace-expanded="false"] .cm-search br,
-.floating-search-panel[data-replace-expanded="false"] .cm-search input[name="replace"],
-.floating-search-panel[data-replace-expanded="false"] .cm-search button[name="replace"],
-.floating-search-panel[data-replace-expanded="false"] .cm-search button[name="replaceAll"] {
+.floating-search-panel[data-replace-expanded="false"] .cm-search :is(input[name="replace"], button[name="select"], button[name="replace"], button[name="replaceAll"]) {
   display: none;
 }
 
@@ -6502,7 +6478,7 @@ kbd {
 
 .markdown-editor--compact .cm-content {
   padding-bottom: 4px;
-  font-size: calc(var(--editor-font-size, 16px) * 0.875);
+  font-size: calc(var(--editor-font-size, 16px) * 0.9375);
   line-height: calc(1.75 * var(--editor-line-height-scale, 1));
 }
 
@@ -6935,98 +6911,13 @@ kbd {
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  background: var(--editor-canvas);
+  background: var(--editor-background);
 }
 
-.flow-search-panel {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-  color: var(--ink);
-  font-size: 13px;
-}
-
+.flow-search-panel { display: grid; gap: 6px; min-width: 0; }
 .flow-search-panel__query,
-.flow-search-panel__scope,
-.flow-search-panel__options,
-.flow-search-panel__replace {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 6px;
-}
-
-.flow-search-panel input:focus {
-  border-color: var(--accent);
-}
-
-.flow-search-panel button {
-  min-height: 30px;
-  padding: 3px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  color: var(--ink);
-  background: var(--surface-raised);
-  font-size: 13px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.flow-search-panel button:hover:not(:disabled),
-.flow-search-panel button.is-primary {
-  background: var(--hover-background);
-}
-
-.flow-search-panel button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-/* 上一个 and 下一个 together are as wide as 全部替换, so both fields end on the same edge. */
-.flow-search-panel__query button { flex: 0 0 69px; padding-inline: 0; }
-.flow-search-panel__replace button { flex: 0 0 144px; padding-inline: 0; }
-
-.flow-search-panel__options {
-  justify-content: space-between;
-  gap: 6px 14px;
-  color: var(--text-secondary);
-}
-
-.flow-search-panel__scope {
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  color: var(--text-secondary);
-}
-
-.flow-search-panel__scope .search-field-label { margin-inline-end: -8px; }
-
+.flow-search-panel__replace { display: flex; min-width: 0; align-items: center; gap: 3px; }
 .flow-search-panel input[type="search"]::-webkit-search-cancel-button { display: none; }
-
-.flow-search-panel :is(.flow-search-panel__query, .flow-search-panel__replace) input {
-  height: 30px;
-  min-width: 0;
-  min-height: 0;
-  flex: 1 1 200px;
-}
-
-.search-field-label {
-  flex: 0 0 28px;
-  color: var(--text-secondary);
-}
-
-.flow-search-panel :is(.flow-search-panel__scope, .flow-search-panel__options) label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-primary);
-}
-
-.flow-search-panel__count {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
 
 .flow-search-panel__message {
   color: var(--success);
@@ -7038,29 +6929,6 @@ kbd {
 
 .flow-view.is-search-replacing .flow-stage {
   opacity: 0.72;
-}
-
-.flow-reorder-toggle {
-  min-height: 26px;
-  padding: 2px 9px;
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  color: var(--text-secondary);
-  background: var(--surface-raised);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.flow-reorder-toggle:hover:not(:disabled),
-.flow-reorder-toggle.is-active {
-  border-color: var(--accent-border);
-  color: var(--accent-strong);
-  background: var(--control-active-background);
-}
-
-.flow-reorder-toggle:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .flow-stage {
@@ -7083,21 +6951,29 @@ kbd {
   margin: 0 auto;
 }
 
+/* One long page: a hairline and the next title are all that separate two drafts. */
 .flow-card {
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
-  padding: 16px 28px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  padding: 26px 28px 20px;
   color: var(--body-color);
-  background: var(--editor-background);
+  background: linear-gradient(var(--border), var(--border)) 28px 0 / calc(100% - 56px) 1px no-repeat;
 }
+.flow-card[data-index="0"] { background-size: 0 0; }
 
-.flow-card.is-active {
-  border-color: var(--accent-border);
-  box-shadow: 0 0 0 1px var(--accent-border), 0 6px 20px rgb(31 34 45 / 7%);
+/* The draft being written keeps a thin line at its side. */
+.flow-card__header { position: relative; }
+.flow-card.is-active .flow-card__header::before {
+  position: absolute;
+  top: 7px;
+  bottom: 5px;
+  left: -16px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+  content: "";
 }
 
 .flow-card.is-dragging {
@@ -7173,6 +7049,9 @@ body.is-document-reordering * {
   color: var(--body-color);
 }
 
+.flow-card:not(:hover, :focus-within, .is-active) .flow-card__meta:not(.has-labels),
+.flow-card:not(:hover, :focus-within, .is-active) .flow-card__meta > :not(.document-labels) { opacity: 0; }
+
 .flow-card__meta {
   padding-top: 7px;
   color: var(--body-muted);
@@ -7208,7 +7087,7 @@ body.is-document-reordering * {
   border: 0;
   border-bottom: 3px solid transparent;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--body-muted) 34%, var(--editor-canvas));
+  background: color-mix(in srgb, var(--body-muted) 34%, var(--editor-background));
   background-clip: padding-box;
   cursor: pointer;
 }
@@ -7235,7 +7114,7 @@ body.is-document-reordering * {
 }
 
 .overview-rail__segment:nth-of-type(4n + 1) {
-  background-color: color-mix(in srgb, var(--body-muted) 28%, var(--editor-canvas));
+  background-color: color-mix(in srgb, var(--body-muted) 28%, var(--editor-background));
 }
 
 .overview-rail__segment:hover,
@@ -7243,7 +7122,7 @@ body.is-document-reordering * {
   z-index: 1;
   left: 2px;
   width: 10px;
-  background-color: color-mix(in srgb, var(--accent) 48%, var(--editor-canvas));
+  background-color: color-mix(in srgb, var(--accent) 48%, var(--editor-background));
 }
 
 .overview-rail__viewport {
@@ -7264,45 +7143,21 @@ body.is-document-reordering * {
 .overview-rail--proportional .overview-rail__segment::after { min-height: 0; border-bottom: 0; }
 .overview-rail--proportional .overview-rail__segment {
   /* Visible boundaries must not add height to subpixel document segments. */
-  box-shadow: inset 0 -1px var(--editor-canvas);
+  box-shadow: inset 0 -1px var(--editor-background);
 }
 
 .flow-statusbar {
   display: flex;
   min-width: 0;
-  min-height: 40px;
   align-items: center;
   gap: 12px;
-  padding: 5px 20px;
-  border-top: 1px solid var(--border);
+  padding: 7px 20px 9px;
   font-size: 12px;
 }
 
 .flow-statusbar__summary {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
-}
-
-.flow-statusbar__controls,
-.flow-statusbar__controls label {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 7px;
-}
-
-.flow-statusbar__controls {
-  flex: 1;
-  justify-content: flex-end;
-}
-
-.flow-statusbar__controls select {
-  min-width: 92px;
-  min-height: 26px;
-  padding: 2px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 5px;
-  font-size: 12px;
 }
 
 .flow-statusbar__note {
@@ -7388,8 +7243,7 @@ body.is-document-reordering * {
   border-color: var(--border);
 }
 
-.flow-statusbar,
-.flow-statusbar__controls select {
+.flow-statusbar {
   border-color: var(--border);
   color: var(--text-secondary);
   background-color: var(--editor-background);
@@ -7473,7 +7327,6 @@ body.is-document-reordering * {
 .file-import-error p { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .editor-word-count { margin-left: auto; flex-shrink: 0; }
-.flow-card__word-count { text-align: right; padding-top: 6px; font-size: 12px; color: var(--muted); }
 
 .window-loading > div { max-width: min(600px, calc(100vw - 48px)); overflow-wrap: anywhere; }
 .brand__custom-mark { width: 24px; height: 24px; flex: 0 0 24px; object-fit: contain; }

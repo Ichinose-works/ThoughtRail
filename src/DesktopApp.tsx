@@ -54,7 +54,7 @@ import { DocumentTabs } from "./components/DocumentTabs";
 import { WindowLoading } from "./components/WindowLoading";
 import { EditorDisplayDialog } from "./components/EditorDisplayDialog";
 import { AggregateMergeDialog } from "./components/AggregateMergeDialog";
-import { FlowRangeTitle, FlowView, type FlowNavigationRequest } from "./components/FlowView";
+import { FLOW_SORT_LABELS as SORT_MODE_LABELS, FlowRangeTitle, FlowView, type FlowNavigationRequest } from "./components/FlowView";
 import { Icon } from "./components/Icon";
 import { onlyModelsUnset, summarizeAiProblems } from "./components/WarningNotices";
 import { QuickPairPicker } from "./components/QuickDocumentPair";
@@ -301,13 +301,6 @@ import {
 import { useEmbeddingMaintenance } from "./hooks/useEmbeddingMaintenance";
 import { useEditorSearchShortcuts } from "./hooks/useEditorSearchShortcuts";
 import type { FlowReplacePlanItem, FlowSearchMatch } from "./utils/flowSearchReplace";
-
-const SORT_MODE_LABELS: Record<DocumentSortMode, string> = {
-  manual: "手动顺序",
-  updated: "最近修改",
-  created: "创建时间",
-  title: "标题"
-};
 
 const ManualAcceptanceTools = import.meta.env.MODE === "manual-acceptance"
   ? lazy(() => import("./dev/ManualAcceptanceMenu").then(m => ({default: m.ManualAcceptanceMenu}))) : null;
@@ -1765,9 +1758,10 @@ export function DesktopApp({
     ),
     [visibleFlowDocuments, windowDocumentViewStates]
   );
+  const [flowFindHitIds, setFlowFindHitIds] = useState<string[]>([]);
   const overviewSearchHitDocumentIds = useMemo(
-    () => searchQuery.trim() ? folderDocuments.map((document) => document.id) : [],
-    [folderDocuments, searchQuery]
+    () => flowFindHitIds.length ? flowFindHitIds : searchQuery.trim() ? folderDocuments.map((document) => document.id) : [],
+    [flowFindHitIds, folderDocuments, searchQuery]
   );
   const flowViewKey = quickPair ? `pair:${JSON.stringify(quickPair.ids)}` :
     `${activeFolderId}:${activeSortMode}:${searchQuery}:${selectedFlowOnly ? selectedDocumentIds.join(",") : "all"}`;
@@ -5625,6 +5619,9 @@ export function DesktopApp({
                 : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName}
               position={windowVisibleFlowDocuments.findIndex(doc => doc.id === activeDocumentId) + 1}
               count={windowVisibleFlowDocuments.length}
+              sorting={{ mode: activeSortMode, manualSelectable: manualSortSelectable, manualAvailable: manualSortingAvailable,
+                reordering: reorderModeActive, busy: reorderBusy, onChange: mode => void changeDocumentSortMode(mode),
+                onReorderingChange: active => void changeReorderMode(active) }}
             />
           ) : <div className="toolbar-tabs">
             {viewMode === "single" && <DocumentTabs
@@ -5886,12 +5883,9 @@ export function DesktopApp({
             onViewStateChange={updateWindowViewState}
             sortMode={activeSortMode}
             manualSortingAvailable={manualSortingAvailable}
-            manualSortSelectable={manualSortSelectable}
             reorderBusy={reorderBusy}
             reorderModeActive={reorderModeActive}
             sortError={sortError}
-            onSortModeChange={(sortMode) => void changeDocumentSortMode(sortMode)}
-            onReorderModeChange={(active) => void changeReorderMode(active)}
             onReorder={(draggedId, targetId, placement) =>
               void reorderFlowDocuments(draggedId, targetId, placement)
             }
@@ -5910,6 +5904,7 @@ export function DesktopApp({
                 onClose={closeFlowSearch}
                 onReplaceExpandedChange={setFlowReplaceExpanded}
                 onReveal={revealFlowSearchMatch}
+                onHitsChange={setFlowFindHitIds}
                 onReplaceAll={replaceFlowSearchMatches}
               />
             )}
