@@ -497,7 +497,7 @@ async function searchFlow(page, controls) {
   await search.fill(ending);
   await flow.locator('.flow-card').waitFor();
   await result(long).waitFor();
-  await page.getByRole('button', { name: /^关闭一图流/ }).click();
+  await page.getByRole('switch', { name: '一图流', exact: true }).click();
   await search.fill('');
   await whole.selectOption('here');
   await search.press('Escape');

@@ -191,6 +191,7 @@
 .tab button:focus-visible { outline: 2px solid var(--keyboard-focus); outline-offset: -2px; }
 .tab--flow .tab__activate { gap: 6px; padding-inline-end: 34px; }
 .tab--flow .tab__activate > .tr-icon { flex: none; }
+.tab--flow.is-active { color: var(--accent-strong); background: var(--control-active-background); }
 
 /* A stacked side draft leaves the manuscript only the upper part of the window. */
 @container side-draft-shell (max-width: 640px) {

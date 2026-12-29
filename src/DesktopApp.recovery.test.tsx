@@ -80,7 +80,7 @@ it("keeps restored tabs and image/selection positions until the first authoritat
   expect(host.querySelectorAll('.tab:not(.tab--preview)')).toHaveLength(1);
 });
 
-async function navigationFixture(options: { initialDocumentId?: string; initialFolderId?: string; startupOptions?: import("./utils/startupPresentation").StartupWindowOptions; singleClick?: boolean; flow?: boolean; multiTab?: boolean; draft?: boolean } = {}) {
+async function navigationFixture(options: { initialDocumentId?: string; initialFolderId?: string; startupOptions?: import("./utils/startupPresentation").StartupWindowOptions; singleClick?: boolean; flow?: boolean; flowTabs?: boolean; multiTab?: boolean; draft?: boolean } = {}) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // jsdom omits CSS.escape; these fixtures only use simple ASCII document IDs.
   vi.stubGlobal("CSS", { escape: (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, character => `\\${character}`) });
@@ -100,7 +100,7 @@ async function navigationFixture(options: { initialDocumentId?: string; initialF
   const session = new SidebarExpansionSession(libraryId);
   session.reconcile({ folders, documents, aggregate: null }, "inbox");
   session.captureWorkspace({ sidebarHidden: false, sidebarWidth: 320,
-    display: { ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, multiTabEnabled: options.multiTab ?? true, sidebarSingleClickOpens: options.singleClick ?? false },
+    display: { ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, multiTabEnabled: options.multiTab ?? true, sidebarSingleClickOpens: options.singleClick ?? false, flowTabsEnabled: options.flowTabs ?? false },
     viewMode: options.flow ? "flow" : "single", activeDocumentId: "a", activeFolderId: "inbox", pinnedIds: ["a"],
     documentViews: [documents[0].viewState], flowAnchor: null });
   await session.closeWindow(async () => {});
@@ -331,8 +331,33 @@ it("appends ten concurrent creations in request order without replacing the prev
   expect(closeDocumentTab).not.toHaveBeenCalled();
 });
 
-it("keeps the flow on a tab of its own, beside the drafts and behind them", async () => {
+it("goes to the flow and back in place, without a tab for it unless asked", async () => {
   const p = await navigationFixture({ singleClick: true });
+  p.values.folders = [...p.values.folders, { ...p.values.folders[0], id: "other", name: "其他文件夹" }];
+  p.values.documents = p.values.documents.map(doc => doc.id === "c" ? { ...doc, folderId: "other" } : doc);
+  await p.render();
+  const flow = () => host.querySelector("[data-flow]")?.textContent, open = () => host.querySelector("[data-document]")?.getAttribute("data-document");
+  const toggle = host.querySelector('.workspace-toolbar > [role="switch"]')!, state = () => toggle.getAttribute("aria-checked");
+  expect([state(), toggle.getAttribute("title")]).toEqual(["false", expect.stringContaining("把「未整理」的 2 篇连成一页")]);
+  await p.event(toggle, "click");
+  expect([state(), flow(), tabNames()]).toEqual(["true", "a,b", ["a"]]);
+  expect(toggle.getAttribute("title")).toContain("回到单篇，只看正在读的《a》");
+  await p.event(toggle, "click");
+  expect([state(), flow(), open(), tabNames()]).toEqual(["false", undefined, "a", ["a"]]);
+  // From one flow to another folder's, and to a draft that is on neither page: nothing is left behind.
+  await p.event(toggle, "click");
+  await p.event(host.querySelector('[aria-label="用一图流打开「其他文件夹」"]')!, "click");
+  expect([state(), flow(), tabNames()]).toEqual(["true", "c", ["a"]]);
+  await p.event(p.row("b"), "click");
+  expect([state(), flow(), open(), tabNames()]).toEqual(["false", undefined, "b", ["~b", "a"]]);
+  // Closing the tab in front of a flow closes the flow.
+  await p.event(toggle, "click"); expect(state()).toBe("true");
+  await p.key("w", { ctrlKey: true, code: "KeyW" });
+  expect([state(), open(), tabNames()]).toEqual(["false", "b", ["~b", "a"]]);
+});
+
+it("keeps the flow on a tab of its own, beside the drafts and behind them", async () => {
+  const p = await navigationFixture({ singleClick: true, flowTabs: true });
   p.values.folders = [...p.values.folders, { ...p.values.folders[0], id: "other", name: "其他文件夹" }];
   p.values.documents = p.values.documents.map(doc => doc.id === "c" ? { ...doc, folderId: "other" } : doc);
   await p.render();
@@ -340,12 +365,12 @@ it("keeps the flow on a tab of its own, beside the drafts and behind them", asyn
   const tab = (name: string) => [...host.querySelectorAll(".tabs [role=tab]")].find(item => item.textContent === name)!;
   await p.event(p.row("b"), "click");
   expect(tabNames()).toEqual(["~b", "a"]);
-  // The toolbar names the place of the draft in front, whatever else stands open on a tab.
-  const flowButton = () => host.querySelector('.workspace-toolbar > [data-toolbar-tool="view"]')!.textContent;
-  expect(flowButton()).toBe("一图流未整理 · 2 篇");
+  // The switch goes by the draft in front, whatever else stands open on a tab.
+  const flowSwitch = () => { const element = host.querySelector('.workspace-toolbar > [role="switch"]')!; return [element.getAttribute("aria-checked"), element.getAttribute("title")]; };
+  expect(flowSwitch()).toEqual(["false", expect.stringContaining("把「未整理」的 2 篇连成一页")]);
 
   await p.event(host.querySelector('[aria-label="用一图流打开「未整理」"]')!, "click");
-  expect(flowButton()).toBe("单独打开b");
+  expect(flowSwitch()).toEqual(["true", expect.stringContaining("回到单篇，只看正在读的《b》")]);
   expect([flow(), tabNames()]).toEqual(["a,b", ["~b", "a", "未整理"]]);
   expect(tab("未整理").getAttribute("aria-selected")).toBe("true");
   // A draft on the page is only scrolled to; one from elsewhere opens by itself, and the flow waits.
@@ -353,7 +378,7 @@ it("keeps the flow on a tab of its own, beside the drafts and behind them", asyn
   expect([flow(), tabNames()]).toEqual(["a,b", ["~b", "a", "未整理"]]);
   await p.event(host.querySelector('[data-reorder-id="c"] .document-row__main')!, "click");
   expect([flow(), open(), tabNames()]).toEqual([undefined, "c", ["~c", "a", "未整理"]]);
-  expect(flowButton()).toBe("一图流其他文件夹 · 1 篇");
+  expect(flowSwitch()).toEqual(["false", expect.stringContaining("把「其他文件夹」的 1 篇连成一页")]);
 
   await p.event(tab("未整理"), "click");
   expect([flow(), tabNames()]).toEqual(["a,b", ["~c", "a", "未整理"]]);

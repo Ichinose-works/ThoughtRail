@@ -2083,31 +2083,47 @@ kbd {
   white-space: nowrap;
 }
 
-/* The one view with a name on the toolbar, and the name of what it would open. */
-.toolbar-flow {
-  display: inline-flex;
+/* The switch between one draft and its folder as a flow. It stands with the tools, away from the tabs, and turns orange for a flow. */
+.flow-switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  width: 164px;
   height: 32px;
-  align-items: center;
-  gap: 6px;
-  margin-inline: 2px 8px;
-  padding: 0 10px 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  color: var(--text-primary);
-  background: var(--surface-raised);
+  margin-inline: 6px 17px;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--toolbar-text);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 1px 2px rgb(20 22 30 / 9%);
   cursor: pointer;
   font-size: 13px;
 }
-.toolbar-flow:hover { background: var(--hover-background); }
-.toolbar-flow > .tr-icon { color: var(--accent-strong); }
-.toolbar-flow > small {
-  max-width: 11em;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 12px;
-  text-overflow: ellipsis;
+.flow-switch::before {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 6.5px;
+  background: var(--surface-raised);
+  box-shadow: 0 1px 3px rgb(20 22 30 / 22%);
+  content: "";
+  transition: transform 200ms cubic-bezier(.2, 0, 0, 1), background 200ms;
 }
-.workspace-toolbar[data-compact] .toolbar-flow > small { display: none; }
+.flow-switch::after { position: absolute; top: 7px; right: -11px; width: 1px; height: 18px; background: var(--border); content: ""; }
+.flow-switch > span { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: color 200ms; }
+.flow-switch b { font-weight: 400; }
+.flow-switch:hover > span,
+.flow-switch[aria-checked="false"] > span:first-child { color: var(--text-primary); }
+.flow-switch[aria-checked="false"] > span:first-child b,
+.flow-switch[aria-checked="true"] > span:last-child b { font-weight: 700; }
+.flow-switch[aria-checked="true"]::before { background: var(--accent-fill); transform: translateX(100%); }
+.flow-switch[aria-checked="true"] > span:last-child { color: var(--accent-fill-contrast); }
+.workspace-toolbar[data-compact] .flow-switch { width: 74px; }
+.workspace-toolbar[data-compact] .flow-switch b { display: none; }
+@media (prefers-reduced-motion: reduce) { .flow-switch::before, .flow-switch > span { transition: none; } }
 
 :is(.workspace-toolbar, .side-draft-toolbar) .icon-button { width: 32px; height: 32px; }
 

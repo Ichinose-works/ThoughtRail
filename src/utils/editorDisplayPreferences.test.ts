@@ -248,6 +248,10 @@ describe("editor display preferences", () => {
     expect(css["--editor-font-family"]).toContain('"A\\";color:red;\\\\B",');
   });
 
+  it("gives flows tabs of their own only when asked", () => {
+    expect([undefined, "true", true].map(flowTabsEnabled => parseEditorDisplayPreferences(JSON.stringify({ flowTabsEnabled })).flowTabsEnabled)).toEqual([false, false, true]);
+  });
+
   it("defaults draft recycling safely and preserves an explicit disabled choice", () => {
     expect(parseEditorDisplayPreferences('{}').autoDiscardClearedDrafts).toBe(true);
     expect(parseEditorDisplayPreferences('{"autoDiscardClearedDrafts":"false"}').autoDiscardClearedDrafts).toBe(true);

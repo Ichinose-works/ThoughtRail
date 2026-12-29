@@ -29,6 +29,8 @@ export interface EditorDisplayPreferences {
   autoDraftTitles?: boolean;
   showDraftTitles?: boolean;
   multiTabEnabled: boolean;
+  /** Each flow keeps a tab of its own until closed. Without it the toolbar's switch goes back and forth in place. */
+  flowTabsEnabled?: boolean;
   autoDiscardClearedDrafts: boolean;
   temporaryDraftIndicator?: boolean;
   sidebarSingleClickOpens?: boolean;
@@ -121,6 +123,7 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   autoDraftTitles: false,
   showDraftTitles: false,
   multiTabEnabled: true,
+  flowTabsEnabled: false,
   autoDiscardClearedDrafts: true,
   temporaryDraftIndicator: true,
   sidebarSingleClickOpens: true,
@@ -219,6 +222,7 @@ export function parseEditorDisplayPreferences(raw: string | null): EditorDisplay
         typeof candidate.multiTabEnabled === "boolean"
           ? candidate.multiTabEnabled
           : DEFAULT_EDITOR_DISPLAY_PREFERENCES.multiTabEnabled,
+      flowTabsEnabled: candidate.flowTabsEnabled === true,
       autoDiscardClearedDrafts:
         typeof candidate.autoDiscardClearedDrafts === "boolean"
           ? candidate.autoDiscardClearedDrafts

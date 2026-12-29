@@ -21,7 +21,7 @@ interface AppSettingsDialogProps {
   /** Editing preferences, shown among the writing ones. */
   writing?: ReactNode;
   writingMore?: ReactNode;
-  onPreferenceToggle?: (key: "collapseOnLocate" | "newWindowSidebarHidden" | "createOutsideResolved" | "autoDraftTitles" | "showDraftTitles") => void;
+  onPreferenceToggle?: (key: "collapseOnLocate" | "newWindowSidebarHidden" | "createOutsideResolved" | "flowTabsEnabled" | "autoDraftTitles" | "showDraftTitles") => void;
   warningNotices?: ReactNode;
   activeSection: AppSettingsSection | null;
   editorPreferences: EditorDisplayPreferences;
@@ -329,6 +329,8 @@ export function AppSettingsDialog({
                     <ToggleRow titleId="window-preferences-title" label="多页签" checked={editorPreferences.multiTabEnabled}
                       tip={multiTabBusy ? "正在保存…" : `关闭后每个窗口只留一篇，${shortcuts.newDocument || "新建"} 会另开窗口`}
                       disabled={multiTabBusy} onToggle={onToggleMultiTab} />
+                    <ToggleRow label="一图流单独开页签" checked={editorPreferences.flowTabsEnabled === true}
+                      tip="可以同时开着几个文件夹，切走后仍留在页签上；关闭时用工具栏的开关来回切换" onToggle={() => onPreferenceToggle?.("flowTabsEnabled")} />
                     <ToggleRow label="单击目录即打开文档" checked={editorPreferences.sidebarSingleClickOpens !== false}
                       tip="关闭后改用双击打开；Ctrl+单击始终用来多选" onToggle={onToggleSidebarSingleClick} />
                     <ToggleRow label="关闭时删除空白新稿" checked={editorPreferences.autoDiscardClearedDrafts}

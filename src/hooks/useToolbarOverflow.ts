@@ -38,7 +38,7 @@ export function useToolbarOverflow() {
         return { total, widths };
       };
       toolbar.setAttribute("data-measuring-tools", "");
-      // Names that only say more about a button go before any button does.
+      // The names on the flow switch go before any button does; its icons still show which side is lit.
       toolbar.removeAttribute("data-compact");
       let measured = measureTools();
       if (measured.total > available) {

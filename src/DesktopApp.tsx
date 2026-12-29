@@ -55,6 +55,7 @@ import { BatchTagDialog } from "./components/BatchTagDialog";
 import { adoptableProposals, ProposedTitleReviewDialog, unchangedSinceShown, type AdoptionResult } from "./components/ProposedTitleReviewDialog";
 import { useScrolledEdge } from "./hooks/useScrolledEdge";
 import { PanelToggle } from "./components/PanelToggle";
+import { FlowSwitch } from "./components/FlowSwitch";
 import { DocumentTabs, flowTabId, flowTabPlace } from "./components/DocumentTabs";
 import { command, ContextActionMenu } from "./components/ContextActionMenu";
 import { ExcerptHandle } from "./components/ExcerptHandle";
@@ -1809,13 +1810,14 @@ export function DesktopApp({
   const flowOriginRef = useRef<string | null>(null);
   const resumeFlowRef = useRef(false);
   const flowFromTopRef = useRef(false);
-  // The flow keeps a tab of its own: open until closed, whichever draft is in front.
+  // Where the writer wants it, a flow keeps a tab of its own: open until closed, whichever draft is in front.
   const [flowPlaces, setFlowPlaces] = useState<string[]>(createBlankOnOpen ? [] : initialWorkspace?.flowPlaces ?? []);
-  const flowOpen = viewMode === "flow" && !quickPair;
+  const flowOpen = viewMode === "flow" && !quickPair, flowTabsEnabled = editorDisplayPreferences.flowTabsEnabled === true;
   useEffect(() => {
+    if (!flowTabsEnabled) { setFlowPlaces(current => current.length ? [] : current); return; }
     // Until the library is read, a tag has nowhere to lead and stands for another place.
     if (flowOpen && !loading) setFlowPlaces(current => current.includes(activeFolderId) ? current : [...current, activeFolderId]);
-  }, [flowOpen, loading, activeFolderId]);
+  }, [flowTabsEnabled, flowOpen, loading, activeFolderId]);
   if (!restoredFlowAnchorAppliedRef.current && !loading) {
     restoredFlowAnchorAppliedRef.current = true;
     const restored = initialWorkspace?.flowAnchor;
@@ -5179,13 +5181,13 @@ export function DesktopApp({
   };
 
   // The one in front counts before its place is recorded, and a place that is gone takes its tab with it.
-  const flowTabs = quickPair ? [] : (flowOpen && !flowPlaces.includes(activeFolderId) ? [...flowPlaces, activeFolderId] : flowPlaces)
+  const flowTabs = quickPair || !flowTabsEnabled ? [] : (flowOpen && !flowPlaces.includes(activeFolderId) ? [...flowPlaces, activeFolderId] : flowPlaces)
     .filter(place => flowOpen && place === activeFolderId || placeName(place) !== null);
   const flowName = searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
     : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName;
-  // The button names the place it leads to: the folder of the draft in front, which need not be that of any flow already open.
-  const flowLabel = flowOpen ? "单独打开" : "一图流", flowTarget = flowOpen ? activeDocument ? displayTitle(activeDocument) : "" : `${flowName} · ${folderDocuments.length} 篇`;
-  const flowHint = flowOpen ? activeDocument ? `离开一图流，只看正在读的《${flowTarget}》` : "离开一图流" : `把「${flowName}」的 ${folderDocuments.length} 篇连成一页`;
+  // Named by where it leads: the folder of the draft in front, which need not be that of any flow already open, or the draft being read.
+  const flowCommand = !flowOpen ? `一图流 · ${flowName} · ${folderDocuments.length} 篇` : activeDocument ? `回到单篇 · ${displayTitle(activeDocument)}` : "回到单篇";
+  const flowHint = !flowOpen ? `把「${flowName}」的 ${folderDocuments.length} 篇连成一页` : activeDocument ? `回到单篇，只看正在读的《${displayTitle(activeDocument)}》` : "回到单篇";
   useCloseTabShortcut({
     enabled: flowOpen || editorDisplayPreferences.multiTabEnabled && viewMode === "single",
     activeTabId: flowOpen ? flowTabId(activeFolderId) : activeDocumentId && (pinnedIds.includes(activeDocumentId) || previewId === activeDocumentId)
@@ -5579,7 +5581,7 @@ export function DesktopApp({
     !leftToggle && { tool: "sidebar", label: sidebarHidden ? "打开目录" : "收起目录", icon: "sidebar", run: toggleDirectory },
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
-    off("view") && !quickPair && { tool: "view", label: [flowLabel, flowTarget].filter(Boolean).join(" · "), hint: flowHint, icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
+    off("view") && !quickPair && { tool: "view", label: flowCommand, hint: flowHint, icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
     off("ai") && { tool: "ai", label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest({}) },
     !rightToggle && !sideShown && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
@@ -5589,7 +5591,7 @@ export function DesktopApp({
   const openSettingsAt = (section: AppSettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
   const paletteCommands = (): PaletteCommand[] => [
     { label: "新建文档", icon: "plus", shortcut: shortcutPreferences.newDocument, run: () => void quickCapture() },
-    { label: quickPair && viewMode === "flow" ? "退出一图流" : [flowLabel, flowTarget].filter(Boolean).join(" · "), icon: viewMode === "flow" ? "page" : "stack", words: "退出一图流 连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
+    { label: quickPair && viewMode === "flow" ? "退出一图流" : flowCommand, icon: viewMode === "flow" ? "page" : "stack", words: "退出一图流 连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
     { label: "新建并专注", icon: "quick", words: "快速记录 记一条", run: captureInFocus },
     { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void (quickPage ? leaveFocus() : enterFocus()) },
     { label: sideShown ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
@@ -5613,7 +5615,7 @@ export function DesktopApp({
     { label: "合并标签", icon: "tag", words: "融合 别名", run: () => void openTagManager() },
     { label: "切换想法库…", icon: "library", shortcut: shortcutPreferences.switchLibrary, run: openLibrarySwitcher },
     closeWindowsCommand,
-    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示"], ["other", "写作与目录", "标签 草稿 导出 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
+    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示"], ["other", "写作与目录", "标签 页签 一图流页签 草稿 导出 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
       ["library", "想法库", "路径 改名"], ["backup", "备份", "数据库 恢复"], ["about", "关于", "帮助 版本 诊断"]] as const).map(([section, label, words]) =>
       ({ label: `设置：${label}`, icon: "settings" as const, words, run: () => openSettingsAt(section) })),
     { label: "记下刚才的问题", icon: "info", words: "诊断 反馈", shortcut: shortcutPreferences.markDiagnosticMoment, run: () => setDiagnosticMarkOpen(true) }
@@ -5894,10 +5896,6 @@ export function DesktopApp({
             <button type="button" className="icon-button" aria-label="搜索" title={`搜索（${shortcutPreferences.commandPalette}）`}
               onClick={() => setPaletteOpen(true)}><Icon name="search" size={17} /></button>
           </div>}
-          {!quickPair && <button type="button" data-toolbar-tool="view" className="toolbar-flow" hidden={quickToolbarHidden("view")}
-            title={`${flowHint}（${shortcutPreferences.openFlow}）`} onClick={() => void changeViewMode(flowOpen ? "single" : "flow")}>
-            <Icon name={flowOpen ? "page" : "stack"} size={17} /><span>{flowLabel}</span>{flowTarget && <small>{flowTarget}</small>}
-          </button>}
           <div className="toolbar-tabs">
             {!quickPair && <DocumentTabs
               onPinPreview={editorDisplayPreferences.multiTabEnabled ? keepPreviewTab : undefined}
@@ -5917,6 +5915,8 @@ export function DesktopApp({
           </div>
           {quickPair && viewMode === "flow" && <button data-toolbar-tool="dissolve" type="button" className="text-action"
             onClick={() => void dissolveQuickPair()}>解散组合</button>}
+          {!quickPair && <FlowSwitch flow={flowOpen} hidden={quickToolbarHidden("view")} hint={`${flowHint}（${shortcutPreferences.openFlow}）`}
+            onToggle={() => void changeViewMode(flowOpen ? "single" : "flow")} />}
           {pinnedCommands.map(item => <button type="button" className="icon-button" key={item.tool} data-toolbar-tool={item.tool}
             aria-label={item.label} title={item.label} disabled={item.disabled} onClick={item.run}><Icon name={item.icon!} size={18} /></button>)}
           <AiToolbarMenu
