@@ -364,7 +364,7 @@ export function loadShortcutPreferences(
     // A new command must not invalidate a user's already saved custom binding.
     for (const id of ["nameByNumber", "nameByDate", "toggleDraftTitles", "insertFold", "pasteTxt", "pasteMarkdown", "navigateBack", "navigateForward", "completeDocument", "underline", "strike", "moveLineUp", "moveLineDown", "closeDocumentTab", "nextDocumentTab",
       "previousDocumentTab", "moveWordLeft", "moveWordRight", "selectWordLeft", "selectWordRight", "addTitleFragment",
-      "paragraphNote", "collectSideExcerpt", "markDiagnosticMoment", "commandPalette", "focusMode"] as const) {
+      "paragraphNote", "collectSideExcerpt", "markDiagnosticMoment", "commandPalette", "focusMode", "openFlow", "toggleSideDraft"] as const) {
       if (parsed?.[id] !== undefined) continue;
       const occupied = new Set(SHORTCUT_DEFINITIONS.filter(item => item.id !== id).map(item => merged[item.id]));
       for (const preset of merged.linePrefixes ?? []) occupied.add(preset.shortcut);

@@ -2701,6 +2701,8 @@ export function DesktopApp({
       if (quickPair && !(await flushAll())) return false;
       setQuickPair(undefined);
       if (folders.some(folder => folder.id === folderId)) lastOrdinaryFolderRef.current = folderId;
+      // A jump made in the place being left must not run again in the next one.
+      clearEditorNavigation();
       setActiveFolderId(folderId);
       setDocumentSelectionMode(false);
       setSelectedDocumentIds([]);
@@ -2711,7 +2713,7 @@ export function DesktopApp({
     [
       flushActiveDocument,
       flushFolderFlowViewStates,
-      folders, quickPair, flushAll,
+      folders, quickPair, flushAll, clearEditorNavigation,
     ]
   );
 
@@ -3056,8 +3058,9 @@ export function DesktopApp({
   };
   const closeFlowTab = async (place: string) => {
     if (windowTransitionRef.current) return;
-    const origin = flowOriginRef.current;
-    if (flowOpen && place === activeFolderId && !(await (origin && documentMap.has(origin) ? leaveFlowTo(origin) : changeViewMode("single")))) return;
+    // Back to the draft it was opened from, or if that has been closed meanwhile, to one that is still open.
+    const open = orderedDocumentTabIds(previewId, pinnedIds, documentMap), origin = open.find(id => id === flowOriginRef.current) ?? open.at(-1);
+    if (flowOpen && place === activeFolderId && !(await (origin ? leaveFlowTo(origin) : changeViewMode("single")))) return;
     setFlowPlaces(current => current.filter(item => item !== place));
   };
   const activateTab = (id: string) => flowTabPlace(id) !== null ? showFlowTab(flowTabPlace(id)!) : flowOpen ? leaveFlowTo(id) : activateDocument(id);
@@ -3085,8 +3088,8 @@ export function DesktopApp({
       try { if (!(await openFlow(origin.place))) return; } finally { resumeFlowRef.current = false; }
       setSearchQuery(origin.query);
       if (origin.selected) { setSelectedDocumentIds(origin.selected); setSelectedFlowOnly(true); }
-      // Focus showed the draft being read on the preview tab; unless it was kept or replaced there, the tab gets its own back.
-      if (previewId === origin.shown) setPreviewId(origin.preview);
+      // Focus showed the draft being read on the preview tab. Unless another one has come there since, the tab gets its own back.
+      if (previewId === origin.shown || previewId === null && pinnedIds.includes(origin.shown ?? "")) setPreviewId(origin.preview);
     }
     focusFromFlow.current = null;
     toggleQuickIdeaMode();
@@ -3600,11 +3603,17 @@ export function DesktopApp({
   const pageRelationId = viewMode === "single" && !relationsTargetId && activeDocument && !activeDocument.isDraft ? activeDocument.id : null;
   useEffect(() => {
     if (!pageRelationId) return;
-    let current = true;
-    const timer = window.setTimeout(() => {
-      void listVaultDocumentRelations(pageRelationId).then(list => { if (current) setPageRelations({ id: pageRelationId, list }); }, () => undefined);
-    }, 200);
-    return () => { current = false; window.clearTimeout(timer); };
+    let current = true, timer = 0;
+    const read = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        void listVaultDocumentRelations(pageRelationId).then(list => { if (current) setPageRelations({ id: pageRelationId, list }); }, () => undefined);
+      }, 200);
+    };
+    read();
+    // Another window has changed something, perhaps these.
+    window.addEventListener("thoughtrail:paragraph-references-changed", read);
+    return () => { current = false; window.clearTimeout(timer); window.removeEventListener("thoughtrail:paragraph-references-changed", read); };
   }, [pageRelationId]);
 
   /** Labels and relations of one document, edited in place. */
@@ -5781,14 +5790,14 @@ export function DesktopApp({
           onOpenDocumentHistory={(documentId) => void openHistory(documentId)}
           onEditDocumentTitle={openManualTitle}
           onMoveDocument={(documentId, folderId) => void moveLibraryDocument(documentId, folderId)}
-          onTrashDocument={(documentId) => void moveLibraryDocumentToTrash(documentId)}
+          onTrashDocument={(documentId) => void trashOpenDocument(documentId)}
           onOrganizeDocument={organizeDocument}
           onQueueDocuments={openAiQueueForDocuments}
           onExportDocuments={(documentIds) => void exportLibraryDocuments(documentIds)}
           onExportScope={(scope) => void exportLibraryScope(scope)}
           onAddTags={openBatchTagDialog}
           onMoveDocuments={(documentIds, folderId) => void moveLibraryDocuments(documentIds, folderId)}
-          onTrashDocuments={(documentIds) => void trashLibraryDocuments(documentIds)}
+          onTrashDocuments={(documentIds) => void flushTitleDrafts().then(async settled => { if (settled) await trashLibraryDocuments(documentIds); })}
           onManageTags={() => void openTagManager()}
           canSaveCurrentCollection={canSaveCurrentCollection}
           onSaveCurrentCollection={() => void saveCurrentCollection()}

@@ -4,7 +4,7 @@ import type { DocumentRelation, DocumentRelationType, DocumentType, ManualOrgani
 import { DOCUMENT_RELATION_OPTIONS, filterRelationCandidates, relationAlreadyExists, relationDisplayLabel } from "../utils/documentRelations";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { Icon } from "./Icon";
-import { holdLabelEdit, mergeTagEdit } from "../services/labelEdits";
+import { holdLabelEdit, leftLabels, mergeTagEdit } from "../services/labelEdits";
 import { addTags, TagField, tagProblem, useKnownTags } from "./TagField";
 
 export const DOCUMENT_TYPES: DocumentType[] = ["未分类", "独立原创故事", "二次创作", "续作", "灵感碎片", "资料"];
@@ -45,11 +45,12 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
   onSave, onCreateRelation, onRemoveRelation, onOpenDocument, onOpenTrash, onClose }: DocumentInfoPanelProps) {
   const displayTitle = useDocumentTitleDisplay();
   // Only what is changed here is kept here; everything else follows the document, which another window may change meanwhile.
-  const [edit, setEdit] = useState<{ tags?: string[]; base?: readonly string[]; series?: string; seriesLocked?: boolean; type?: DocumentType; typeLocked?: boolean }>({});
+  const [left] = useState(() => leftLabels(doc.id));
+  const [edit, setEdit] = useState<{ tags?: string[]; base?: readonly string[]; series?: string; seriesLocked?: boolean; type?: DocumentType; typeLocked?: boolean }>(left ? { tags: [...left.tags], base: left.base } : {});
   const change = (next: typeof edit) => setEdit(current => ({ ...current, ...next }));
   const tags = edit.tags ? mergeTagEdit(doc.tags, edit.base!, edit.tags) : doc.tags;
   const setTags = (next: string[]) => change({ base: doc.tags, tags: next });
-  const [tagText, setTagText] = useState("");
+  const [tagText, setTagText] = useState(left?.text ?? "");
   const stored = organizationOf(doc);
   const series = edit.series ?? stored.seriesName, seriesLocked = edit.seriesLocked ?? stored.seriesLocked;
   const type = edit.type ?? stored.documentType, typeLocked = edit.typeLocked ?? stored.typeLocked;
@@ -146,8 +147,8 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
               onClick={() => void onRemoveRelation(relation.id).then(done => { if (done) setRemoved(relation); })}><Icon name="close" size={13} /></button>
           </div>)}
           {removed && documents.some(item => item.id === removed.relatedDocumentId) && <div className="info-quiet" role="status">已移除《{relatedTitle(removed)}》
-            {removed.relatedStatus !== "trashed" && <button type="button" disabled={relationsBusy}
-              onClick={() => void onCreateRelation(removed.relationType, removed.relatedDocumentId, removed.direction === "incoming").then(done => { if (done) setRemoved(null); })}>撤销</button>}</div>}
+            <button type="button" disabled={relationsBusy}
+              onClick={() => void onCreateRelation(removed.relationType, removed.relatedDocumentId, removed.direction === "incoming").then(done => { if (done) setRemoved(null); })}>撤销</button></div>}
           {adding ? <div className="info-add">
             <select aria-label="关系类型" value={relationType} onChange={event => setRelationType(event.target.value as DocumentRelationType)}>
               {DOCUMENT_RELATION_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
