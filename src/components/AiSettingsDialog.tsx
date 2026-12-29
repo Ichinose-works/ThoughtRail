@@ -325,7 +325,8 @@ export function AiSettingsDialog({
                   // Opening a service shows whether its key works, as looking at it in the picker does.
                   if (event.currentTarget.open && provider !== "ollama" && cloudCredentials[provider] && !cloudModels[provider].length && !cloudErrors[provider] && !credentialsBusy) onRefreshCloudModels(provider);
                 }}>
-                  <summary>{PROVIDER_LABELS[provider]}<small className={`ai-connection-state ${tone}`}>{state}</small></summary>
+                  <summary>{PROVIDER_LABELS[provider]}<small className={`ai-connection-state ${tone}`}
+                    title={(provider === "ollama" ? connectionError : cloudErrors[provider]) || undefined}>{state}</small></summary>
                   <div>{connection(provider)}</div>
                 </details>;
               })}

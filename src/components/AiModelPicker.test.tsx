@@ -108,8 +108,12 @@ it("keeps manual entry and settings management available after listing failure, 
   vi.mocked(listCloudAiModels).mockRejectedValue(new Error("合成列表读取失败"));
   await render(); await click(button("润色默认")); await selectProvider("openai");
   expect(host.querySelector("[data-ai-model-picker] [role=alert]")?.textContent).toContain("合成列表读取失败");
-  await click(button("重试"));
+  button("重试").focus(); await click(button("重试"));
   expect(listCloudAiModels).toHaveBeenCalledTimes(2);
+  // The pressed button went away while the list was read again; Escape closes all the same.
+  await act(async () => { (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+  expect(host.querySelector("[data-ai-model-picker]")).toBeNull();
+  await click(button("润色默认")); await selectProvider("openai");
   expect(host.querySelector("[data-ai-model-picker] [role=radiogroup]")).toBeNull();
   await fill(manual(), " custom-text ");
   // Another window saved its own task while this window still has the picker open.
@@ -155,7 +159,7 @@ it("keeps the saved ID visible and lets a task opt into the full provider list o
   expect(jobs).toHaveLength(0);
 });
 
-it("says whom a default will reach before it is chosen, and starts with every task only when none has a model", async () => {
+it("says whom a default will reach before it is chosen, and reaches the other tasks only when asked", async () => {
   await render(); await openTask("生成标题");
   expect(effect()).toBe("用完这一次，仍回到默认的 local-title。");
   await scope("全部任务默认");
@@ -166,7 +170,11 @@ it("says whom a default will reach before it is chosen, and starts with every ta
   await act(async () => root.unmount()); root = createRoot(host);
   localStorage.setItem(storageKey, JSON.stringify({ ...DEFAULT_OLLAMA_SETTINGS }));
   await render(); await openTask("润色");
-  expect(effect()).toBe("生成标题、润色、整理标签以后都用它。");
+  expect(effect()).toBe("以后润色都用它，其他任务不变。");
+  await fill(manual(), "own"); await click(button("用这个 ID"));
+  expect(settings()).toMatchObject({ titleModel: "", polishModel: "own", organizationModel: "" });
+  await openTask("生成标题"); await scope("全部任务默认");
+  expect(effect()).toBe("生成标题、润色、整理标签以后都用它，换掉现在的 own（润色）。");
   await fill(manual(), "first"); await click(button("用这个 ID"));
   expect(settings()).toMatchObject({ titleModel: "first", polishModel: "first", organizationModel: "first" });
   expect(jobs).toHaveLength(0);

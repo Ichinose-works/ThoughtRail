@@ -106,7 +106,7 @@ function Fixture() {
         <button onClick={() => setMode("quick")}>快速记录样本</button>
         {checkMenus && <button onClick={() => setMode("pair")}>临时拼接样本</button>}
       </header>
-      {mode === "flow" || mode === "pair" ? <FlowView sidebarHidden={hidden} quickPair={mode === "pair"}
+      {mode === "flow" || mode === "pair" ? <FlowView openColumns={hidden ? "" : "directory"} quickPair={mode === "pair"}
         documents={checkMenus ? documents.slice(210, mode === "pair" ? 212 : 213) : documents} activeDocumentId={active} viewKey="fixture"
         persistent onActivate={setActive} onViewportChange={setActive} onChange={change}
         titleEditing={titles} onEditTitle={id => titles.start(id, documents.find(doc => doc.id === id)!.title)} /> :

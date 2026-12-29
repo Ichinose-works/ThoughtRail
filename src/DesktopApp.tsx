@@ -6128,7 +6128,7 @@ export function DesktopApp({
         ) : documentLeases.ready ? (
           <FlowView
             quickPair={Boolean(quickPair)}
-            sidebarHidden={sidebarHidden}
+            openColumns={[!sidebarHidden && "directory", sideShown && "side"].filter(Boolean).join()}
             saveStatus={saveFeedbackStatus}
             overviewMode={editorDisplayPreferences.flowOverviewMode}
             imagePreviewHeightPercent={customImagePreviewPercent(editorDisplayPreferences)}

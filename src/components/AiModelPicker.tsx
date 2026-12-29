@@ -105,11 +105,10 @@ export function AiModelPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const ownDefault = defaults[kind], others = AI_TASKS.filter(task => task !== kind);
+  const ownDefault = defaults[kind];
   const [provider, setProvider] = useState(initialProvider ?? selection.provider);
-  // The first model anyone picks serves every task. After that a choice starts out as small as it can be.
-  const [scope, setScope] = useState<ModelScope>(() => fixedScope ?? (canOnce && (chosenOnce || ownDefault.model) ? "once"
-    : ownDefault.model || others.some(task => defaults[task].model) ? "task" : "all"));
+  // Reaching the other tasks is always asked for, never where a choice starts.
+  const [scope, setScope] = useState<ModelScope>(fixedScope ?? (canOnce && (chosenOnce || ownDefault.model) ? "once" : "task"));
   const [drafts, setDrafts] = useState<Partial<Record<AiProvider, string>>>({
     [ownDefault.provider]: ownDefault.model, [selection.provider]: selection.model
   });
@@ -144,16 +143,23 @@ export function AiModelPicker({
     const outside = (event: PointerEvent | FocusEvent) => {
       if (event.target instanceof Node && !element.contains(event.target) && !anchor.contains(event.target)) close.current();
     };
+    // A button that goes away with the state it belonged to leaves the focus nowhere; Escape still closes.
+    const escape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault(); close.current(); anchor.focus({ preventScroll: true });
+    };
     window.addEventListener("resize", place);
     window.addEventListener("scroll", scroll, true);
     window.addEventListener("pointerdown", outside, true);
     window.addEventListener("focusin", outside, true);
+    window.addEventListener("keydown", escape);
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", scroll, true);
       window.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("focusin", outside, true);
+      window.removeEventListener("keydown", escape);
       anchor.setAttribute("aria-expanded", "false");
       anchor.removeAttribute("aria-controls");
       if (element.isConnected) element.hidePopover?.();
@@ -183,6 +189,9 @@ export function AiModelPicker({
   useEffect(() => {
     if (provider !== "ollama" && configured && !available.length && !attempted.current.has(provider)) void read(provider);
   }, [provider, configured, available.length, read]);
+  useEffect(() => {
+    if (document.activeElement === document.body) panel.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+  }, [busy, configured]);
   // The model in use is in view when its list opens, however long the list is.
   useLayoutEffect(() => {
     const list = panel.current?.querySelector<HTMLElement>(".ai-model-picker__list"), current = list?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -260,7 +269,7 @@ export function AiModelPicker({
     </div>}
     <p className="ai-model-picker__effect" role="status">{effect}</p>
     <div className="ai-model-picker__providers" role="tablist" aria-label="服务">
-      {PROVIDERS.map(id => <button type="button" role="tab" key={id} data-provider={id} aria-selected={id === provider} tabIndex={id === provider ? 0 : -1}
+      {PROVIDERS.map(id => <button type="button" role="tab" key={id} data-provider={id} aria-selected={id === provider} title={problem(id)} tabIndex={id === provider ? 0 : -1}
         className={isConfigured(id) && !problem(id) ? undefined : "is-unready"} onClick={() => look(id)}>
         <span>{AI_PROVIDER_LABELS[id]}</span><small>{state(id)}</small></button>)}
     </div>
@@ -291,7 +300,7 @@ export function AiModelPicker({
     {configured && !needle && all.length > curated.length && <div className="ai-model-picker__tools">
       <button type="button" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? `只看常用的 ${curated.length} 个` : `显示全部 ${all.length} 个`}</button>
     </div>}
-    {configured && <p>选好后不会马上运行{provider !== "ollama" && `；运行任务时才把正文发给 ${AI_PROVIDER_LABELS[provider]}`}。</p>}
+    {configured && <p>{fixedScope || batch ? "选好后不会马上运行" : "选好后，再点任务名才会运行"}{provider !== "ollama" && `；那时才把正文发给 ${AI_PROVIDER_LABELS[provider]}`}。</p>}
     {configured && <details className="ai-model-picker__manual">
       <summary>手动填写 {AI_PROVIDER_LABELS[provider]} 的模型 ID</summary>
       <form onSubmit={event => { event.preventDefault(); if (canApplyManual) choose(manual); }}>

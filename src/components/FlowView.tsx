@@ -52,7 +52,8 @@ export interface FlowNavigationRequest {
 
 interface FlowViewProps {
   quickPair?: boolean;
-  sidebarHidden?: boolean;
+  /** Which side columns stand open. Any change moves the text sideways, never away from what is being read. */
+  openColumns?: string;
   overviewMode?: FlowOverviewMode;
   onOverviewModeChange?: (mode: FlowOverviewMode) => void;
   documents: ThoughtDocument[];
@@ -159,7 +160,7 @@ export function FlowView({
   quickPair = false,
   head,
   startAtTop = false,
-  sidebarHidden = false,
+  openColumns = "",
   overviewMode = "compressed",
   onOverviewModeChange,
   documents,
@@ -213,8 +214,8 @@ export function FlowView({
   const pointerTargetRef = useRef<string | null>(null);
   const navigationFrame = useRef(0);
   const [navigationIndex, setNavigationIndex] = useState(-1);
-  const previousSidebarHidden = useRef(sidebarHidden);
-  const sidebarLayoutActive = useRef(false);
+  const previousColumns = useRef(openColumns);
+  const columnLayoutActive = useRef(false);
   const [layoutPinnedIndices, setLayoutPinnedIndices] = useState<number[]>([]);
   const lastViewportDocumentRef = useRef<string | null>(null);
   const restoringAnchorRef = useRef(false);
@@ -470,11 +471,11 @@ export function FlowView({
   }, [collectionKey]);
 
   useLayoutEffect(() => {
-    if (previousSidebarHidden.current === sidebarHidden) {
+    if (previousColumns.current === openColumns) {
       setLayoutPinnedIndices(current => current.length ? [] : current);
       return;
     }
-    previousSidebarHidden.current = sidebarHidden;
+    previousColumns.current = openColumns;
     const element = scrollRef.current;
     if (!element || restoringAnchorRef.current) return;
     const anchor = flowAnchorFromItems(virtualizer.getVirtualItems(), documents, element.scrollTop);
@@ -482,14 +483,14 @@ export function FlowView({
     const focusedId = element.ownerDocument.activeElement?.closest("[data-reorder-document-id]")?.getAttribute("data-reorder-document-id");
     const focusedIndex = documents.findIndex(doc => doc.id === focusedId);
     setLayoutPinnedIndices([anchorIndex, focusedIndex].filter(index => index >= 0));
-    sidebarLayoutActive.current = true;
+    columnLayoutActive.current = true;
     const shell = element.closest(".app-shell");
     const duration = shell ? Math.max(0, ...getComputedStyle(shell).transitionDuration.split(",").map(value => (parseFloat(value) || 0) * 1000)) : 0;
     const started = performance.now();
     let frame = 0, stableFrames = 0, previousWidth = element.clientWidth;
     const interrupt = () => {
       cancelAnimationFrame(frame);
-      sidebarLayoutActive.current = false;
+      columnLayoutActive.current = false;
       setLayoutPinnedIndices([]);
     };
     const inputs = ["wheel", "touchstart", "pointerdown", "keydown", "beforeinput"] as const;
@@ -508,7 +509,7 @@ export function FlowView({
         // selecting it; the next real scroll continues the existing navigation path.
         const index = closestFlowDocumentIndex(virtualizer.getVirtualItems(), element.scrollTop, element.clientHeight);
         lastViewportDocumentRef.current = index === null ? null : documents[index]?.id ?? null;
-        sidebarLayoutActive.current = false;
+        columnLayoutActive.current = false;
         setLayoutPinnedIndices([]);
         updateViewportState();
       } else frame = requestAnimationFrame(settle);
@@ -516,10 +517,10 @@ export function FlowView({
     frame = requestAnimationFrame(settle);
     return () => {
       cancelAnimationFrame(frame);
-      sidebarLayoutActive.current = false;
+      columnLayoutActive.current = false;
       for (const event of inputs) element.removeEventListener(event, interrupt);
     };
-  }, [sidebarHidden, collectionKey]);
+  }, [openColumns, collectionKey]);
 
   useEffect(() => {
     lastViewportDocumentRef.current = null;
@@ -621,11 +622,11 @@ export function FlowView({
     );
     const documentId = index === null ? null : documents[index]?.id ?? null;
     const editingTitle = element.ownerDocument.activeElement?.closest(".inline-title-editor");
-    if (!explicitTargetRef.current && !sidebarLayoutActive.current && entered.current && !editingTitle && documentId && documentId !== lastViewportDocumentRef.current) {
+    if (!explicitTargetRef.current && !columnLayoutActive.current && entered.current && !editingTitle && documentId && documentId !== lastViewportDocumentRef.current) {
       lastViewportDocumentRef.current = documentId;
       onViewportChange?.(documentId);
     }
-    if (!restoringAnchorRef.current && !sidebarLayoutActive.current) {
+    if (!restoringAnchorRef.current && !columnLayoutActive.current) {
       const anchor = flowAnchorFromItems(
         virtualizer.getVirtualItems(),
         documents,
@@ -760,7 +761,7 @@ export function FlowView({
         ) : (
           <>
             <div ref={scrollRef} className="flow-scroll" onScroll={() => {
-              if (!restoringAnchorRef.current && !sidebarLayoutActive.current)
+              if (!restoringAnchorRef.current && !columnLayoutActive.current)
                 virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false;
               updateViewportState();
             }} onContextMenu={event => openOverviewMenu(event, true)}>
