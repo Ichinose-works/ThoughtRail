@@ -158,8 +158,8 @@ export function SideDraftPanel(props: Props) {
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
-  // What is on its way out keeps its text until it is gone.
-  const present = open || !!props.leaving;
+  // What is on its way out keeps its text until it is gone. Another draft in front, or one just hidden, has nothing to keep.
+  const present = open || !!props.leaving && loaded?.key === key;
   useEffect(() => {
     if (!scope || !key || !present) return;
     let cancelled = false;

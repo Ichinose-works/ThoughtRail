@@ -6890,7 +6890,7 @@ body.is-document-reordering * {
 
 /* Quick record: the tools step back while the writer types. */
 .workspace-toolbar--quick > * { transition: opacity 160ms ease; }
-.workspace-toolbar--quick[data-quiet]:not(:hover, :focus-within) > * { opacity: 0; }
+.workspace-toolbar--quick[data-quiet]:not(:hover, :focus-within, :has([role="menu"])) > * { opacity: 0; }
 .app-shell--quick > .panel-toggle { transition: opacity 160ms ease; }
 .app-shell--quick > .panel-toggle[data-quiet]:not(:hover, :focus-visible, [data-open]) { opacity: 0; }
 

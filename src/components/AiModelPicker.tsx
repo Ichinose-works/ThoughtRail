@@ -18,7 +18,7 @@ export interface TaskModelMenu {
   getSelection: (kind: AiJobKind) => AiModelSelection;
   hasChoice: (kind: AiJobKind) => boolean;
   /** From the settings, `everyTask` chooses the default for all tasks at once. */
-  open: (kind: AiJobKind, anchor?: HTMLElement, everyTask?: boolean, provider?: AiProvider) => void;
+  open: (kind: AiJobKind, anchor: HTMLElement, everyTask?: boolean, provider?: AiProvider) => void;
 }
 
 export function TaskModelButton({ kind, menu, menuItem = false, disabled = false }: {
@@ -105,12 +105,15 @@ export function AiModelPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const ownDefault = defaults[kind];
+  const ownDefault = defaults[kind], everyTask = fixedScope === "all";
+  const mixed = AI_TASKS.some(task => defaults[task].model !== ownDefault.model || defaults[task].provider !== ownDefault.provider);
+  // With a model of its own for each task, none is the one in use for all.
+  const inUse = everyTask && mixed ? null : selection;
   const [provider, setProvider] = useState(initialProvider ?? selection.provider);
   // Reaching the other tasks is always asked for, never where a choice starts.
   const [scope, setScope] = useState<ModelScope>(fixedScope ?? (canOnce && (chosenOnce || ownDefault.model) ? "once" : "task"));
   const [drafts, setDrafts] = useState<Partial<Record<AiProvider, string>>>({
-    [ownDefault.provider]: ownDefault.model, [selection.provider]: selection.model
+    ...(inUse && { [ownDefault.provider]: ownDefault.model, [inUse.provider]: inUse.model })
   });
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -249,18 +252,16 @@ export function AiModelPicker({
   // Every task that has a model loses it, so each is named with the one it has.
   const replaced = new Map<string, string[]>();
   for (const task of AI_TASKS) if (defaults[task].model) replaced.set(nameOf(task), [...replaced.get(nameOf(task)) ?? [], AI_JOB_KIND_LABELS[task]]);
-  const mixed = AI_TASKS.some(task => defaults[task].model !== ownDefault.model || defaults[task].provider !== ownDefault.provider);
   const effect = scope === "once" ? ownDefault.model ? `用完${unit}，仍回到默认的 ${nameOf(kind)}。` : `只用${unit}，不设默认。`
     : scope === "task" ? `以后${purpose}都用它，其他任务不变。`
     : `${AI_TASKS.map(task => AI_JOB_KIND_LABELS[task]).join("、")}以后都用它${replaced.size ? `，换掉现在的 ${mixed
       ? [...replaced].map(([name, tasks]) => `${name}（${tasks.join("、")}）`).join("、") : nameOf(kind)}` : ""}。`;
-  const everyTask = fixedScope === "all";
   return <div popover="manual" ref={panel} id="ai-task-model-menu" className="ai-model-picker" data-ai-model-picker
     role="dialog" aria-label={everyTask ? "全部任务的默认模型" : fixedScope ? `${purpose}的默认模型` : `${purpose}用的模型`} onKeyDown={keydown}>
     <div className="ai-model-picker__current">
       <strong>{everyTask ? "全部任务" : purpose}</strong>
-      {everyTask && mixed ? <span>现在各用各的</span> : selection.model
-        ? <span title={selection.model}>{chosenOnce ? "本次用" : "现在用"} {modelDisplayName(selection.model)}</span> : <span>还没选模型</span>}
+      {!inUse ? <span>现在各用各的</span> : inUse.model
+        ? <span title={inUse.model}>{chosenOnce ? "本次用" : "现在用"} {modelDisplayName(inUse.model)}</span> : <span>还没选模型</span>}
       {chosenOnce && <button type="button" onClick={() => { onFollowDefault(); anchor.focus({ preventScroll: true }); }}>改回默认</button>}
     </div>
     {!fixedScope && <div className="ai-model-picker__scope" role="radiogroup" aria-label="选了以后用在哪里">
@@ -288,10 +289,10 @@ export function AiModelPicker({
           <button type="button" onClick={() => onManage(provider)}>{provider === "ollama" ? "检查地址…" : "检查密钥…"}</button></div>
       </div> : visible.map(({ name, displayName }) => {
         const display = displayName || modelDisplayName(name);
-        const same = (other: AiModelSelection) => other.provider === provider && other.model === name;
-        return <button data-model-choice type="button" role="option" key={name} aria-selected={same(selection)} disabled={!validModelId(name)} title={name} onClick={() => choose(name)}>
+        const same = (other: AiModelSelection | null) => other?.provider === provider && other.model === name;
+        return <button data-model-choice type="button" role="option" key={name} aria-selected={same(inUse)} disabled={!validModelId(name)} title={name} onClick={() => choose(name)}>
           <span>{display}{display !== name && <small>{name}</small>}</span>
-          {!fixedScope && same(ownDefault) && <em>默认</em>}{same(selection) && <Icon name="check" size={14} />}
+          {!fixedScope && same(ownDefault) && <em>默认</em>}{same(inUse) && <Icon name="check" size={14} />}
         </button>;
       })}
       {configured && !visible.length && !error && <div className="ai-model-picker__empty"><p>{busy ? "正在读取模型列表…" : needle ? "没有匹配的模型" : "这里没有可选的模型"}</p></div>}

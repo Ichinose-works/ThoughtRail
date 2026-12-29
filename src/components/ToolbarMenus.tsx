@@ -49,7 +49,8 @@ export function useDismissibleToolbarMenu(initiallyOpen = false) {
 interface AiToolbarMenuProps {
   hideTrigger?: boolean;
   overflowed?: boolean;
-  openRequest?: number;
+  /** Opens the menu from elsewhere, with the models of one task beside it when that is what the task still lacks. */
+  openRequest?: { pick?: AiJobKind };
   modelMenu?: TaskModelMenu;
   warningNotices?: ReactNode;
   initiallyOpen?: boolean;
@@ -84,7 +85,7 @@ interface AiToolbarMenuProps {
 export function AiToolbarMenu({
   hideTrigger = false,
   overflowed = false,
-  openRequest = 0,
+  openRequest,
   modelMenu,
   warningNotices,
   initiallyOpen = false,
@@ -113,8 +114,10 @@ export function AiToolbarMenu({
   const menu = useDismissibleToolbarMenu(initiallyOpen);
   const anchorToMore = hideTrigger || overflowed;
   const focusOnOpen = useRef(false);
+  const [pick, setPick] = useState<AiJobKind>();
   useEffect(() => {
-    if (openRequest > 0) { focusOnOpen.current = true; menu.setOpen(true); }
+    if (!openRequest) return;
+    focusOnOpen.current = !openRequest.pick; setPick(openRequest.pick); menu.setOpen(true);
   }, [openRequest, menu.setOpen]);
   const [overflowPosition, setOverflowPosition] = useState<CSSProperties>();
   useLayoutEffect(() => {
@@ -145,6 +148,11 @@ export function AiToolbarMenu({
     window.addEventListener("resize", update);
     return () => { observer?.disconnect(); window.removeEventListener("resize", update); };
   }, [anchorToMore, menu.open, menu.ref]);
+  useLayoutEffect(() => {
+    const row = menu.open && pick && menu.ref.current?.querySelector<HTMLElement>(`[data-model-kind="${pick}"]`);
+    if (!row) return;
+    setPick(undefined); modelMenu?.open(pick, row);
+  }, [menu.open, pick]);
   const run = (action: () => void) => {
     menu.setOpen(false);
     action();

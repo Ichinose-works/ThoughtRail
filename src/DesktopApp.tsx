@@ -517,7 +517,7 @@ export function DesktopApp({
   const [selectedFlowOnly, setSelectedFlowOnly] = useState(initialSession?.selection.flowOnly ?? false);
   const [quickPair, setQuickPair] = useState<QuickDocumentPair | undefined>(initialSession?.quickPair);
   const [pairPickerOpen, setPairPickerOpen] = useState(false);
-  const [quickAiMenuRequest, setQuickAiMenuRequest] = useState(0);
+  const [quickAiMenuRequest, setQuickAiMenuRequest] = useState<{ pick?: AiJob["kind"] }>();
   const [restoringTrashId, setRestoringTrashId] = useState<string | null>(null);
   const [deletingTrashId, setDeletingTrashId] = useState<string | null>(null);
   const [trashActionError, setTrashActionError] = useState<string | null>(null);
@@ -4689,8 +4689,7 @@ export function DesktopApp({
       if (configurationError) {
         if (documentId === activeDocumentId && !(selection?.model ?? ai.settings[`${kind}Model`]).trim()) {
           // The AI menu opens underneath, so the task is one click away once a model is chosen.
-          setQuickAiMenuRequest(request => request + 1);
-          requestAnimationFrame(() => modelMenus.menu("toolbar").open(kind, document.querySelector<HTMLElement>(`.ai-task-menu [data-model-kind="${kind}"]`) ?? undefined));
+          setQuickAiMenuRequest({ pick: kind });
         } else {
           setManageAiInterface({ provider: selection?.provider ?? ai.settings[`${kind}Provider`] });
           setSettingsSection("ai");
@@ -5581,7 +5580,7 @@ export function DesktopApp({
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
     off("view") && !quickPair && { tool: "view", label: [flowLabel, flowTarget].filter(Boolean).join(" · "), hint: flowHint, icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
-    off("ai") && { tool: "ai", label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) },
+    off("ai") && { tool: "ai", label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest({}) },
     !rightToggle && !sideShown && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
     toolbar.overflow.includes("notification") && { label: "AI 新通知", run: () => setAiQueueOpen(true) }

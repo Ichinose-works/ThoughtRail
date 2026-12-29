@@ -125,6 +125,24 @@ describe("toolbar menus", () => {
     await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals();
   });
 
+  it("opens the models of one task beside the menu when a shortcut finds none chosen", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const host = document.createElement("div"), root = createRoot(host), open = vi.fn(() => { expect(document.activeElement).toBe(document.body); });
+    document.body.append(host);
+    const render = (openRequest?: { pick?: "polish" }) => act(async () => root.render(<AiToolbarMenu openRequest={openRequest} unreadCount={0} pendingCount={0} processing={false} hasFailure={false} statusText=""
+      modelMenu={{ getSelection: () => ({ provider: "ollama", model: "" }), hasChoice: () => false, open }}
+      titleLabel="生成标题" titleDisabled={false} titleHint="" polishLabel="润色" polishDisabled={false} polishHint="" organizationLabel="整理标签" organizationDisabled={false} organizationHint=""
+      onGenerateTitle={vi.fn()} onPolish={vi.fn()} onOrganize={vi.fn()} onOpenQueue={vi.fn()} />));
+    await render(); expect(host.querySelector("[role=menu]")).toBeNull();
+    await render({ pick: "polish" });
+    expect(open).toHaveBeenCalledExactlyOnceWith("polish", host.querySelector('[data-model-kind="polish"]'));
+    // The menu must not take the focus back: that would close the picker it just opened.
+    expect(document.activeElement).toBe(document.body);
+    await render({ pick: "polish" });
+    expect(open).toHaveBeenCalledTimes(2);
+    await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals();
+  });
+
   it("groups document actions and marks the ones kept on the toolbar", () => {
     const markup = renderToStaticMarkup(
       <WorkspaceMenu

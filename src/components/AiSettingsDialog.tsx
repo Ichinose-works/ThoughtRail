@@ -36,7 +36,7 @@ import { SettingsGroup, ToggleRow } from "./SettingsRows";
 
 interface AiSettingsDialogProps {
   /** Opens the full list of models beside `anchor`; `everyTask` sets them all. The choice arrives through `settings`. */
-  onPickModel?: (kind: AiJobKind, anchor?: HTMLElement, everyTask?: boolean, provider?: AiProvider) => void;
+  onPickModel?: (kind: AiJobKind, anchor: HTMLElement, everyTask?: boolean, provider?: AiProvider) => void;
   settings: OllamaSettings;
   models: OllamaModel[];
   cloudModels: Record<CloudAiProvider, AiProviderModel[]>;

@@ -30,14 +30,9 @@ export function useAiModelMenus(
     return {
       getSelection: (kind) => context?.choices[kind] ?? defaultTaskModel(ai.settings, kind),
       hasChoice: (kind) => Boolean(context?.choices[kind]),
-      open: (kind, trigger, everyTask = false, provider) => {
-        // A shortcut can reach the task after its action menu has already closed.
-        const anchor = trigger ?? document.querySelector<HTMLElement>(".toolbar-menu--ai > button:not([hidden])")
-          ?? document.querySelector<HTMLElement>(".quick-tools-trigger");
-        if (!anchor) return;
+      open: (kind, anchor, everyTask = false, provider) =>
         setTarget(previous => previous?.anchor === anchor && previous.kind === kind ? null
-          : { source, kind, scope: scopes[source], anchor, everyTask, provider });
-      }
+          : { source, kind, scope: scopes[source], anchor, everyTask, provider })
     };
   }
 
