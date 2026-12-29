@@ -48,7 +48,6 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
   sidebarHidden: boolean;
   onToggleSidebar: () => void;
   excerptShortcut?: string;
-  /** Absent until a model has been chosen. */
   onPolish?: (id: string) => unknown;
 }) {
   const [menu, setMenu] = useState<BodyTarget | null>(null);

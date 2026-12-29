@@ -50,10 +50,8 @@ function Fixture({ initial, theme }: { initial: AppSettingsSection | null; theme
         cloudModels={{ openai: [{ name: "gpt-5", displayName: "GPT-5" }, { name: longValue, displayName: longValue }], gemini: [], claude: [] }}
         cloudCredentials={{ openai: false, gemini: false, claude: false }} cloudCredentialsLoading={false}
         cloudBusyProvider={null} cloudErrors={{ openai: `连接失败 ${longValue}` }} connectionState="unchecked"
-        error={null} embeddingIndexStatus={null} embeddingIndexLoading={false} embeddingIndexBusy={false}
+        error={null} connectionError={`连不上 ${longValue}`} taskProblem={() => `现在不能用 ${longValue}`} embeddingIndexStatus={null} embeddingIndexLoading={false} embeddingIndexBusy={false}
         embeddingIndexError={`索引状态测试 ${longValue}`} onBaseUrlChange={noop}
-        onTitleProviderChange={noop} onTitleModelChange={noop} onPolishProviderChange={noop}
-        onPolishModelChange={noop} onOrganizationProviderChange={noop} onOrganizationModelChange={noop}
         onGenerationControlsChange={noop} onEmbeddingModelChange={noop} onSemanticSearchEnabledChange={noop}
         onPolishStrengthChange={noop} onTaskInstructionChange={(kind, value) => setAi(a => ({ ...a, taskInstructions: { ...a.taskInstructions, [kind]: value } }))}
         onProtectedTermsChange={noop} onRefresh={noop} onRefreshCloudModels={noop}

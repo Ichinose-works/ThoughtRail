@@ -28,6 +28,7 @@ export const DEFAULT_AI_BATCH_PREFERENCES: AiBatchPreferences = {
   executionMode: "review_gated"
 };
 
+export const AI_TASKS: readonly AiJobKind[] = ["title", "polish", "organization"];
 export const AI_JOB_KIND_LABELS: Record<AiJobKind, string> = {
   title: "生成标题",
   polish: "润色",

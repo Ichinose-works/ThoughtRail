@@ -1,4 +1,4 @@
-import type { AiProvider, AiProviderModel } from "../types";
+import type { AiProvider, AiProviderModel, OllamaModel } from "../types";
 
 // Same finite text-model exclusions as the prompt polisher's modelCatalog.
 // Keep newly introduced IDs unless an explicit rule below applies.
@@ -29,6 +29,9 @@ const snapshotBase = (id: string) => id.replace(/-(?:\d{4}-\d{2}-\d{2}|\d{4}|\d{
 // Only known version qualifiers on an explicitly reviewed old model count.
 // For example, gpt-5-newvariant and gemini-2.5-newvariant are not matched.
 const knownOld = (id: string, names: Set<string>) => names.has(id) || [...names].some((name) => id.startsWith(name + "-") && /^(?:(?:preview|exp|experimental|latest|instruct|vision)-?)*(?:\d{4}-\d{2}-\d{2}|\d{4}|\d{3}|\d{2}-\d{2}|\d{2}-\d{4})?$/.test(id.slice(name.length + 1)));
+
+/** Older Ollama versions do not say what a model can do; those are all offered. */
+export const writesText = (model: OllamaModel) => !model.capabilities.length || model.capabilities.includes("completion");
 
 export function supportsTextModelFilter(provider: AiProvider) {
   return provider === "openai" || provider === "gemini";
