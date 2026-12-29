@@ -16,7 +16,8 @@ const PROVIDERS: Record<AiProvider, string> = {
 export interface TaskModelMenu {
   getSelection: (kind: AiJobKind) => AiModelSelection;
   hasChoice: (kind: AiJobKind) => boolean;
-  open: (kind: AiJobKind, anchor?: HTMLElement) => void;
+  /** `everyTask` chooses the default for all tasks at once. */
+  open: (kind: AiJobKind, anchor?: HTMLElement, everyTask?: boolean) => void;
 }
 
 export function TaskModelButton({ kind, menu, menuItem = false, disabled = false }: {

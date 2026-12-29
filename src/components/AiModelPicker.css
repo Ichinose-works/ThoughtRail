@@ -112,18 +112,13 @@
 
 .toolbar-menu--ai > .toolbar-menu__popover.ai-task-menu {
   box-sizing: border-box;
-  width: 292px;
+  width: 248px;
   max-width: calc(100vw - 12px);
   padding: 5px;
 }
-.ai-task-menu__tasks {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: 1px 4px;
-}
-.ai-task-menu-row { display: contents; }
-.ai-task-menu-row > :first-child { grid-column: 1; }
-.ai-task-menu-row > .ai-task-menu__library-titles { grid-column: 1 / -1; }
+.toolbar-menu--ai .ai-task-menu__choose { color: var(--accent-strong); }
+.ai-task-menu-row { display: flex; gap: 4px; }
+.ai-task-menu-row > :first-child { flex: 1; }
 .toolbar-menu--ai .ai-task-menu-row button, .toolbar-menu--ai .ai-task-menu__queue {
   min-height: 32px;
   padding: 4px 9px;

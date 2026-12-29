@@ -22,14 +22,14 @@ export function WarningNotices({ warnings, action, isDismissed, onDismiss, onRes
   const active = warnings.filter(warning => !isDismissed(warning));
   const ignored = warnings.filter(isDismissed);
   const card = (warning: AppWarning, dismissed: boolean) => (
-    <section className={`warning-notice${dismissed ? " is-dismissed" : ""}`} key={warning.id} aria-label={warning.title}>
+    <section className={`warning-notice${dismissed ? " is-dismissed" : ""}${onlyModelsUnset(warning.message) ? " is-choice" : ""}`} key={warning.id} aria-label={warning.title}>
       <strong>{warning.title}</strong>
-      <p>{warning.message}</p>
+      {!onlyModelsUnset(warning.message) && <p>{warning.message}</p>}
       <div className="warning-notice__actions">
       {action && !dismissed && <button type="button" className="is-primary" onClick={action.run}>{action.label}</button>}
-      <button type="button" className="is-quiet" aria-label={`${warning.title}：${dismissed ? "恢复提醒" : "不再提醒此项"}`}
-        title={dismissed ? "重新显示此项提示" : "记住此选择；同一原因不再提醒，原因变化时重新提示"}
-        onClick={() => dismissed ? onRestore(warning) : onDismiss(warning)}>{dismissed ? "恢复提醒" : "不再提醒此项"}</button>
+      {!onlyModelsUnset(warning.message) && <button type="button" className="is-quiet" aria-label={`${warning.title}：${dismissed ? "恢复提醒" : "不再提醒"}`}
+        title={dismissed ? "重新显示此项提示" : "原因不变就不再提醒"}
+        onClick={() => dismissed ? onRestore(warning) : onDismiss(warning)}>{dismissed ? "恢复提醒" : "忽略"}</button>}
       </div>
     </section>
   );

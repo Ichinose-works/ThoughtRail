@@ -305,8 +305,8 @@ try{
  }
  await page.evaluate(()=>window.searchProbe.reset("single"));await frames();await page.evaluate(()=>window.searchProbe.open());await frames();
  const panel=page.locator('.floating-search-panel'),find=panel.locator('input[name=search]'),replace=panel.locator('input[name=replace]');
- await find.fill('');assert.ok((await panel.textContent()).includes('请输入查找内容'));
- await find.fill('cat');await replace.fill('dog');await panel.locator('button[name=next]').click();await frames();assert.ok((await panel.textContent()).includes('第 1 处 · 共 4 处'));
+ await find.fill('');assert.equal((await panel.locator('.search-feedback').allTextContents()).join(''),'');
+ await find.fill('cat');await replace.fill('dog');await panel.locator('button[name=next]').click();await frames();assert.ok((await panel.textContent()).includes('1 / 4'));
  await panel.locator('button[name=replaceAll]').click();await frames();assert.ok((await panel.textContent()).includes('已替换 4 处'));assert.ok((await panel.textContent()).includes('没有匹配'));
  await panel.locator('button[name=replaceAll]').click();await frames();assert.ok((await panel.textContent()).includes('已替换 0 处'));
  await page.getByRole('button',{name:'关闭搜索',exact:true}).click();

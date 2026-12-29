@@ -2,36 +2,31 @@
   container: sidebar-heading / inline-size;
 }
 
-.sidebar-header-row .document-navigation {
-  color: var(--sidebar-muted);
-}
-
 .sidebar .sidebar-primary-actions > .sidebar-primary-actions__search {
   flex: 1;
   justify-content: flex-start;
-  padding-inline: 10px;
+  padding-inline: 11px;
   color: var(--sidebar-muted);
+  background: color-mix(in srgb, var(--sidebar-text) 7%, var(--sidebar));
 }
 
-.sidebar .sidebar-primary-actions > .sidebar-primary-actions__new {
-  padding-inline: 10px 13px;
-  border-color: transparent;
+.sidebar .sidebar-primary-actions > .sidebar-primary-actions__search:hover {
   color: var(--sidebar-text);
-  background: color-mix(in srgb, var(--sidebar-text) 16%, var(--sidebar));
-  font-weight: 700;
+  background: color-mix(in srgb, var(--sidebar-text) 11%, var(--sidebar));
 }
 
-.sidebar .sidebar-primary-actions > .sidebar-primary-actions__new:hover {
-  background: color-mix(in srgb, var(--sidebar-text) 23%, var(--sidebar));
+/* The tree answers "where"; when and how many appear on the row under the pointer.
+   Recently modified and search results are read by time, so they keep it. */
+.sidebar-library .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar-aggregate-tree .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar .folder-row[aria-expanded="true"]:not(:hover, :focus-visible) .folder-row__count,
+.sidebar .sidebar-label:not(:hover, :focus-within) :is(.sidebar-label__action, .sidebar-inline-action) {
+  opacity: 0;
 }
-
-.sidebar .sidebar-primary-actions > button:last-child {
-  border-color: transparent;
-  background: transparent;
-}
-
-.sidebar .sidebar-primary-actions > button:last-child:hover {
-  background: var(--sidebar-hover-background);
+.sidebar-library .document-row:not(:hover, :focus-within) .document-row__date,
+.sidebar-aggregate-tree .document-row:not(:hover, :focus-within) .document-row__date {
+  position: absolute;
+  right: 8px;
 }
 
 .sidebar-search-options {
@@ -42,6 +37,7 @@
   color: var(--sidebar-text);
 }
 
+.sidebar-search-options select { max-width: 128px; }
 .sidebar-search-options select,
 .sidebar-search-options label {
   min-height: 26px;
@@ -96,7 +92,7 @@
   margin-inline: 4px;
 }
 
-/* The result line below already says "whole library". */
+/* For assistive technology; the scope picker shows the same thing. */
 .sidebar-search-scope.is-implied {
   position: absolute;
   width: 1px;
@@ -147,9 +143,14 @@
   font-weight: 400;
 }
 
-.sidebar .folder-row.is-active,
-.sidebar .sidebar-tree__folder .folder-row.is-active {
-  background: color-mix(in srgb, var(--folder-focus-background) 65%, var(--sidebar));
+/* One full highlight: whatever fills the page. In a flow that is the folder, and its open draft only turns bold. */
+.sidebar .folder-row.is-active:not(:hover),
+.sidebar .sidebar-tree__folder .folder-row.is-active:not(:hover) {
+  background: transparent;
+}
+.sidebar.sidebar--flow .folder-row.is-active,
+.sidebar.sidebar--flow .sidebar-tree__folder .folder-row.is-active {
+  background: color-mix(in srgb, var(--active-document-background) 94%, var(--sidebar-text));
 }
 
 .sidebar .folder-row.is-active .folder-row__count {
@@ -175,6 +176,10 @@
 
 .sidebar .document-row.is-active .document-row__main {
   background: color-mix(in srgb, var(--active-document-background) 94%, var(--sidebar-text));
+}
+
+.sidebar.sidebar--flow .document-row.is-active:not(:hover) .document-row__main {
+  background: transparent;
 }
 
 .sidebar .document-row:is(.is-active, .is-active-copy) .document-row__title {
@@ -210,18 +215,8 @@
   font-size: 12px;
 }
 
-.sidebar .sidebar-search-results :is(.document-row__main, .document-row__hit-fields) {
+.sidebar .sidebar-search-results .document-row__main {
   padding-left: 4px;
-}
-
-/* Dividers start where the text does. */
-.sidebar-search-results .document-row + .document-row::before {
-  position: absolute;
-  top: 0;
-  right: 8px;
-  left: 4px;
-  border-top: 1px solid var(--sidebar-border);
-  content: "";
 }
 
 .sidebar .document-row.has-search-hit {
@@ -248,19 +243,22 @@
   text-align: left;
 }
 
-.sidebar .document-row__search-path,
-.sidebar .document-row__hit-fields {
+.sidebar .document-row__search-path {
   color: var(--sidebar-muted);
   font-size: 12px;
   opacity: 1;
 }
 
+/* On the row's second line, at its end. */
+.sidebar .document-row:has(> .document-row__hit-count) :is(.document-row__search-path, .document-row__search-hit) { margin-right: 50px; }
 .sidebar .document-row__hit-count {
-  grid-column: 2;
+  position: absolute;
+  top: 28px;
+  right: 2px;
   display: inline-flex;
   align-items: center;
   min-height: 22px;
-  margin: 0 4px 4px 0;
+  margin: 0;
   padding: 0 6px;
   border-radius: 4px;
   color: var(--sidebar-muted);
@@ -270,13 +268,6 @@
 .sidebar .document-row__hit-count:hover,
 .sidebar .document-row__hit-count[aria-expanded="true"] {
   color: var(--sidebar-text);
-}
-
-.sidebar .document-row__hit-fields {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: center;
-  padding: 0 0 4px 8px;
 }
 
 .sidebar .document-row__occurrences {

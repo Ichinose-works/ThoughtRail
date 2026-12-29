@@ -132,7 +132,6 @@ describe("SingleDocumentView quick idea mode", () => {
       <SingleDocumentView document={document} onChange={() => undefined} />
     );
     expect(markup).toContain("document-meta");
-    expect(markup).toContain("document-tags");
     expect(markup).toContain("#雨夜");
   });
 });

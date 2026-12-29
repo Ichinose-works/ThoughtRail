@@ -23,3 +23,5 @@
 .library-settings-transfer__preview ul { margin: 0; padding-left: 17px; overflow-wrap: anywhere; font-size: 13px; }
 .library-settings-transfer__preview li span + span { margin-left: 8px; color: var(--text-secondary); }
 .library-settings-transfer [role="alert"] { color: var(--danger); }
+.settings-inline-section.library-settings-transfer:not(:has(fieldset)) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.library-settings-transfer:not(:has(fieldset)) > small { grid-column: 1 / -1; }

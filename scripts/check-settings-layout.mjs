@@ -29,7 +29,7 @@ try {
       await page.evaluate(({ section, theme }) => window.renderSettings(section, theme), { section, theme });
       await settle();
       await page.locator("details").evaluateAll(items => items.forEach(item => item.open = true));
-      if (section === "library") await page.getByRole("button", { name: "修改名称", exact: true }).click();
+      if (section === "library") await page.getByRole("button", { name: "改名", exact: true }).click();
       await settle();
       const label = `${width}×${height} / theme ${theme} / ${section ?? "home"}`;
       const measurements = await page.evaluate(() => {
@@ -84,11 +84,12 @@ try {
   await page.evaluate(() => window.renderSettings("ai"));
   await settle();
   await page.locator(".ai-generation-controls summary").first().click();
-  await page.locator(".ai-task-instruction summary").first().click();
-  await page.locator("textarea").first().fill("F5 未提交输入保持");
+  const instruction = page.locator(".ai-task-details").filter({ hasText: "生成标题的指令" });
+  await instruction.locator("summary").click();
+  await instruction.locator("textarea").fill("F5 未提交输入保持");
   await page.setViewportSize({ width: 480, height: 500 });
   await settle();
-  assert.equal(await page.locator("textarea").first().inputValue(), "F5 未提交输入保持");
+  assert.equal(await instruction.locator("textarea").inputValue(), "F5 未提交输入保持");
   assert(await page.locator(".ai-generation-controls").first().evaluate(el => el.open));
   assert.deepEqual(errors, []);
   console.log(`Settings layout: ${cases} viewport/theme/section cases passed; control reachability, navigation and live resize passed.`);

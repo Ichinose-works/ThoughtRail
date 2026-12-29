@@ -10,7 +10,9 @@ import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { resolveEditorReveal } from "../utils/library";
 import { abandonSearchJump, isSearchTarget, landSearchHit, unmarkSearchHit } from "../searchHit";
 import { estimateDocumentHeight } from "../data/mock";
-import { DocumentModifiedTime } from "./DocumentModifiedTime";
+import { DocumentLabels } from "./DocumentLabels";
+import { command, ContextActionMenu } from "./ContextActionMenu";
+import { Icon } from "./Icon";
 import { usePointerDocumentReorder } from "../hooks/usePointerDocumentReorder";
 import type {
   DocumentSortMode,
@@ -38,6 +40,7 @@ import type { TitleDraftController } from "../hooks/useTitleDrafts";
 import type { ShortcutPreferences } from "../utils/shortcutPreferences";
 import { captureEditorScrollAnchor, editorWithin, IMAGE_LAYOUT_EVENT, IMAGE_LAYOUT_START_EVENT, restoreEditorScrollAnchor, type ImageLayoutChange } from "../utils/editorScrollAnchor";
 import { parseThoughtRailImageReferences } from "../utils/images";
+import { labelsInEdit } from "../services/labelEdits";
 import { DEFAULT_FLOW_TEXT_GEOMETRY, estimateFlowLayoutHeight } from "../utils/flowLayout";
 
 export interface FlowNavigationRequest {
@@ -57,6 +60,12 @@ interface FlowViewProps {
   activeDocumentId: string | null;
   titleEditing?: TitleDraftController;
   onEditTitle?: (documentId: string) => void;
+  onOpenHistory?: (documentId: string) => void;
+  onOrganize?: (documentId: string) => void;
+  onOpenAlone?: (documentId: string) => void;
+  onSaveTags?: (documentId: string, tags: string[], base: readonly string[]) => Promise<boolean>;
+  knownTags?: readonly string[];
+  onOpenTag?: (tag: string) => void;
   searchHitDocumentIds?: readonly string[];
   persistent?: boolean;
   saveStatus?: DocumentSaveStatus;
@@ -78,12 +87,9 @@ interface FlowViewProps {
   onChange: (documentId: string, body: string) => void;
   sortMode?: DocumentSortMode;
   manualSortingAvailable?: boolean;
-  manualSortSelectable?: boolean;
   reorderBusy?: boolean;
   reorderModeActive?: boolean;
   sortError?: string | null;
-  onSortModeChange?: (sortMode: DocumentSortMode) => void;
-  onReorderModeChange?: (active: boolean) => void;
   onReorder?: (
     draggedDocumentId: string,
     targetDocumentId: string,
@@ -98,31 +104,61 @@ interface FlowViewProps {
   searchRevealRequest?: EditorRevealRequest | null;
   navigationRequest?: FlowNavigationRequest | null;
   searchReplaceBusy?: boolean;
+  /** Names the page above its first draft. */
+  head?: { name: string; sorting?: FlowSorting };
+  /** Opened as a place to read, not from a draft in it: begins at the top unless it was left somewhere. */
+  startAtTop?: boolean;
 }
 
-const FLOW_CARD_GAP = 12;
+const FLOW_CARD_GAP = 12, FLOW_HEAD_HEIGHT = 64;
 
-interface FlowRangeTitleProps {
-  position?: number;
-  count?: number;
-  name: string;
+export const FLOW_SORT_LABELS: Record<DocumentSortMode, string> = {
+  manual: "手动顺序", updated: "最近修改", created: "创建时间", title: "标题"
+};
+
+export interface FlowSorting {
+  mode: DocumentSortMode;
+  /** Whether the manual order can be shown, and whether it can be changed here. */
+  manualSelectable: boolean;
+  manualAvailable: boolean;
+  reordering: boolean;
+  busy: boolean;
+  onChange: (mode: DocumentSortMode) => void;
+  onReorderingChange: (active: boolean) => void;
 }
 
-export function FlowRangeTitle({ name, position = 0, count = 0 }: FlowRangeTitleProps) {
-  return (
-    <div
-      className="flow-range-title"
-      aria-label={`当前一图流范围：${name}`}
-      title={name}
-    >
-      <strong>{name}</strong>
-      {count > 0 && <span>{position > 0 ? `第 ${position} / ${count} 篇` : `${count} 篇`}</span>}
-    </div>
-  );
+/** A place being read as one page, on a tab of its own. */
+export function FlowTab({ name, active, onActivate, onClose }: { name: string; active: boolean; onActivate: () => void; onClose: () => void }) {
+  return <div className={`tab tab--flow${active ? " is-active" : ""}`}>
+    <button type="button" role="tab" className="tab__activate" aria-selected={active} aria-label={`一图流：${name}`} title={`一图流：${name}`} onClick={onActivate}>
+      <Icon name="stack" size={15} /><span className="tab__title">{name}</span></button>
+    <span className="tab__tools"><button type="button" className="tab__close" aria-label={`关闭一图流 ${name}`} title="关闭" onClick={onClose}><Icon name="close" size={14} /></button></span>
+  </div>;
+}
+
+/** What the page is made of, above its first draft; its order is set here. */
+export function FlowHead({ name, summary, sorting }: { name: string; summary: string; sorting?: FlowSorting }) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return <header className="flow-head">
+    <h1 title={name}>{name}</h1><span>{summary}</span>
+    {sorting && <button ref={trigger} type="button" aria-label="排序方式" aria-haspopup="menu" aria-expanded={!!menu} disabled={sorting.busy} onClick={() => {
+      const bounds = trigger.current!.getBoundingClientRect();
+      setMenu({ x: bounds.left, y: bounds.bottom + 4 });
+    }}>{FLOW_SORT_LABELS[sorting.mode]}<Icon name="chevronDown" size={12} /></button>}
+    {sorting?.reordering && <button type="button" className="flow-head__done" onClick={() => sorting.onReorderingChange(false)}>完成排序</button>}
+    {menu && sorting && createPortal(<ContextActionMenu label="一图流排序方式" position={menu} onClose={() => setMenu(null)} actions={[
+      ...(Object.keys(FLOW_SORT_LABELS) as DocumentSortMode[]).map(mode => command(FLOW_SORT_LABELS[mode], () => sorting.onChange(mode),
+        { radio: true, checked: mode === sorting.mode, disabled: mode === "manual" && !sorting.manualSelectable })),
+      !sorting.reordering && command("拖动调整顺序", () => sorting.onReorderingChange(true), { disabled: !sorting.manualAvailable })
+    ]} />, trigger.current?.closest(".app-shell") ?? document.body)}
+  </header>;
 }
 
 export function FlowView({
   quickPair = false,
+  head,
+  startAtTop = false,
   sidebarHidden = false,
   overviewMode = "compressed",
   onOverviewModeChange,
@@ -136,6 +172,12 @@ export function FlowView({
   alwaysShowDocumentPath = false,
   titleEditing,
   onEditTitle,
+  onOpenHistory,
+  onOrganize,
+  onOpenAlone,
+  onSaveTags,
+  knownTags,
+  onOpenTag,
   searchHitDocumentIds = [],
   imageAssets,
   imagePreviewHeightPercent,
@@ -152,12 +194,9 @@ export function FlowView({
   onChange,
   sortMode = "manual",
   manualSortingAvailable = false,
-  manualSortSelectable = manualSortingAvailable,
   reorderBusy = false,
   reorderModeActive = false,
   sortError = null,
-  onSortModeChange,
-  onReorderModeChange,
   onReorder,
   emptyState,
   onViewStateChange,
@@ -198,18 +237,21 @@ export function FlowView({
     const indices = defaultRangeExtractor(range);
     // Keep only the navigation target mounted until measured scroll positioning settles.
     // Once focused, normal virtualization resumes and the window retains any later draft.
-    for (const index of [...layoutPinnedIndices, pendingTitleIndex, navigationIndex]) {
+    // A card whose labels are being edited stays too: they are kept nowhere else.
+    const editing = labelsInEdit(), edited = editing.size ? documents.flatMap(({ id }, index) => editing.has(id) ? [index] : []) : [];
+    for (const index of [...layoutPinnedIndices, pendingTitleIndex, navigationIndex, ...edited]) {
       if (index >= 0 && index < range.count && !indices.includes(index)) indices.push(index);
     }
     return indices.sort((a, b) => a - b);
-  }, [pendingTitleIndex, layoutPinnedIndices, navigationIndex]);
+  }, [documents, pendingTitleIndex, layoutPinnedIndices, navigationIndex]);
 
   // Cards keep the same air above them at the top of the page and after a jump.
   const cardMargin = quickPair ? 0 : FLOW_CARD_GAP;
+  const headHeight = head && !quickPair ? FLOW_HEAD_HEIGHT : 0;
   const virtualizer = useVirtualizer({
     count: documents.length,
     gap: quickPair ? 18 : FLOW_CARD_GAP,
-    paddingStart: cardMargin,
+    paddingStart: cardMargin + headHeight,
     scrollPaddingStart: cardMargin,
     getScrollElement: () => scrollRef.current,
     estimateSize: (index) => estimateFlowLayoutHeight(documents[index].body, assetsById, textGeometry.current),
@@ -327,6 +369,17 @@ export function FlowView({
     explicitTargetRef.current = null;
   }, [collectionKey]);
 
+  // Arriving is not reading on: the draft the writer came from stays the open one until the page is scrolled.
+  const entered = useRef(false);
+  function keepActiveOnEntry() {
+    if (entered.current) return;
+    entered.current = true;
+    const element = scrollRef.current, item = virtualizer.getVirtualItems().find(candidate => documents[candidate.index]?.id === activeDocumentId);
+    if (!element || !item || item.end <= element.scrollTop || item.start >= element.scrollTop + element.clientHeight) return;
+    const index = closestFlowDocumentIndex(virtualizer.getVirtualItems(), element.scrollTop, element.clientHeight);
+    lastViewportDocumentRef.current = index === null ? null : documents[index]?.id ?? null;
+  }
+
   function settleImageAnchor() {
     cancelAnimationFrame(imageRestoreFrame.current);
     let previous = "", stable = 0;
@@ -346,6 +399,7 @@ export function FlowView({
       if (view?.dom.dataset.imagesPending === "true") return;
       restoringAnchorRef.current = false;
       setLayoutPinnedIndices([]);
+      keepActiveOnEntry();
       updateViewportState();
     };
     imageRestoreFrame.current = requestAnimationFrame(settle);
@@ -373,6 +427,8 @@ export function FlowView({
       if (index >= 0) setLayoutPinnedIndices(indices => indices.includes(index) ? indices : [...indices, index]);
     };
     const interrupt = () => {
+      // Taking over before the page has settled is arriving too: from here on scrolling says which draft is read.
+      if (restoringAnchorRef.current) keepActiveOnEntry();
       abandonSearchJump();
       cancelAnimationFrame(navigationFrame.current); explicitTargetRef.current = null; setNavigationIndex(-1);
       cancelAnimationFrame(imageRestoreFrame.current); restoringAnchorRef.current = false; setLayoutPinnedIndices([]);
@@ -467,6 +523,7 @@ export function FlowView({
 
   useEffect(() => {
     lastViewportDocumentRef.current = null;
+    entered.current = false;
     setNavigationIndex(-1);
     if (documents.length === 0) {
       setOverviewViewport({ top: 0, height: 100 });
@@ -476,12 +533,14 @@ export function FlowView({
       ? documents.findIndex((document) => document.id === initialFlowAnchor.documentId)
       : -1;
     const activeIndex = documents.findIndex((document) => document.id === activeDocumentId);
-    const targetIndex = Math.max(0, savedAnchorIndex >= 0 ? savedAnchorIndex : activeIndex);
-    currentFlowAnchorRef.current = initialFlowAnchor ?? { documentId: documents[targetIndex].id, anchorOffset: cardMargin };
+    const targetIndex = Math.max(0, savedAnchorIndex >= 0 ? savedAnchorIndex : startAtTop ? 0 : activeIndex);
+    currentFlowAnchorRef.current = initialFlowAnchor ?? { documentId: documents[targetIndex].id, anchorOffset: targetIndex ? cardMargin : cardMargin + headHeight };
     restoringAnchorRef.current = true;
     let adjustmentFrame: number | null = null;
     const frame = requestAnimationFrame(() => {
-      virtualizer.scrollToIndex(targetIndex, { align: "start" });
+      // The first draft comes with the page's own name above it.
+      if (targetIndex || savedAnchorIndex >= 0) virtualizer.scrollToIndex(targetIndex, { align: "start" });
+      else if (scrollRef.current) scrollRef.current.scrollTop = 0;
       adjustmentFrame = requestAnimationFrame(() => {
         const element = scrollRef.current;
         const item = virtualizer
@@ -491,7 +550,7 @@ export function FlowView({
           element.scrollTop = scrollTopForFlowAnchor(item.start, initialFlowAnchor.anchorOffset);
         }
         if (initialFlowAnchor?.bodyAnchor || parseThoughtRailImageReferences(documents[targetIndex].body).length) settleImageAnchor();
-        else { restoringAnchorRef.current = false; updateViewportState(); }
+        else { restoringAnchorRef.current = false; keepActiveOnEntry(); updateViewportState(); }
       });
     });
     return () => {
@@ -509,6 +568,7 @@ export function FlowView({
     if (index < 0) return;
     cancelAnimationFrame(imageRestoreFrame.current);
     restoringAnchorRef.current = false;
+    entered.current = true;
     let frame = 0;
     let previousPosition = "";
     let stableFrames = 0;
@@ -561,7 +621,7 @@ export function FlowView({
     );
     const documentId = index === null ? null : documents[index]?.id ?? null;
     const editingTitle = element.ownerDocument.activeElement?.closest(".inline-title-editor");
-    if (!explicitTargetRef.current && !sidebarLayoutActive.current && !editingTitle && documentId && documentId !== lastViewportDocumentRef.current) {
+    if (!explicitTargetRef.current && !sidebarLayoutActive.current && entered.current && !editingTitle && documentId && documentId !== lastViewportDocumentRef.current) {
       lastViewportDocumentRef.current = documentId;
       onViewportChange?.(documentId);
     }
@@ -597,6 +657,7 @@ export function FlowView({
     cancelAnimationFrame(imageRestoreFrame.current);
     cancelAnimationFrame(navigationFrame.current);
     restoringAnchorRef.current = false;
+    entered.current = true;
     explicitTargetRef.current = document.id;
     setNavigationIndex(index);
     onActivate(document.id);
@@ -695,7 +756,7 @@ export function FlowView({
       {searchPanel}
       <div className="flow-stage" data-editor-common-surface={quickPair || undefined} inert={searchReplaceBusy ? true : undefined}>
         {documents.length === 0 ? (
-          emptyState ?? <div className="empty-state">当前范围还没有文档</div>
+          emptyState ?? <div className="empty-state">没有文档</div>
         ) : (
           <>
             <div ref={scrollRef} className="flow-scroll" onScroll={() => {
@@ -704,6 +765,7 @@ export function FlowView({
               updateViewportState();
             }} onContextMenu={event => openOverviewMenu(event, true)}>
               <div className="flow-canvas" style={{ height: `${totalLayoutHeight}px` }}>
+                {headHeight > 0 && <FlowHead name={head!.name} sorting={head!.sorting} summary={`${documents.length} 篇${wordCountVisible ? ` · ${totalWords.toLocaleString()} 字` : ""}`} />}
                 {quickPair && virtualItems.filter(item => item.index === 1).map(item =>
                   <div key="pair-divider" role="separator" aria-label="两篇文档的分隔线"
                     className="quick-pair-divider" style={{ top: item.start - 12 }} />)}
@@ -758,17 +820,12 @@ export function FlowView({
                               if (!document.isDraft) onEditTitle?.(document.id);
                             }}
                           />
-                          <div className="flow-card__tags">
-                            {document.kind !== "未分类" && <span>{document.kind}</span>}
-                            {document.seriesName && <span>{document.seriesName}</span>}
-                            {document.tags.slice(0, 2).map((tag) => (
-                              <span key={tag}>{tag}</span>
-                            ))}
-                          </div>
                         </div>
-                        <span className="flow-card__meta">
-                          <DocumentModifiedTime document={document} />
-                        </span>
+                        <DocumentLabels className="flow-card__meta" document={document}
+                          wordCount={wordCountVisible ? documentWordCounts.get(document.id) ?? 0 : undefined}
+                          onOpenHistory={onOpenHistory && (() => onOpenHistory(document.id))} onOrganize={onOrganize && (() => onOrganize(document.id))}
+                          onSaveTags={onSaveTags && ((tags, base) => onSaveTags(document.id, tags, base))} knownTags={knownTags} onOpenTag={onOpenTag}
+                          onOpenAlone={onOpenAlone && (() => onOpenAlone(document.id))} />
                       </header>
                       <MarkdownEditor
                         value={document.body}
@@ -789,7 +846,6 @@ export function FlowView({
                         compact
                         ariaLabel={`${title} 正文`}
                       />
-                      {wordCountVisible && <div className="flow-card__word-count">{(documentWordCounts.get(document.id) ?? 0).toLocaleString()} 字</div>}
                     </article>
                   );
                 })}
@@ -867,39 +923,9 @@ export function FlowView({
       <footer className="flow-statusbar" aria-label="一图流状态">
         {persistent && <SaveStatusIndicator status={saveStatus} />}
         {(alwaysShowDocumentPath || temporaryDraftIndicator) && temporaryDraftPath && <span className="temporary-draft-path" title={temporaryDraftPath}>{temporaryDraftPath}</span>}
-        {onSortModeChange && (
-          <div className="flow-statusbar__controls">
-            <label>
-              <span>排序</span>
-              <select
-                value={sortMode}
-                aria-label="一图流排序方式"
-                disabled={reorderBusy}
-                onChange={(event) =>
-                  onSortModeChange(event.target.value as DocumentSortMode)
-                }
-              >
-                <option value="manual" disabled={!manualSortSelectable}>手动顺序</option>
-                <option value="updated">最近修改</option>
-                <option value="created">创建时间</option>
-                <option value="title">标题</option>
-              </select>
-            </label>
-            {onReorderModeChange && (
-              <button
-                type="button"
-                className={`flow-reorder-toggle${reorderModeActive ? " is-active" : ""}`}
-                disabled={!manualSortingAvailable || reorderBusy}
-                aria-pressed={reorderModeActive}
-                onClick={() => onReorderModeChange(!reorderModeActive)}
-              >
-                {reorderModeActive ? "完成排序" : "调整顺序"}
-              </button>
-            )}
-            {sortError && <span className="flow-statusbar__note is-error" role="alert">{sortError}</span>}
-          </div>
-        )}
-        {wordCountVisible && <span className="flow-statusbar__summary editor-word-count">共 {totalWords.toLocaleString()} 字</span>}
+        {sortError && <span className="flow-statusbar__note is-error" role="alert">{sortError}</span>}
+        {headHeight > 0 ? documents.length > 1 && activeDocumentIndex >= 0 && <span className="flow-statusbar__summary editor-word-count">第 {activeDocumentIndex + 1} 篇，共 {documents.length} 篇</span>
+          : wordCountVisible && <span className="flow-statusbar__summary editor-word-count">{documents.length > 1 && `${activeDocumentIndex >= 0 ? `第 ${activeDocumentIndex + 1} 篇，` : ""}共 ${documents.length} 篇 · `}{totalWords.toLocaleString()} 字</span>}
       </footer>
     </main>
   );

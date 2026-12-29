@@ -31,6 +31,19 @@ describe("selection-only uses the existing CodeMirror search engine", () => {
     view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: "cat", replace: "$&" })) });
     expect(matches(view.state)).toEqual([[7, 10], [11, 14]]);
   });
+  it("takes a passage selected after the panel opened, but keeps an active range when the author merely selects elsewhere", () => {
+    const view = sample(false);
+    const range = () => view.state.field(selectionSearchState).range;
+    expect(range()).toBeNull();
+    const select = (anchor: number, head: number, userEvent?: string) => view.dispatch({ selection: { anchor, head }, userEvent });
+    select(7, 10); expect(range()).toBeNull();
+    select(7, 7, "select.pointer"); expect(range()).toBeNull();
+    select(7, 14, "select.pointer"); expect(range()).toEqual({ from: 7, to: 14 });
+    expect(matches(view.state)).toEqual([[7, 10], [11, 14]]);
+    select(0, 3, "select.pointer"); expect(range()).toEqual({ from: 7, to: 14 });
+    view.dispatch({ effects: enableSelectionSearch.of(false) });
+    select(0, 3, "select.pointer"); expect(range()).toEqual({ from: 0, to: 3 });
+  });
   it("replaces only inside the frozen scope and maps a change at each end", () => {
     const view = sample(); replaceAll(view);
     expect(view.state.doc.toString()).toBe("cat xx dogs dogs yy cat");

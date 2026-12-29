@@ -33,9 +33,9 @@ try {
    await page.locator('.sidebar').evaluate(el=>el.style.width='220px');
    await page.screenshot({path:`${out}/search-${theme}.png`});results.push({theme,rows});
  }
- await page.getByRole('checkbox',{name:'全库',exact:true}).uncheck();await frames();
+ await page.getByRole('combobox',{name:'搜索范围'}).selectOption('here');await frames();
  const titleWidth=await page.locator('.sidebar-tree .document-row__title').first().evaluate(el=>el.getBoundingClientRect().width);assert.ok(titleWidth>60,'directory search title retains width');
- await page.getByRole('checkbox',{name:'全库',exact:true}).check();await frames();
+ await page.getByRole('combobox',{name:'搜索范围'}).selectOption('library');await frames();
  const result=page.locator('.sidebar-search-results .document-row').first();await result.click({button:'right'});
  const textBefore=await page.locator('.cm-content').textContent();
  await page.getByRole('menuitem',{name:'在侧栏中定位',exact:true}).click();await frames(24);

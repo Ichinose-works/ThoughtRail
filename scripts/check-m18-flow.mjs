@@ -80,10 +80,10 @@ try{
  const toggle=page.getByRole('button',{name:'收起脚注 1',exact:true}).first();
  if(await toggle.count()){await toggle.click();await frames();await page.getByRole('button',{name:'展开脚注 1',exact:true}).first().click();await frames();results.push({test:'footnote-fold-unfold'});}
  await page.evaluate(()=>window.flowProbe.showTabs());await frames();
- const badges=await page.locator('.tab').evaluateAll(tabs=>tabs.map(tab=>{const title=tab.querySelector('.tab__title'),badge=tab.querySelector('.tab__preview-label'),close=tab.querySelector('.tab__close');return{text:badge.textContent,font:getComputedStyle(badge).fontSize,color:getComputedStyle(badge).color,
-   afterTitle:badge.getBoundingClientRect().left>=title.getBoundingClientRect().right,beforeClose:badge.getBoundingClientRect().right<=close.getBoundingClientRect().left};}));
- assert.deepEqual(badges.map(b=>b.text),['预览','临时']);assert.equal(badges[0].font,badges[1].font);assert.equal(badges[0].color,badges[1].color);
- assert.ok(badges.every(b=>b.afterTitle&&b.beforeClose));await page.locator('.tabs').screenshot({path:`${evidence}/${capturePrefix}-tabs.png`});
+ const tabs=await page.locator('.tab').evaluateAll(tabs=>tabs.map(tab=>{const title=tab.querySelector('.tab__title'),badge=tab.querySelector('.tab__preview-label'),tools=tab.querySelector('.tab__tools');return{style:getComputedStyle(title).fontStyle,text:badge?.textContent??null,
+   clear:(badge??title).getBoundingClientRect().right<=tools.getBoundingClientRect().left+1&&(!badge||badge.getBoundingClientRect().left>=title.getBoundingClientRect().right)};}));
+ assert.deepEqual(tabs.map(t=>[t.style,t.text]),[['italic',null],['normal','临时']]);
+ assert.ok(tabs.every(t=>t.clear));await page.locator('.tabs').screenshot({path:`${evidence}/${capturePrefix}-tabs.png`});
  await page.evaluate(()=>window.flowProbe.showResources());await page.getByText('引用来源 · 24 篇文档（当前正文、历史）').first().waitFor();
  const references=page.locator('.resource-dialog__list details');assert.equal(await references.count(),6);
  assert.equal(await page.locator('.resource-dialog__list details[open]').count(),0);
@@ -102,7 +102,7 @@ try{
  assert.equal(await page.locator('.resource-release-confirm details').count(),0);
  await page.keyboard.press('Escape');assert.equal(await page.locator('.resource-release-confirm').count(),0);
  await page.keyboard.press('Escape');assert.equal(await page.locator('.resource-dialog').count(),0);
- results.push({test:'reference-collapse-and-tab-badges',visibleRows,badges});
+ results.push({test:'reference-collapse-and-tab-badges',visibleRows,tabs});
  assert.deepEqual(errors,[]);
 }finally{
  await mkdir('src-tauri/target/m18-evidence',{recursive:true});

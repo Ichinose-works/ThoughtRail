@@ -47,11 +47,12 @@ export function FloatingSearchPanel({ open, title, sideId, replaceExpanded, onRe
     const rect = panel.getBoundingClientRect();
     const viewport = { width: owner.innerWidth, height: owner.innerHeight };
     const preferred = next ?? positionRef.current ?? loadSearchPanelPosition(owner) ??
-      { left: viewport.width - rect.width - 24, top: 72 };
+      { left: viewport.width - rect.width - (panel.closest(".app-shell")?.querySelector(".overview-rail") ? 88 : 24), top: 56 };
     const clamped = clampSearchPanelPosition(preferred, rect, viewport);
     positionRef.current = clamped;
     setPosition((current) => current?.left === clamped.left && current.top === clamped.top ? current : clamped);
-    saveSearchPanelPosition(owner, clamped);
+    // Only a place the writer chose is worth keeping; the default suits each view.
+    if (next || loadSearchPanelPosition(owner)) saveSearchPanelPosition(owner, clamped);
   }
 
   useLayoutEffect(() => {
@@ -86,7 +87,7 @@ export function FloatingSearchPanel({ open, title, sideId, replaceExpanded, onRe
     const owner = portalHost.ownerDocument.defaultView!;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing ||
-        panelRef.current?.closest("[inert]") ||
+        panelRef.current?.closest("[inert]") || panelRef.current?.checkVisibility?.() === false ||
         owner.document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       event.preventDefault();
       closeRef.current();
@@ -103,7 +104,6 @@ export function FloatingSearchPanel({ open, title, sideId, replaceExpanded, onRe
         style={{ left: position?.left ?? 0, top: position?.top ?? 0, visibility: position ? undefined : "hidden" }}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}>
-        <header className="floating-search-panel__header">
           <div className="floating-search-panel__drag" role="button" tabIndex={0}
             aria-label="移动搜索面板" title="拖动移动；方向键微调位置"
             onPointerDown={(event) => {
@@ -132,14 +132,12 @@ export function FloatingSearchPanel({ open, title, sideId, replaceExpanded, onRe
               event.preventDefault();
               event.stopPropagation();
               place({ left: positionRef.current.left + delta[0], top: positionRef.current.top + delta[1] });
-            }}><span aria-hidden="true">⠿</span>{title}</div>
-          <button type="button" aria-expanded={replaceExpanded}
-            onClick={() => onReplaceExpandedChange(!replaceExpanded)}>
-            {replaceExpanded ? "收起替换" : "替换"}
-          </button>
-          <button type="button" className="floating-search-panel__close" aria-label="关闭搜索" onClick={onClose}><Icon name="close" size={16} /></button>
-        </header>
-        <div ref={contentRef} className="floating-search-panel__body">{children}</div>
+            }}><span aria-hidden="true">⠿</span></div>
+          <button type="button" className="icon-button" aria-expanded={replaceExpanded} aria-label={replaceExpanded ? "收起替换" : "展开替换"}
+            title={replaceExpanded ? "收起替换" : "展开替换（Ctrl+H）"} onClick={() => onReplaceExpandedChange(!replaceExpanded)}>
+            <Icon name={replaceExpanded ? "chevronDown" : "chevronRight"} size={14} /></button>
+          <div ref={contentRef} className="floating-search-panel__body">{children}</div>
+          <button type="button" className="icon-button floating-search-panel__close" aria-label="关闭搜索" title="关闭（Esc）" onClick={onClose}><Icon name="close" size={16} /></button>
       </section>, portalHost
     )}
   </>;

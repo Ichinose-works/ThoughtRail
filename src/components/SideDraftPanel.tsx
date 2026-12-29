@@ -12,6 +12,7 @@ import { SideDraftArchiveMenu, SideDraftDeleteDialog } from "./SideDraftArchiveM
 import { titleFromFragments } from "../utils/selectionTitle";
 import { changeSignature, cutSignatures } from "../utils/sideCutHistory";
 import type { EditorDisplayPreferences } from "../utils/editorDisplayPreferences";
+import { useScrolledEdge } from "../hooks/useScrolledEdge";
 import { useSideDraftTabs } from "../hooks/useSideDraftTabs";
 import { observeSettingChange } from "../services/settingsSync";
 import { broadcastVaultChange } from "../services/windowing";
@@ -35,6 +36,10 @@ interface Props {
   open: boolean;
   setOpen: (value: boolean) => void;
   initialQuickMode: boolean;
+  /** Moves the whole manuscript into a new side draft. */
+  onTransferAll?: () => void;
+  /** The draft it belongs to is out of sight, so nothing may be moved to or from it. */
+  covered?: boolean;
   displayPreferences: EditorDisplayPreferences;
   onTransferUndoChange: (documentId: string, available: boolean) => void;
   onTransferred: (documentId: string, sideName: string) => void;
@@ -81,6 +86,7 @@ export function SideDraftPanel(props: Props) {
   const tabBook = useSideDraftTabs();
   const tabs = key ? tabBook.get(key) : null;
   const selected = tabs?.active;
+  useScrolledEdge(".side-draft-panel", `${open}/${key}/${selected}`);
   const [quickMode, setQuickMode] = useState<boolean | null>(null);
   const quick = quickMode ?? props.initialQuickMode;
   const more = useDismissibleToolbarMenu();
@@ -110,6 +116,8 @@ export function SideDraftPanel(props: Props) {
   const [selection, setSelection] = useState<{id:string; anchor:number; head:number} | null>(null);
   useSyncExternalStore(observeSideWrites, sideWriteVersion);
   const state = loaded && loaded.key === key ? loaded.state : null;
+  const draftsRef = useRef<readonly SideDraftEntry[]>([]);
+  draftsRef.current = state?.drafts ?? [];
   const raw = state?.drafts.find(d => d.id === selected);
   const side = raw && scope ? displaySide(scope,raw) : null;
   const saveError = scope && raw && sideSaveError(scope,raw.id);
@@ -206,6 +214,8 @@ export function SideDraftPanel(props: Props) {
 
   async function perform(target: SideScope, action: SideAction, selectAffected = true) {
     if (running.current) { showFailure("上一项侧稿操作正在保存，请稍后再试",target); return; }
+    // What is about to change must be in view, not under an old version of it.
+    setHistory(null);
     const targetKey = sideScopeKey(target);
     const initialExcerptTarget = tabBook.last(targetKey);
     const sourceView = visibleDraftEditor(target.documentId);
@@ -293,7 +303,7 @@ export function SideDraftPanel(props: Props) {
         if (action.kind === "excerpt") {
           const last = tabBook.last(targetKey);
           if (!last || last === initialExcerptTarget || last === affected.id) tabBook.remember(targetKey,affected.id);
-          current.current.notice(`${action.ranges.length > 1 ? `${action.ranges.length} 段` : ""}选中文字已${action.moveText ? "剪切到" : "复制到"}《${affected.name}》`);
+          current.current.notice(`${action.ranges.length > 1 ? `${action.ranges.length} 段` : ""}选中文字已${action.moveText ? "移到" : "复制到"}《${affected.name}》`);
         } else if (action.kind === "rename") {
           if (tabBook.get(targetKey).active === affected.id) tabBook.remember(targetKey,affected.id);
         }
@@ -391,7 +401,7 @@ export function SideDraftPanel(props: Props) {
         const side = state?.drafts.find(d => d.id === record.sideId);
         if (!state || side?.body.includes(record.appended.text) || current.current.libraryId !== target.libraryId) return;
         current.current.notice(side ? `重做只删了正文：${named(state)}里已没有这段。按 Ctrl+Z 可以把它恢复到正文`
-          : `没能把文字放回${named(state)}：这份侧稿已归档或删除。按 Ctrl+Z 可以把它恢复到正文`);
+          : `没能把文字放回${named(state)}：这份侧稿已关闭或删除。按 Ctrl+Z 可以把它恢复到正文`);
       }
       return;
     }
@@ -410,14 +420,14 @@ export function SideDraftPanel(props: Props) {
       rememberRevisions(targetKey,receipt.state);
       tabBook.reconcile(targetKey,receipt.state);
       if (isHere(target)) { requestEpoch.current++; setLoaded({key:targetKey,state:receipt.state}); }
-      current.current.notice(withdrawing ? `已撤回剪切，${named(receipt.state)}里的这段也已移除` : `已重新剪切到${named(receipt.state)}`);
+      current.current.notice(withdrawing ? `已放回正文，${named(receipt.state)}里的这段也已移除` : `已重新移到${named(receipt.state)}`);
     } catch (e) {
       const reason = String(e);
       const name = await latestName();
       if (current.current.libraryId !== target.libraryId) return;
       current.current.notice(!withdrawing ? `没能把文字放回${name}：${reason}。按 Ctrl+Z 可以把它恢复到正文`
-        : reason.includes("SIDE_EXCERPT_CHANGED") ? `${name}在剪切后有改动，只恢复了正文；剪切的文字仍留在侧稿`
-        : reason.includes("SIDE_EXCERPT_MISSING") ? `只恢复了正文：${name}已归档或删除，没有从中撤回这段`
+        : reason.includes("SIDE_EXCERPT_CHANGED") ? `${name}后来有改动，只恢复了正文；移过去的文字仍留在侧稿`
+        : reason.includes("SIDE_EXCERPT_MISSING") ? `只恢复了正文：${name}已关闭或删除，没有从中撤回这段`
         : `只恢复了正文，没能从${name}撤回这段：${reason}`);
     }
   }
@@ -446,6 +456,13 @@ export function SideDraftPanel(props: Props) {
         kind:"excerpt", expectedBody:detail.body, ranges, moveText:detail.move,
         sideId:tabBook.last(sideScopeKey({libraryId:lib,documentId:detail.documentId})) ?? undefined
       }));
+    }
+    // Menus name the draft an excerpt will land in, when it is known here.
+    function nameTarget(event: Event) {
+      const detail = (event as CustomEvent<{ documentId: string; name?: string }>).detail, lib = current.current.libraryId;
+      if (!lib || current.current.owner?.id !== detail.documentId) return;
+      const last = tabBook.last(sideScopeKey({libraryId:lib,documentId:detail.documentId}));
+      detail.name = draftsRef.current.find(draft => draft.id === last)?.name;
     }
     function receiveExcerpt(event: Event) { excerpt((event as CustomEvent<Excerpt>).detail); }
     function transfer(event: Event) {
@@ -484,6 +501,7 @@ export function SideDraftPanel(props: Props) {
         (step.undo ? cut.restore : cut.cut) === changes);
       if (!record) return;
       record.wanted = !step.undo;
+      setHistory(null);
       const run = cutSteps.current.then(() => replayRef.current(record));
       cutSteps.current = run;
       void trackSideOperation(run);
@@ -508,6 +526,7 @@ export function SideDraftPanel(props: Props) {
     window.addEventListener("thoughtrail:open-side-draft",requestSide);
     window.addEventListener("thoughtrail:side-transfer",transfer);
     window.addEventListener("thoughtrail:side-excerpt",receiveExcerpt);
+    window.addEventListener("thoughtrail:side-target",nameTarget);
     window.addEventListener("thoughtrail:privacy-changed",privacy);
     window.addEventListener("thoughtrail:editor-history-step",historyStep);
     window.addEventListener("keydown",shortcut,true);
@@ -515,6 +534,7 @@ export function SideDraftPanel(props: Props) {
       window.removeEventListener("thoughtrail:open-side-draft",requestSide);
       window.removeEventListener("thoughtrail:side-transfer",transfer);
       window.removeEventListener("thoughtrail:side-excerpt",receiveExcerpt);
+      window.removeEventListener("thoughtrail:side-target",nameTarget);
       window.removeEventListener("thoughtrail:privacy-changed",privacy);
       window.removeEventListener("thoughtrail:editor-history-step",historyStep);
       window.removeEventListener("keydown",shortcut,true);
@@ -587,7 +607,13 @@ export function SideDraftPanel(props: Props) {
       if (current.current.owner?.id === ownerId && !current.current.open) visibleDraftEditor(ownerId)?.focus();
     });
   }
-  return <aside className="side-draft-panel" aria-label="侧稿" onKeyDownCapture={event => {
+  const reading = history?.key === key;
+  // The menu it was opened from is gone by now, so the way back is named here.
+  function closeHistory() {
+    setHistory(null);
+    requestAnimationFrame(() => more.ref.current?.querySelector("button")?.focus({preventScroll:true}));
+  }
+  return <aside className="side-draft-panel" aria-label="侧稿" inert={props.covered} onKeyDownCapture={event => {
     const keyEvent = event.nativeEvent;
     if (event.defaultPrevented || keyEvent.isComposing || event.key === "Process" ||
         (event.target as HTMLElement).closest('[role="dialog"]')) return;
@@ -618,13 +644,23 @@ export function SideDraftPanel(props: Props) {
       window.dispatchEvent(new CustomEvent("thoughtrail:side-ai-shortcut", {detail:{scope,side,kind:title ? "title" : "polish"}}));
     }
   }}>
-    <header className={`side-draft-toolbar${quick && !props.displayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}
-      aria-label="侧稿工具栏">
-      <button type="button" className={`single-view-toggle${quick ? " single-view-toggle--return" : ""}`}
-        aria-label={quick ? "返回标准视图" : "快速记录模式"} title={quick ? "返回标准视图" : "侧稿使用快速记录模式"}
-        aria-pressed={quick} onClick={() => setQuickMode(!quick)}><Icon name={quick ? "exitQuick" : "quick"} />{quick ? "返回标准视图" : "快速记录模式"}</button>
-      <SideDraftArchiveMenu key={key} ready={!!state && !busy} current={side ?? null} archived={state?.archived ?? []}
-        onCloseCurrent={closeTab} onDelete={requestDelete}
+    {/* While its history covers the side draft, nothing underneath can be typed into. */}
+    <div className="side-draft-live" inert={reading}>
+    <header className="side-draft-toolbar" aria-label="侧稿工具栏" onWheel={event => {
+      if (!event.ctrlKey && !event.shiftKey && !event.deltaX) event.currentTarget.querySelector(".tabs")?.scrollBy({left:event.deltaY});
+    }}>
+      <EditorTabs label="侧稿标签" tabs={drafts.map(d=>({id:d.id,title:d.name}))} previewId={null}
+        activeId={selected ?? null} onActivate={choose} onClose={closeTab} onTabMenu={(id, position, opener)=>{
+          const draft = drafts.find(row=>row.id===id);
+          if (draft && !busy) setTabMenu({draft,opener,...position});
+        }}/>
+      <button ref={addButton} className="icon-button side-draft-new" type="button" title="新建侧稿" aria-label="新建侧稿"
+        disabled={busy || !state} onClick={()=>run({kind:"create"})}><Icon name="plus" size={16} /></button>
+      <div className="toolbar-spacer" />
+      {quick && <button type="button" className="icon-button single-view-toggle--return" aria-label="退出专注" title="退出专注"
+        onClick={() => setQuickMode(false)}><Icon name="exitQuick" size={18} /></button>}
+      <SideDraftArchiveMenu key={key} ready={!!state && !busy} archived={state?.archived ?? []}
+        onDelete={requestDelete}
         onReopen={draft=>run({kind:"reopen",sideId:draft.id,expectedRevision:draft.revision})}/>
       <div ref={more.ref} className="toolbar-menu side-draft-more" onKeyDown={e => {
         if (e.key === "Escape" && !e.defaultPrevented) more.ref.current?.querySelector("button")?.focus();
@@ -636,6 +672,9 @@ export function SideDraftPanel(props: Props) {
             if (side) setHistory({key,sideId:side.id});
             more.setOpen(false);
           }}>历史</button>
+          <button type="button" role="menuitemcheckbox" aria-checked={quick} onClick={() => { setQuickMode(!quick); more.setOpen(false); }}>
+            专注 {quick && <Icon name="check" size={14} />}</button>
+          {props.onTransferAll && <button type="button" role="menuitem" disabled={busy} title="原正文会清空，可以撤回" onClick={() => { more.setOpen(false); props.onTransferAll!(); }}>把正文全部移过来</button>}
           {side && <SideDraftAiMenu scope={scope} side={side} renderMenu={more.open} />}
           <button type="button" role="menuitemcheckbox" disabled={!state || busy} aria-checked={state?.separators ?? false}
             onClick={()=>{
@@ -646,29 +685,16 @@ export function SideDraftPanel(props: Props) {
           </button>
         </div>
       </div>
-      <button type="button" className="icon-button side-draft-return" title="收起侧稿" aria-label="收起侧稿" onClick={closePanel}>
-        <Icon name="collapseRight" size={16} />
+      <button type="button" className="icon-button side-draft-return" title="收起侧稿" aria-label="收起侧稿" aria-pressed onClick={closePanel}>
+        <Icon name="panelRight" size={18} />
       </button>
     </header>
-    <div className="side-draft-tabbar" onWheel={event => {
-      if (!event.ctrlKey && !event.shiftKey && !event.deltaX) event.currentTarget.querySelector(".tabs")?.scrollBy({left:event.deltaY});
-    }}>
-      <EditorTabs label="侧稿标签" tabs={drafts.map(d=>({id:d.id,title:d.name}))} previewId={null}
-        activeId={selected ?? null} onActivate={choose} onClose={closeTab} onTabMenu={(id, position, opener)=>{
-          const draft = drafts.find(row=>row.id===id);
-          if (draft && !busy) setTabMenu({draft,opener,...position});
-        }}/>
-      <button ref={addButton} className="side-draft-new" type="button" title="新建侧稿" aria-label="新建侧稿"
-        disabled={busy || !state} onClick={()=>run({kind:"create"})}><Icon name="plus" size={16} /></button>
-    </div>
-    {tabMenu && <ContextActionMenu label="侧稿标签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
+    {tabMenu && <ContextActionMenu label="侧稿页签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
       actions={[command("改名",()=>startRename(tabMenu.draft.id)),command("删除…",()=>requestDelete(tabMenu.draft,tabMenu.opener),{danger:true})]}/>}
     {deletion?.key === key && <SideDraftDeleteDialog draft={deletion.draft} onCancel={cancelDelete} onDelete={()=>{
       setDeletion(null);
       run({kind:"delete",sideId:deletion.draft.id,expectedRevision:deletion.draft.revision},false);
     }}/>}
-    {history?.key === key && <SideDraftHistoryDialog scope={scope} sideId={history.sideId} onClose={()=>setHistory(null)}
-      onRestored={()=>setRefresh(value=>value+1)}/>}
     {error && <div role="alert" className="side-draft-warning">{error}
       {!state && <button onClick={() => setRefresh(n=>n+1)}>重试</button>}</div>}
     {state && displacedSideWrites(scope,state).map(d => <div key={d.id} role="alert" className="side-draft-warning">
@@ -708,6 +734,10 @@ export function SideDraftPanel(props: Props) {
       shortcuts={shortcuts} imageAssets={props.imageAssets} revealRequest={reveal}
       onImportImage={props.onImportImage} onFontScaleStep={props.onFontScaleStep}
       highlightMatchingSelection={props.highlightMatchingSelection} autoCompletion={props.autoCompletion} />
-      : !error && <p className="side-draft-empty">{state ? (state.archived.length ? "没有打开的侧稿" : "这篇文档还没有侧稿") : "正在读取侧稿…"}</p>}
+      : !error && (state ? <button type="button" className="side-draft-empty--create" disabled={busy} onClick={() => run({ kind: "create" })}>在旁边写一份侧稿</button>
+        : <p className="side-draft-empty">正在读取侧稿…</p>)}
+    </div>
+    {reading && <SideDraftHistoryDialog scope={scope} sideId={history.sideId} onClose={closeHistory}
+      onRestored={()=>setRefresh(value=>value+1)}/>}
   </aside>;
 }

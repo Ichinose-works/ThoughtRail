@@ -228,6 +228,7 @@ fn layouts_never_replay_old_text_and_private_tabs_stay_out_of_pins_and_restore()
     assert!(privacy::public_tag_scope(&db, scope).unwrap());
     source.payload["sidebar"]["workspace"]["activeFolderId"] = json!(scope);
     source.payload["sidebar"]["tags"] = json!([scope]);
+    source.payload["sidebar"]["workspace"]["flowPlaces"] = json!(["inbox", scope]);
     db.execute(
         "INSERT INTO private_documents(document_id,hidden_at) VALUES(?1,1)",
         [&a],
@@ -244,6 +245,10 @@ fn layouts_never_replay_old_text_and_private_tabs_stay_out_of_pins_and_restore()
         .as_array()
         .unwrap()
         .is_empty());
+    assert_eq!(
+        clean.payload["sidebar"]["workspace"]["flowPlaces"],
+        json!(["inbox"])
+    );
     assert_eq!(catalog::tab_ids(&clean.payload), vec![b]);
     assert_eq!(clean.payload["quickPair"], Value::Null);
     assert_eq!(clean.payload["bodies"], json!([]));

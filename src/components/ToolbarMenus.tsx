@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSPropert
 import { TaskModelButton, type TaskModelMenu } from "./AiModelPicker";
 import type { AiJobKind } from "../types";
 import { Icon, type IconName } from "./Icon";
+import type { QuickToolbarItem } from "../utils/editorDisplayPreferences";
 
 export interface ToolbarCommand {
   label: string;
@@ -10,8 +11,6 @@ export interface ToolbarCommand {
   run: () => void;
   disabled?: boolean;
   icon?: IconName;
-  /** Neighbours from different groups get a divider in the "more" menu. */
-  group?: string;
 }
 
 /** ↑ and ↓ walk through the enabled items of an open menu, wrapping at the ends. */
@@ -58,6 +57,9 @@ interface AiToolbarMenuProps {
   pendingCount: number;
   processing: boolean;
   hasFailure: boolean;
+  /** No model has been chosen yet, so there is nothing to switch per task. */
+  modelsUnset?: boolean;
+  onChooseModel?: () => void;
   statusText: string;
   titleLabel: string;
   titleDisabled: boolean;
@@ -89,6 +91,8 @@ export function AiToolbarMenu({
   pendingCount,
   processing,
   hasFailure,
+  modelsUnset = false,
+  onChooseModel,
   statusText,
   titleLabel,
   titleDisabled,
@@ -149,10 +153,11 @@ export function AiToolbarMenu({
       <button
         type="button"
         hidden={hideTrigger}
-        className={`text-action toolbar-menu__trigger${hasFailure ? " has-warning" : ""}${processing ? " is-running" : ""}`}
+        className={`icon-button toolbar-menu__trigger${hasFailure ? " has-warning" : ""}${processing ? " is-running" : ""}`}
+        aria-label="AI"
         aria-haspopup="menu"
         aria-expanded={menu.open}
-        title={statusText}
+        title={statusText ? `AI · ${statusText}` : "AI"}
         onClick={() => menu.setOpen((current) => !current)}
         onKeyDown={event => {
           if (event.key === "ArrowDown") {
@@ -162,7 +167,7 @@ export function AiToolbarMenu({
           }
         }}
       >
-        <Icon name="sparkle" />AI
+        <Icon name="sparkle" size={18} />
         {hasFailure && <span className="warning-dot warning-indicator" role="img" aria-label="有提示" />}
         {unreadCount > 0 && (
           <span className="toolbar-count-badge" aria-label={`${unreadCount} 条 AI 新通知`}>
@@ -183,33 +188,28 @@ export function AiToolbarMenu({
             moveMenuFocus(event, event.currentTarget);
           }}>
           {warningNotices}
-          <div className="ai-task-menu__tasks">
+          {modelsUnset && onChooseModel && <button type="button" role="menuitem" className="ai-task-menu__choose" onClick={() => run(onChooseModel)}>选择模型…</button>}
           {([
             ["title", titleLabel, titleDisabled, titleHint, onGenerateTitle],
             ["polish", polishLabel, polishDisabled, polishHint, onPolish],
             ["organization", organizationLabel, organizationDisabled, organizationHint, onOrganize]
-          ] satisfies [AiJobKind, string, boolean, string, () => void][]).map(([kind, label, disabled, hint, action]) =>
+          ] satisfies [AiJobKind, string, boolean, string, () => void][]).filter(([, , disabled]) => !modelsUnset || !disabled).map(([kind, label, disabled, hint, action]) =>
             <div className="ai-task-menu-row" key={kind}>
               <button type="button" role="menuitem" disabled={disabled} title={hint} onClick={() => run(action)}>{label}</button>
-              {modelMenu && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
-              {kind === "title" && libraryTitles && <button type="button" role="menuitem" className="ai-task-menu__library-titles"
-                disabled={libraryTitles.disabled} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>
-                {libraryTitles.label}
-              </button>}
-              {kind === "title" && libraryTitles?.review && <button type="button" role="menuitem" className="ai-task-menu__library-titles"
-                disabled={libraryTitles.review.disabled} title={libraryTitles.review.hint} onClick={() => run(libraryTitles.review!.run)}>
-                {libraryTitles.review.label}
-              </button>}
+              {modelMenu && !modelsUnset && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
             </div>
           )}
-          </div>
-          <span className="toolbar-menu__separator" />
-          <button type="button" role="menuitem" className="ai-task-menu__queue" onClick={() => run(onOpenQueue)}>
-            <span>AI 处理队列</span>
+          {(!modelsUnset || libraryTitles?.review && !libraryTitles.review.disabled || pendingCount > 0 || unreadCount > 0) && <span className="toolbar-menu__separator" />}
+          {libraryTitles && !modelsUnset && <button type="button" role="menuitem"
+            disabled={libraryTitles.disabled} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>{libraryTitles.label}</button>}
+          {libraryTitles?.review && !libraryTitles.review.disabled && <button type="button" role="menuitem"
+            title={libraryTitles.review.hint} onClick={() => run(libraryTitles.review!.run)}>{libraryTitles.review.label}</button>}
+          {(!modelsUnset || pendingCount > 0 || unreadCount > 0) && <button type="button" role="menuitem" className="ai-task-menu__queue" onClick={() => run(onOpenQueue)}>
+            <span>处理队列</span>
             {(pendingCount > 0 || unreadCount > 0) && <small>{[
               pendingCount > 0 && `${pendingCount} 项待处理`, unreadCount > 0 && `${unreadCount} 条新通知`
             ].filter(Boolean).join(" · ")}</small>}
-          </button>
+          </button>}
           {processing && <span className="toolbar-menu__status">{statusText}</span>}
         </div>
       )}
@@ -217,60 +217,71 @@ export function AiToolbarMenu({
   );
 }
 
-interface ToolbarMoreMenuProps {
-  initiallyOpen?: boolean;
-  commands: ToolbarCommand[];
+export interface WorkspaceMenuItem extends ToolbarCommand {
+  /** Set for tools the user may also keep on the toolbar. */
+  tool?: QuickToolbarItem;
+  shortcut?: string;
+  checked?: boolean;
 }
 
-export function ToolbarMoreMenu({
-  initiallyOpen = false,
-  commands
-}: ToolbarMoreMenuProps) {
+/** Everything that acts on the open draft or window but does not earn a permanent button. */
+export function WorkspaceMenu({ initiallyOpen = false, groups, hidden, attention = false, onTogglePin }: {
+  initiallyOpen?: boolean;
+  groups: readonly (readonly (WorkspaceMenuItem | false | null | undefined)[])[];
+  /** Tools currently off the toolbar. */
+  hidden: readonly QuickToolbarItem[];
+  attention?: boolean;
+  onTogglePin: (id: QuickToolbarItem) => void;
+}) {
   const menu = useDismissibleToolbarMenu(initiallyOpen);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [position, setPosition] = useState<CSSProperties>();
   useLayoutEffect(() => {
     if (!menu.open) return;
     const update = () => {
-      const rect = menu.ref.current?.getBoundingClientRect();
+      const rect = trigger.current?.getBoundingClientRect();
       const width = menu.ref.current?.querySelector<HTMLElement>('[role="menu"]')?.offsetWidth ?? 0;
-      if (rect) setPosition({ position: "fixed", top: rect.bottom + 6,
+      if (rect) setPosition({ position: "fixed", top: rect.bottom + 6, maxHeight: `calc(100dvh - ${rect.bottom + 14}px)`,
         right: Math.max(8, Math.min(window.innerWidth - rect.right, window.innerWidth - width - 8)) });
     };
     update();
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [menu.open, menu.ref]);
-  const run = (action: () => void) => {
-    menu.setOpen(false);
-    action();
-  };
+    const toolbar = trigger.current?.closest(".workspace-toolbar");
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    if (toolbar) observer?.observe(toolbar);
+    return () => { window.removeEventListener("resize", update); observer?.disconnect(); };
+  }, [menu.open, hidden]);
+  const visible = groups.map(group => group.filter((item): item is WorkspaceMenuItem => !!item)).filter(group => group.length);
   return (
-    <div className="toolbar-menu toolbar-more-menu" ref={menu.ref} onKeyDown={event => {
+    <div className="toolbar-menu workspace-menu" ref={menu.ref} onKeyDown={event => {
       if (!menu.open) return;
-      if (event.key === "Escape") menu.ref.current?.querySelector("button")?.focus();
+      if (event.key === "Escape") trigger.current?.focus();
       moveMenuFocus(event, menu.ref.current?.querySelector<HTMLElement>('[role="menu"]'));
     }}>
-      <button
-        type="button"
-        className="icon-button toolbar-menu__trigger quick-tools-trigger"
-        aria-label="更多工具"
-        title="更多操作"
-        aria-haspopup="menu"
-        aria-expanded={menu.open}
-        onClick={() => menu.setOpen((current) => !current)}
-      >
+      <button type="button" ref={trigger} className="icon-button quick-tools-trigger" aria-label="更多操作" title="更多操作"
+        aria-haspopup="menu" aria-expanded={menu.open} onClick={() => menu.setOpen(!menu.open)}>
         <Icon name="more" size={18} />
+        {attention && <span className="warning-dot warning-indicator" aria-hidden="true" />}
       </button>
-      {menu.open && (
-        <div className="toolbar-menu__popover" role="menu" aria-label="更多工具" style={position}>
-          {commands.map((command, index) => <Fragment key={command.label}>
-            {index > 0 && command.group !== commands[index - 1].group && <span className="toolbar-menu__separator" />}
-            <button type="button" role="menuitem" disabled={command.disabled} onClick={() => run(command.run)}>
-              {command.icon && <Icon name={command.icon} />}
-              {command.hint ? <span>{command.label}<small>{command.hint}</small></span> : command.label}</button>
-          </Fragment>)}
-        </div>
-      )}
+      {menu.open && <div className="toolbar-menu__popover" role="menu" aria-label="更多操作" style={position}>
+        {visible.map((group, index) => <Fragment key={group[0].label}>
+          {index > 0 && <span className="toolbar-menu__separator" />}
+          {group.map(item => {
+            const pinned = item.tool && !hidden.includes(item.tool);
+            return <div className="workspace-menu__row" role="none" key={item.label}>
+              <button type="button" role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={item.checked}
+                disabled={item.disabled} title={item.hint} onClick={() => { menu.setOpen(false); item.run(); }}>
+                {item.icon && <Icon name={item.icon} />}<span>{item.label}</span>
+                {item.checked && <Icon name="check" size={14} />}
+                {item.shortcut && <kbd>{item.shortcut}</kbd>}
+              </button>
+              {item.tool && <button type="button" className="workspace-menu__pin" aria-pressed={pinned}
+                aria-label={`${pinned ? "从工具栏移除" : "放到工具栏"}：${item.label}`} title={pinned ? "从工具栏移除" : "放到工具栏"}
+                onClick={() => onTogglePin(item.tool!)}><Icon name="pin" size={14} /></button>}
+            </div>;
+          })}
+        </Fragment>)}
+      </div>}
     </div>
   );
 }

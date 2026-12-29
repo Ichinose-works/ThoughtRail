@@ -5,7 +5,7 @@ interface EmptyStateAction {
 
 interface WorkspaceEmptyStateProps {
   title: string;
-  description: string;
+  description?: string;
   primaryAction?: EmptyStateAction;
   secondaryAction?: EmptyStateAction;
 }
@@ -20,7 +20,7 @@ export function WorkspaceEmptyState({
     <div className="workspace-empty-state" role="status" aria-live="polite">
       <div className="workspace-empty-state__content">
         <h2>{title}</h2>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
         {(primaryAction || secondaryAction) && (
           <div className="workspace-empty-state__actions">
             {primaryAction && (

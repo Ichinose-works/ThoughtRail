@@ -28,11 +28,7 @@ describe("EditorDisplayDialog", () => {
     expect(markup).toContain("系统无衬线");
     expect(markup).toContain("衬线阅读");
     expect(markup).toContain("等宽");
-    expect(markup).toContain("显示小标题");
-    expect(markup).toContain("显示顶部分隔线");
-    expect(markup).toContain('checked=""');
     expect(markup).toContain('value="serif" selected=""');
-    expect(markup).toContain("只缩放正文，不放大目录、工具栏或弹窗");
     expect(markup).toContain("--editor-font-size:20px");
     expect(markup).toContain("稿名本机字体名称");
     expect(markup).toContain("--manuscript-title-size:24px");

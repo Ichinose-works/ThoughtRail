@@ -10,6 +10,10 @@ export type ShortcutActionId =
   | "previousDocumentTab"
   | "toggleSidebar"
   | "focusSearch"
+  | "commandPalette"
+  | "focusMode"
+  | "openFlow"
+  | "toggleSideDraft"
   | "switchLibrary"
   | "markDiagnosticMoment"
   | "previewGuide"
@@ -80,15 +84,19 @@ export const SHORTCUT_STORAGE_KEY = "thoughtrail.shortcuts.v1";
 export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "navigateBack", label: "返回上一文档", description: "恢复本窗口上次阅读位置", group: "导航与窗口" },
   { id: "navigateForward", label: "前进到下一文档", description: "沿本窗口导航记录前进", group: "导航与窗口" },
-  { id: "newDocument", label: "新建空白想法", description: "多标签关闭时在新的完整窗口中创建", group: "导航与窗口" },
-  { id: "retainDocument", label: "保留当前文档", description: "保存后永久退出首次草稿自动删除资格", group: "导航与窗口" },
-  { id: "completeDocument", label: "完成当前文档", description: "移入当前文件夹下的已解决，继续显示当前文档", group: "导航与窗口" },
-  { id: "trashDocument", label: "删除当前文档", description: "确认后移入回收站，可在侧栏撤销，或从回收站恢复", group: "导航与窗口" },
-  { id: "closeDocumentTab", label: "关闭当前标签", description: "仅多标签单篇窗口，保存后关闭当前标签", group: "导航与窗口" },
-  { id: "nextDocumentTab", label: "下一个标签", description: "按标签栏顺序循环切换，不关闭文档", group: "导航与窗口" },
-  { id: "previousDocumentTab", label: "上一个标签", description: "按标签栏顺序反向循环切换", group: "导航与窗口" },
+  { id: "newDocument", label: "新建文档", description: "多页签关闭时在新的完整窗口中创建", group: "导航与窗口" },
+  { id: "retainDocument", label: "留下这篇新稿", description: "清空后关闭也不会自动删除", group: "导航与窗口" },
+  { id: "completeDocument", label: "移入「已解决」", description: "放到所在文件夹的「已解决」里，继续显示这篇", group: "导航与窗口" },
+  { id: "trashDocument", label: "删除当前文档", description: "移入回收站，可以撤销", group: "导航与窗口" },
+  { id: "closeDocumentTab", label: "关闭当前页签", description: "仅多页签单篇窗口，保存后关闭", group: "导航与窗口" },
+  { id: "nextDocumentTab", label: "下一个页签", description: "按页签栏顺序循环切换，不关闭文档", group: "导航与窗口" },
+  { id: "previousDocumentTab", label: "上一个页签", description: "按页签栏顺序反向循环切换", group: "导航与窗口" },
   { id: "toggleSidebar", label: "显示/隐藏目录", description: "切换左侧目录", group: "导航与窗口" },
-  { id: "focusSearch", label: "聚焦搜索", description: "把焦点移到左侧搜索框", group: "导航与窗口" },
+  { id: "focusSearch", label: "在左栏搜索", description: "逐条列出全部结果，可限定范围", group: "导航与窗口" },
+  { id: "commandPalette", label: "搜索", description: "文档、文件夹和命令", group: "导航与窗口" },
+  { id: "focusMode", label: "专注", description: "只留正文，再按一次退出", group: "导航与窗口" },
+  { id: "openFlow", label: "一图流（连续阅读）", description: "把当前文档所在的文件夹连成一页，再按一次回到这一篇", group: "导航与窗口" },
+  { id: "toggleSideDraft", label: "打开或收起侧稿", description: "在正文旁边写草稿", group: "导航与窗口" },
   { id: "switchLibrary", label: "切换想法库", description: "打开库选择器，不循环切换", group: "导航与窗口" },
   { id: "markDiagnosticMoment", label: "记下刚才的问题", description: "标记诊断时刻，保存前后 2 分钟的记录，可附一句说明", group: "导航与窗口" },
   { id: "previewGuide", label: "悬停预览引导键", description: "按住立即预览鼠标下的目录文档，松开恢复", group: "导航与窗口", allowModifierOnly: true },
@@ -98,7 +106,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "nameByDate", label: "用文件夹名和日期命名", description: "使用文档创建日写入正式标题", group: "标题与 AI" },
   { id: "toggleDraftTitles", label: "显示或隐藏拟定标题", description: "切换文档显示名，编辑拟题后保存即可正式命名", group: "标题与 AI" },
   { id: "insertFold", label: "插入折叠块", description: "包裹选区或插入空块", group: "编辑器", editorOnly: true },
-  { id: "collectSideExcerpt", label: "剪切选区到上次侧稿", description: "将选中文字移到本篇最近使用的侧稿末尾，并从正文删除", group: "编辑器", editorOnly: true },
+  { id: "collectSideExcerpt", label: "把选区移到侧稿", description: "将选中文字移到本篇最近使用的侧稿末尾，并从正文删除", group: "编辑器", editorOnly: true },
   { id: "pasteTxt", label: "粘贴为 TXT 附件", description: "将剪贴板文本保存至当前库", group: "编辑器", editorOnly: true },
   { id: "pasteMarkdown", label: "粘贴为 Markdown 附件", description: "将剪贴板文本保存至当前库", group: "编辑器", editorOnly: true },
   { id: "generateTitle", label: "生成标题", description: "为当前文档生成标题建议", group: "标题与 AI" },
@@ -133,6 +141,10 @@ export const DEFAULT_SHORTCUT_PREFERENCES: ShortcutPreferences = {
   previousDocumentTab: "Ctrl+Shift+Tab",
   toggleSidebar: "Ctrl+\\",
   focusSearch: "Ctrl+Shift+F",
+  commandPalette: "Ctrl+K",
+  focusMode: "Ctrl+Shift+E",
+  openFlow: "Ctrl+Alt+R",
+  toggleSideDraft: "Ctrl+Shift+\\",
   switchLibrary: "Ctrl+Shift+P",
   markDiagnosticMoment: "Ctrl+Alt+Shift+D",
   previewGuide: "Alt",
@@ -352,7 +364,7 @@ export function loadShortcutPreferences(
     // A new command must not invalidate a user's already saved custom binding.
     for (const id of ["nameByNumber", "nameByDate", "toggleDraftTitles", "insertFold", "pasteTxt", "pasteMarkdown", "navigateBack", "navigateForward", "completeDocument", "underline", "strike", "moveLineUp", "moveLineDown", "closeDocumentTab", "nextDocumentTab",
       "previousDocumentTab", "moveWordLeft", "moveWordRight", "selectWordLeft", "selectWordRight", "addTitleFragment",
-      "paragraphNote", "collectSideExcerpt", "markDiagnosticMoment"] as const) {
+      "paragraphNote", "collectSideExcerpt", "markDiagnosticMoment", "commandPalette", "focusMode", "openFlow", "toggleSideDraft"] as const) {
       if (parsed?.[id] !== undefined) continue;
       const occupied = new Set(SHORTCUT_DEFINITIONS.filter(item => item.id !== id).map(item => merged[item.id]));
       for (const preset of merged.linePrefixes ?? []) occupied.add(preset.shortcut);

@@ -16,7 +16,7 @@ export function HighlightedSnippet({ match }: { match: DocumentSearchMatch }) {
 
 export function SearchSnippet({ match }: { match: DocumentSearchMatch }) {
   return <span className="document-row__search-hit" title={match.snippet}>
-    <small>{match.label}</small>
+    {match.field !== "body" && <small>{match.label}</small>}
     <span><HighlightedSnippet match={match} /></span>
   </span>;
 }
@@ -32,15 +32,14 @@ export function SearchOccurrences({ matches, onOpen }: {
   const hits = useMemo(() => expanded ? matches.page(page * 20, 20) : [], [expanded, matches, page]);
   const fields = matches.fields.map(({ label, count }) => `${label} ${count}`).join(" · ");
   const listId = useId();
-  // The row already shows a lone hit.
-  if (matches.count < 2) return null;
+  // The row already shows a lone hit, its own title and where it lives.
+  if (matches.count < 2 || matches.fields.every(({ label }) => label === "标题" || label === "文件夹")) return null;
   return <>
     <button type="button" className="document-row__hit-count" aria-expanded={expanded} aria-controls={listId} title={fields}
       aria-label={`${expanded ? "收起" : "展开"} ${matches.count} 处命中`}
       onClick={() => { setExpanded(!expanded); setPage(0); }}>
       {matches.count} 处 <Icon name={expanded ? "chevronDown" : "chevronRight"} size={12} />
     </button>
-    {matches.fields.length > 1 && <span className="document-row__hit-fields" title={fields}>{fields}</span>}
     {expanded && <div className="document-row__occurrences" id={listId}>
       {hits.map((match, index) => <button key={index} type="button"
         aria-label={`第 ${page * 20 + index + 1} 处 · ${match.label} · ${match.snippet}`} onClick={() => onOpen(match)}>

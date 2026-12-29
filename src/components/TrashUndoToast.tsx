@@ -6,7 +6,7 @@ interface TrashUndoToastProps {
   actionLabel?: string;
   shortcut?: string;
   busy: boolean;
-  onUndo: () => void;
+  onUndo?: () => void;
   onDismiss: () => void;
 }
 
@@ -29,10 +29,9 @@ export function TrashUndoToast({
   return (
     <div className="trash-undo-toast" role="status" aria-live="polite">
       <span>{busy ? busyMessage : message ?? trashUndoMessage(titles)}</span>
-      <button type="button" className="trash-undo-toast__undo" disabled={busy} onClick={onUndo}>
+      {onUndo && <button type="button" className="trash-undo-toast__undo" title={shortcut} disabled={busy} onClick={onUndo}>
         {actionLabel}
-      </button>
-      {shortcut && <kbd>{shortcut}</kbd>}
+      </button>}
       <button type="button" aria-label="关闭提示" disabled={busy} onClick={onDismiss}>
         <Icon name="close" size={16} />
       </button>

@@ -21,14 +21,25 @@ beforeEach(async () => {
 afterEach(async()=>{await act(async()=>root.unmount());host.remove();});
 it("loads the library threshold and explicitly restores its default without cleaning existing files",async()=>{
   expect(host.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe("64");
+  expect(button("恢复默认").disabled).toBe(true);
+  const limit=host.querySelector<HTMLInputElement>('input[type="number"]')!;
+  const enter=(value:string)=>act(async()=>{
+    limit.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value")!.set!.call(limit,value);
+    limit.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+  await enter("0");await act(async()=>limit.blur());
+  expect(setResourcePreferences).not.toHaveBeenCalled();expect(host.textContent).toContain("1 到 4096");
+  vi.mocked(setResourcePreferences).mockResolvedValueOnce({snapshotLimitBytes:134217728});
+  await enter("128");await act(async()=>limit.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})));
+  expect(setResourcePreferences).toHaveBeenCalledExactlyOnceWith(134217728);
   await act(async()=>button("恢复默认").click());
-  expect(setResourcePreferences).toHaveBeenCalledWith(67108864);
+  expect(setResourcePreferences).toHaveBeenLastCalledWith(67108864);
   expect(cleanResources).not.toHaveBeenCalled();
-  expect(host.textContent).toContain("仅影响以后引用的文件");
+  expect(host.textContent).toContain("用于以后引用的文件");
 });
 
 it("uses the advanced review for referenced files, defaults to current library, and keeps results outside the list",async()=>{
-  await act(async()=>button("资源占用与清理…").click());
+  await act(async()=>button("查看与清理…").click());
   const panel=document.querySelector('[aria-labelledby="resource-title"]')!;
   expect(panel.textContent).toContain("共享文档 A");
   await act(async()=>panel.querySelector<HTMLInputElement>('[aria-label="选择 测试文件.bin"]')!.click());
@@ -54,14 +65,14 @@ it("uses the advanced review for referenced files, defaults to current library, 
   expect(panel.textContent).toContain("样本失败");
 });
 it("cleans unreferenced resources without checkbox selection",async()=>{
-  await act(async()=>button("资源占用与清理…").click());
+  await act(async()=>button("查看与清理…").click());
   vi.mocked(cleanResources).mockResolvedValue({processed:[],removedLogicalBytes:0,freedBytes:0,failures:[]});
   await act(async()=>button("立即清理无引用资源").click());
   expect(cleanResources).toHaveBeenCalledWith({ids:[],releaseSnapshots:false,includeBackups:false});
 });
 
 it("drops previously scanned filenames and reference details when a document is hidden", async () => {
-  await act(async () => button("资源占用与清理…").click());
+  await act(async () => button("查看与清理…").click());
   expect(document.querySelector(".resource-dialog")?.textContent).toContain("测试文件.bin");
   await act(async () => window.dispatchEvent(new CustomEvent("thoughtrail:privacy-changed", {
     detail: { documentId: "a", hidden: true }
@@ -78,7 +89,7 @@ it("collapses per-resource references and counts shared documents once across so
       {documentId:"b",title:"回收文档 B",source:"trash",count:1},
       {documentId:"a",title:"共享文档 A",source:"candidates",count:1}
     ]} ]});
-  await act(async()=>button("资源占用与清理…").click());
+  await act(async()=>button("查看与清理…").click());
   const details=document.querySelector<HTMLDetailsElement>('.resource-dialog__list details')!;
   expect(details.open).toBe(false);
   expect(details.querySelector('summary')!.textContent).toBe("引用来源 · 2 篇文档（当前正文、历史、回收站、候选）");

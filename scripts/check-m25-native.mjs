@@ -26,7 +26,7 @@ if(mode==="extended-state"){
  const editing=pages.find(({page,ctx})=>page!==main&&ctx.libraryId===fixture[0].libraryId).page;
  const documentId=fixture[0].ids[3];
  await editing.locator(`.sidebar-library [data-reorder-id="${documentId}"]`).first().click({button:"right"});
- await editing.getByRole("menuitem",{name:"修改标题",exact:true}).click();
+ await editing.getByRole("menuitem",{name:"重命名",exact:true}).click();
  await editing.getByRole("textbox",{name:"侧栏文档标题",exact:true}).fill("侧栏尚未确认标题");
  await other.waitForTimeout(1500);
  const journal=JSON.parse(await readFile(process.env.THOUGHTRAIL_SESSION_JOURNAL,"utf8"));
@@ -56,15 +56,15 @@ if(mode==="features"){
  assert.equal((await docs()).find(doc=>doc.id===id).folderId,"inbox");
  await row(id).click({button:"right"});
  await main.getByRole("menuitem",{name:"更多",exact:true}).click();
- main.once("dialog",dialog=>dialog.accept("M25 收纳文件夹"));
- await main.getByRole("menuitem",{name:"新建文件夹并放入此文档…",exact:true}).click();await wait();
+ await main.getByRole("menuitem",{name:"新建文件夹并移入…",exact:true}).click();
+ await main.locator(".ask-dialog input").fill("M25 收纳文件夹");await main.keyboard.press("Enter");await wait();
  const collected=(await docs()).find(doc=>doc.id===id), folder=(await folders()).find(folder=>folder.id===collected.folderId);
  assert.equal(folder.name,"M25 收纳文件夹");assert.ok(await main.getByRole("button",{name:"M25 收纳文件夹，已展开",exact:true}).isVisible());
  await main.locator(".cm-content").click();await main.keyboard.press("Control+Shift+Z");await wait();
  assert.equal((await docs()).find(doc=>doc.id===id).folderId,"inbox");assert.ok(!(await folders()).some(item=>item.id===folder.id));
  await main.locator('.sidebar-library .sidebar-label').click({button:"right",position:{x:80,y:10}});
- main.once("dialog",dialog=>dialog.accept("M25 空白新建"));
- await main.getByRole("menuitem",{name:/^(在此处)?新建文件夹…$/}).click();await wait();
+ await main.getByRole("menuitem",{name:/^(在此处)?新建文件夹…$/}).click();
+ await main.locator(".ask-dialog input").fill("M25 空白新建");await main.keyboard.press("Enter");await wait();
  assert.ok((await folders()).some(folder=>folder.name==="M25 空白新建"));
  await row(fixture[0].ids[0]).click();
  await row(fixture[0].ids[2]).hover();await main.keyboard.down("Alt");await wait();
@@ -116,20 +116,20 @@ if(mode==="state"){
  const pages=await Promise.all(all().map(async page=>({page,ctx:await context(page)})));
  const child=pages.find(({page,ctx})=>page!==main&&ctx.libraryId===fixture[0].libraryId).page;
  const other=pages.find(({ctx})=>ctx.libraryId===fixture[1].libraryId).page;
- await child.getByRole("button",{name:"新建空白想法",exact:true}).click();
+ await child.getByRole("button",{name:"新建文档",exact:true}).click();
  await child.locator(".cm-content").waitFor();
  await main.locator(".cm-content").click();
  await main.keyboard.press("Control+End");
  await main.keyboard.press("Shift+ArrowLeft");
- if(!await main.getByRole("textbox",{name:"搜索想法",exact:true}).count()) await main.getByRole("button",{name:"搜索资料库",exact:true}).click();
- await main.getByRole("textbox",{name:"搜索想法",exact:true}).fill("独立");
+ if(!await main.getByRole("textbox",{name:"搜索文档",exact:true}).count()) await main.keyboard.press("Control+Shift+F");
+ await main.getByRole("textbox",{name:"搜索文档",exact:true}).fill("独立");
  await main.getByRole("combobox",{name:"搜索字段",exact:true}).selectOption("body");
  if(!await other.locator('.app-settings-backdrop').count()) {
   await other.getByRole("button",{name:"一图流",exact:true}).click();
   await other.getByRole("button",{name:"设置",exact:true}).click();
  }
  await other.evaluate(()=>window.__TAURI_INTERNALS__.invoke("plugin:window|maximize"));
- await child.locator('[title="双击修改标题"]').first().dblclick();
+ await child.locator('[title="修改标题"]').first().click();
  await child.getByRole("textbox",{name:"文档标题",exact:true}).fill("尚未确认的临时标题");
  await main.waitForTimeout(1600);
  const journal=JSON.parse(await readFile(process.env.THOUGHTRAIL_SESSION_JOURNAL,"utf8"));
@@ -202,7 +202,7 @@ if(mode==="verify-system-close"){
    assert.deepEqual(after.windows[id].payload[field],record.payload[field],`${id} ${field}`);
   if(record.payload.sidebar.workspace.viewMode==="flow")assert.deepEqual(after.windows[id].payload.sidebar.workspace.flowAnchor,record.payload.sidebar.workspace.flowAnchor,`${id} flow scroll`);
  }
- assert.ok((await Promise.all(all().map(page=>page.getByRole("button",{name:"关闭历史版本",exact:true}).count()))).some(Boolean));
+ assert.ok((await Promise.all(all().map(page=>page.locator(".history-view").count()))).some(Boolean));
  assert.ok(await Promise.any(all().map(async page=>{assert.equal(await page.getByRole("textbox",{name:"侧栏文档标题",exact:true}).inputValue({timeout:2000}),"侧栏尚未确认标题");return true;})));
  await writeFile(path.join(root,"native-after-system-close.json"),JSON.stringify(after,null,2));
  console.log(`PASS: ${all().length} windows restored after native per-window close requests; individual close stayed removed.`);

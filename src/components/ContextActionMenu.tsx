@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { tell } from "./AskDialog";
 import { FileReferenceMenu } from "./FileReferenceMenu";
 import { Icon } from "./Icon";
 
@@ -13,6 +14,9 @@ interface MenuAction {
   radio?: boolean;
   danger?: boolean;
   title?: string;
+  shortcut?: string;
+  /** Starts a new group. */
+  divider?: boolean;
 }
 export type MenuEntries = readonly (MenuAction | false | null | undefined | "")[];
 
@@ -56,7 +60,7 @@ function MenuLevel({ position, label, heading, actions, onClose, onError, classN
       return;
     }
     onClose();
-    const report = (error: unknown) => { if (onError) onError(String(error)); else window.alert(String(error)); };
+    const report = (error: unknown) => { if (onError) onError(String(error)); else void tell("没有完成", String(error)); };
     try { void Promise.resolve(item.run?.()).catch(report); }
     catch (error) { report(error); }
   }
@@ -73,9 +77,9 @@ function MenuLevel({ position, label, heading, actions, onClose, onError, classN
         role={item.checked === undefined ? "menuitem" : item.radio ? "menuitemradio" : "menuitemcheckbox"}
         aria-checked={item.checked} aria-haspopup={item.children ? "menu" : undefined}
         aria-expanded={item.children ? expanded : undefined} aria-controls={expanded ? submenuId : undefined}
-        disabled={item.disabled} className={item.danger ? "is-danger" : undefined}
+        disabled={item.disabled} className={[item.danger && "is-danger", item.divider && "has-divider"].filter(Boolean).join(" ") || undefined}
         title={item.title ?? item.label} onClick={event => activate(item, event.currentTarget)}>
-        <span>{item.label}</span>{item.children ? <Icon name={expanded ? "chevronLeft" : "chevronRight"} size={14} /> : item.checked && <Icon name="check" size={14} />}
+        <span>{item.label}</span>{item.shortcut && <kbd>{item.shortcut}</kbd>}{item.children ? <Icon name={expanded ? "chevronLeft" : "chevronRight"} size={14} /> : item.checked && <Icon name="check" size={14} />}
       </button>;
     })}
     {search && !items.length && <div className="sidebar-context-menu__group-label" role="status">没有匹配的目标</div>}

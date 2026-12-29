@@ -115,11 +115,11 @@ it("keeps manual entry and settings management available after listing failure, 
   await fill(manual(), " custom-text ");
   // Another window saved its own task while this window still has the picker open.
   localStorage.setItem(storageKey, JSON.stringify({ ...settings(), organizationModel: "updated-in-other-window" }));
-  await click(button("设为润色正文默认"));
+  await click(button("设为润色默认"));
   expect(settings()).toMatchObject({ polishProvider: "openai", polishModel: "custom-text",
     titleProvider: "ollama", titleModel: "local-title", organizationModel: "updated-in-other-window", embeddingModel: "local-vector" });
   expect(jobs).toHaveLength(0);
-  await openTask("标签整理"); await selectProvider("claude"); await click(button("管理接口"));
+  await openTask("整理标签"); await selectProvider("claude"); await click(button("管理接口"));
   expect(manage).toHaveBeenCalledExactlyOnceWith("claude");
 });
 

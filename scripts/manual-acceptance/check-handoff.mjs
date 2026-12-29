@@ -26,17 +26,17 @@ async function checkBatchControls(page, sample) {
     }
   };
   if (["M30", "M31", "M32", "M33", "M34", "M35", "M36", "M37"].includes(sample.batch)) {
-    return visit(/^其他偏好/, async () => {
+    return visit(/^写作与目录/, async () => {
       const multiTabEnabled = await settings.locator('[aria-labelledby="window-preferences-title"] button').getAttribute("aria-pressed") === "true";
-      const sidebarSingleClickOpens = await settings.getByRole("button", {name:"单击侧栏文档立即打开"}).getAttribute("aria-pressed") === "true";
+      const sidebarSingleClickOpens = await settings.getByRole("button", {name:"单击目录即打开文档"}).getAttribute("aria-pressed") === "true";
       assert.equal(multiTabEnabled, choices.multiTabEnabled ?? true);
       assert.equal(sidebarSingleClickOpens, choices.sidebarSingleClickOpens ?? true);
       const controls = {multiTabEnabled, sidebarSingleClickOpens};
       const presets = {
-        M32: [["showDraftTitles","用拟定标题显示文档名"], ["temporaryDraftIndicator","显示临时文档提示"]],
-        M35: [["showDraftTitles","用拟定标题显示文档名"]],
+        M32: [["showDraftTitles","未命名的文档显示拟题"], ["temporaryDraftIndicator","标出还可能被清理的新稿"]],
+        M35: [["showDraftTitles","未命名的文档显示拟题"]],
         // M36 starts with proposed titles hidden, so the run's result offers to show them.
-        M36: [["showDraftTitles","用拟定标题显示文档名",false]]
+        M36: [["showDraftTitles","未命名的文档显示拟题",false]]
       }[sample.batch] ?? [];
       for (const [key, name, preset = true] of presets) {
         controls[key] = await settings.getByRole("button", {name, exact:true}).getAttribute("aria-pressed") === "true";
@@ -45,17 +45,15 @@ async function checkBatchControls(page, sample) {
       return controls;
     });
   }
-  const showDraftTitles = await visit(/^其他偏好/, async () => {
-    const toggle = settings.getByRole("button", {name: "用拟定标题显示文档名", exact: true});
+  const showDraftTitles = await visit(/^写作与目录/, async () => {
+    const toggle = settings.getByRole("button", {name: "未命名的文档显示拟题", exact: true});
     await toggle.waitFor({timeout: 2000});
     return await toggle.getAttribute("aria-pressed") === "true";
   });
-  const toolbar = await visit(/^编辑与显示/, async () => {
-    const items = settings.getByRole("group", {name: "快速记录工具栏项目"});
-    return {
-      historyHidden: !await items.getByRole("checkbox", {name: "历史", exact: true}).isChecked({timeout: 2000}),
-      navigationHidden: !await items.getByRole("checkbox", {name: "返回与前进", exact: true}).isChecked({timeout: 2000})
-    };
+  const toolbar = await visit(/^写作与目录/, async () => {
+    const hidden = async name => await settings.getByRole("group", {name: "工具栏上的按钮"})
+      .getByRole("button", {name, exact: true}).getAttribute("aria-pressed", {timeout: 2000}) === "false";
+    return { historyHidden: await hidden("历史"), navigationHidden: await hidden("返回与前进") };
   });
   assert.equal(showDraftTitles, choices.showDraftTitles ?? true, "拟题显示与本库选择不符");
   assert.equal(toolbar.historyHidden, choices["hide.history"] ?? true, "历史的快速工具栏状态与本库选择不符");

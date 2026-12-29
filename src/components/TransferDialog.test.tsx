@@ -1,13 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { TransferDialog } from "./TransferDialog";
+import { exportSummary, TransferDialog } from "./TransferDialog";
 
 const handlers = {
   onAllowDuplicatesChange: vi.fn(),
   onImportFiles: vi.fn(),
   onImportFolder: vi.fn(),
   onImportDocx: vi.fn(),
-  onExport: vi.fn(),
   onAiPreferencesChange: vi.fn(),
   onEnqueueImported: vi.fn(),
   onDeferImported: vi.fn(),
@@ -19,12 +18,12 @@ describe("TransferDialog", () => {
     const markup = renderToStaticMarkup(
       <TransferDialog
         {...handlers}
-        targetFolderName="故事片段"
+        destinations={[{ id: "target", name: "故事片段", depth: 0 }]}
+        destinationId="target"
+        onDestinationChange={vi.fn()}
         allowDuplicates={false}
         busy={false}
         error={null}
-        exportDocumentTitle="一场雨"
-        exportReport={null}
         aiImportDocumentCount={1}
         aiImportPromptVisible
         aiQueueBusy={false}
@@ -82,13 +81,13 @@ describe("TransferDialog", () => {
       />
     );
 
-    expect(markup).toContain("导入到 <strong>故事片段</strong>");
+    expect(markup).toContain('<option value="target" selected="">故事片段</option>');
     expect(markup).toContain("已导入 1");
     expect(markup).toContain("重复 1");
     expect(markup).toContain("雨.txt");
     expect(markup).toContain("UTF-8");
     expect(markup).toContain("创建/修改时间已保留");
-    expect(markup).toContain("建在目录最外层");
+    expect(markup).toContain("连同子目录");
     expect(markup).toContain("已保留 1 个文件夹");
     expect(markup).toContain("批次 018f0000");
     expect(markup).toContain("总集：2026-08-31 集合 01");
@@ -97,40 +96,16 @@ describe("TransferDialog", () => {
     expect(markup).toContain("稍后处理");
   });
 
-  it("disables export when there is no persistent active document", () => {
-    const markup = renderToStaticMarkup(
-      <TransferDialog
-        {...handlers}
-        targetFolderName="根目录"
-        allowDuplicates={false}
-        busy={false}
-        error={null}
-        importReport={null}
-        docxImportReport={null}
-        exportReport={null}
-        exportDocumentTitle={null}
-        aiImportDocumentCount={0}
-        aiImportPromptVisible={false}
-        aiQueueBusy={false}
-        aiQueueNotice={null}
-        aiPreferences={{ title: true, polish: false, organization: true, executionMode: "review_gated" }}
-      />
-    );
-
-    expect(markup).toContain("当前没有可导出的文档");
-    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>导出当前文档…<\/button>/);
-  });
-
   it("keeps a successful import visible when aggregate finalization needs attention", () => {
     const markup = renderToStaticMarkup(
       <TransferDialog
         {...handlers}
-        targetFolderName="根目录"
+        destinations={[{ id: "target", name: "根目录", depth: 0 }]}
+        destinationId="target"
+        onDestinationChange={vi.fn()}
         allowDuplicates={false}
         busy={false}
         error={null}
-        exportReport={null}
-        exportDocumentTitle={null}
         docxImportReport={null}
         importReport={{
           cancelled: false,
@@ -172,13 +147,13 @@ describe("TransferDialog", () => {
     const markup = renderToStaticMarkup(
       <TransferDialog
         {...handlers}
-        targetFolderName="旧稿"
+        destinations={[{ id: "target", name: "旧稿", depth: 0 }]}
+        destinationId="target"
+        onDestinationChange={vi.fn()}
         allowDuplicates={false}
         busy={false}
         error={null}
         importReport={null}
-        exportReport={null}
-        exportDocumentTitle={null}
         docxImportReport={{
           cancelled: false,
           batchId: "018f0000-0000-7000-8000-000000000098",
@@ -229,49 +204,20 @@ describe("TransferDialog", () => {
       />
     );
 
-    expect(markup).toContain("导入 Word");
+    expect(markup).toContain("Word 文档");
     expect(markup).toContain("DOCX 迁移报告");
     expect(markup).toContain("60,000 字符");
     expect(markup).toContain("2 张图片未导入");
     expect(markup).toContain("总集：2026-08-31 集合 02");
     expect(markup).toContain("批次 018f0000");
-    expect(markup).toContain("导入不会改动原文件");
   });
 
-  it("reports a successful export even when one filesystem time cannot be preserved", () => {
-    const markup = renderToStaticMarkup(
-      <TransferDialog
-        {...handlers}
-        targetFolderName="根目录"
-        allowDuplicates={false}
-        busy={false}
-        error={null}
-        importReport={null}
-        docxImportReport={null}
-        exportDocumentTitle="时间测试"
-        exportReport={{
-          cancelled: false,
-          path: "C:\\ideas\\时间测试.md",
-          sizeBytes: 128,
-          assetCount: 0,
-          assetDirectory: null,
-          timestamps: {
-            createdAt: 946684800000,
-            modifiedAt: 978307200000,
-            creationTimePreserved: false,
-            modificationTimePreserved: true,
-            message: "创建时间未保留：测试文件系统拒绝写入"
-          }
-        }}
-        aiImportDocumentCount={0}
-        aiImportPromptVisible={false}
-        aiQueueBusy={false}
-        aiQueueNotice={null}
-        aiPreferences={{ title: true, polish: false, organization: true, executionMode: "review_gated" }}
-      />
-    );
-
-    expect(markup).toContain("已导出 128 B");
-    expect(markup).toContain("创建时间未保留：测试文件系统拒绝写入");
+  it("names the exported file and what could not be kept", () => {
+    const report = { cancelled: false, path: "C:\\ideas\\时间测试.md", sizeBytes: 128, assetCount: 0, assetDirectory: null, externalFileCount: 2,
+      timestamps: { createdAt: 946684800000, modifiedAt: 978307200000, creationTimePreserved: false, modificationTimePreserved: true,
+        message: "创建时间未保留：测试文件系统拒绝写入" } };
+    expect(exportSummary(report)).toBe("已导出到 C:\\ideas\\时间测试.md · 2 个外部文件只保留了路径 · 创建时间未保留：测试文件系统拒绝写入");
+    expect(exportSummary({ ...report, externalFileCount: 0, timestamps: { ...report.timestamps, creationTimePreserved: true } }))
+      .toBe("已导出到 C:\\ideas\\时间测试.md");
   });
 });

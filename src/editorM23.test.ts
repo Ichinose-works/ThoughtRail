@@ -62,11 +62,11 @@ it("uses both underscore delimiters for underline without formatting paths, dest
 it("reports empty, invalid, scoped and actual selected search matches separately", () => {
   let state=EditorState.create({doc:'cat cat cat',selection:{anchor:4,head:7},extensions:[search(),selectionSearchExtension]});
   state=state.update({effects:setSearchQuery.of(new SearchQuery({search:''}))}).state;
-  expect(editorSearchFeedback(state)).toBe('请输入查找内容');
+  expect(editorSearchFeedback(state)).toBe('');
   state=state.update({effects:[captureSearchSelection.of(null),enableSelectionSearch.of(true),setSearchQuery.of(new SearchQuery({search:'cat'}))]}).state;
-  expect(editorSearchFeedback(state)).toBe('第 1 处 · 共 1 处');
+  expect(editorSearchFeedback(state)).toBe('1 / 1');
   state=state.update({effects:setSearchQuery.of(new SearchQuery({search:'dog'}))}).state;
   expect(editorSearchFeedback(state)).toBe('没有匹配');
   state=state.update({effects:setSearchQuery.of(new SearchQuery({search:'[',regexp:true}))}).state;
-  expect(editorSearchFeedback(state)).toContain('查询无效');
+  expect(editorSearchFeedback(state)).toBe('表达式无效');
 });

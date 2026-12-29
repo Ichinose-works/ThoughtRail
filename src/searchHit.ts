@@ -1,4 +1,4 @@
-import { StateEffect, StateField } from "@codemirror/state";
+import { StateEffect, StateField, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import type { FlowSearchMatch } from "./utils/flowSearchReplace";
 
@@ -45,7 +45,38 @@ function show(next: FlowSearchMatch | null, nextView: EditorView | null) {
   for (const listener of listeners) listener();
 }
 
-export const searchHitExtension = [searchHitField, ViewPlugin.fromClass(class {
+/** All matches of the flow search, marked in whichever cards are on screen. */
+let marked: ReadonlyMap<string, readonly FlowSearchMatch[]> = new Map();
+const markedEditors = new Set<{ refresh: () => void }>();
+const refreshMatches = StateEffect.define<null>();
+const softMark = Decoration.mark({ class: "cm-searchMatch" });
+export function markSearchMatches(matches: readonly FlowSearchMatch[]) {
+  if (!matches.length && !marked.size) return;
+  const next = new Map<string, FlowSearchMatch[]>();
+  for (const match of matches) { const list = next.get(match.documentId); if (list) list.push(match); else next.set(match.documentId, [match]); }
+  marked = next;
+  for (const editor of markedEditors) editor.refresh();
+}
+const allMatches = ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
+  constructor(readonly owner: EditorView) { this.decorations = this.build(); markedEditors.add(this); }
+  refresh() { this.owner.dispatch({ effects: refreshMatches.of(null) }); }
+  update(update: ViewUpdate) {
+    if (update.transactions.some(tr => tr.effects.some(effect => effect.is(refreshMatches)))) this.decorations = this.build();
+    // The panel searches the new text right after; until then the old marks move along with it.
+    else if (update.docChanged) this.decorations = this.decorations.map(update.changes);
+  }
+  destroy() { markedEditors.delete(this); }
+  build(): DecorationSet {
+    const id = this.owner.dom.dataset.editorDocumentId ?? this.owner.contentDOM.closest<HTMLElement>("[data-editor-document-id]")?.dataset.editorDocumentId;
+    const ranges: Range<Decoration>[] = [];
+    for (const match of (id && marked.get(id)) || [])
+      if (match.anchor < match.head && match.head <= this.owner.state.doc.length) ranges.push(softMark.range(match.anchor, match.head));
+    return Decoration.set(ranges);
+  }
+}, { decorations: plugin => plugin.decorations });
+
+export const searchHitExtension = [allMatches, searchHitField, ViewPlugin.fromClass(class {
   constructor(readonly owner: EditorView) {}
   update(update: ViewUpdate) { if (update.state.field(searchHitField).size === 0) this.drop(); }
   destroy() { this.drop(); }

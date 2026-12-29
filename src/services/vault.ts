@@ -663,10 +663,12 @@ export async function applyVaultManualTitle(
   return toThoughtDocument(document);
 }
 
+/** `base` is what `input` was edited from; whatever was left alone follows what is stored by now. */
 export async function updateVaultManualOrganization(
-  input: ManualOrganizationInput
+  input: ManualOrganizationInput,
+  base: ManualOrganizationInput
 ): Promise<ThoughtDocument> {
-  const document = await invoke<StoredDocumentDto>("update_manual_organization", { input });
+  const document = await invoke<StoredDocumentDto>("update_manual_organization", { input: { ...input, base } });
   return toThoughtDocument(document);
 }
 

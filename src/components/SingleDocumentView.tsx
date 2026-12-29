@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   DocumentSaveStatus,
   EditorRevealRequest,
@@ -6,10 +6,9 @@ import type {
   ThoughtDocument
 } from "../types";
 import { DocumentStatistics } from "./DocumentStatistics";
-import { DocumentModifiedTime } from "./DocumentModifiedTime";
+import { DocumentLabels } from "./DocumentLabels";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { InlineTitleEditor, type TitleEditorSessionProps } from "./InlineTitleEditor";
-import { Icon } from "./Icon";
 import type { ShortcutPreferences } from "../utils/shortcutPreferences";
 import { focusBodyBlankArea } from "../utils/editorFocus";
 import { SaveStatusIndicator } from "./SaveStatusIndicator";
@@ -32,10 +31,17 @@ interface SingleDocumentViewProps {
   temporaryDraftPath?: string;
   /** Folder names from the library root down to this document. */
   folderTrail?: readonly string[];
+  onOpenFolder?: () => void;
   onLocate?: () => void;
+  onOpenTag?: (tag: string) => void;
   alwaysShowDocumentPath?: boolean;
   aiStatusText?: string | null;
   onEditTitle?: (documentId: string) => void;
+  onOpenHistory?: () => void;
+  onOrganize?: () => void;
+  related?: Parameters<typeof DocumentLabels>[0]["related"];
+  onSaveTags?: (tags: string[], base: readonly string[]) => Promise<boolean>;
+  knownTags?: readonly string[];
   titleEditor?: TitleEditorSessionProps;
   revealRequest?: EditorRevealRequest | null;
   imageAssets?: readonly ImageAsset[];
@@ -62,10 +68,17 @@ export function SingleDocumentView({
   temporaryDraftIndicator = true,
   temporaryDraftPath,
   folderTrail,
+  onOpenFolder,
   onLocate,
+  onOpenTag,
   alwaysShowDocumentPath = false,
   aiStatusText = null,
   onEditTitle,
+  onOpenHistory,
+  onOrganize,
+  related,
+  onSaveTags,
+  knownTags,
   titleEditor,
   revealRequest,
   imageAssets,
@@ -93,8 +106,14 @@ export function SingleDocumentView({
     });
   }, [document?.id, revealRequest?.requestId]);
 
+  // A reopened draft remembers where the caret was, not a selection anyone can see; only one made here is counted.
+  const [selectedIn, setSelectedIn] = useState<string | null>(null);
+  useEffect(() => setSelectedIn(null), [document?.id]);
+  const counted = useMemo(() => !document || selectedIn === document.id ? document
+    : { ...document, viewState: { ...document.viewState, anchor: document.viewState.head } }, [document, selectedIn]);
+
   if (!document) {
-    return <div className="empty-state">点击「快速记录」开始写作</div>;
+    return <div className="empty-state">尚未打开文档</div>;
   }
 
   const showTitle = !quickMode || quickTitleVisible || titleEditor?.editing;
@@ -105,7 +124,7 @@ export function SingleDocumentView({
     <Viewport
       ref={mainRef}
       className={`single-view${quickMode ? " single-view--quick" : ""}${sideDraft ? " side-draft-content" : ""}`}
-      aria-label={sideDraft ? (quickMode ? "侧稿快速记录" : "侧稿单篇编辑") : (quickMode ? "快速想法记录" : "单篇编辑")}
+      aria-label={sideDraft ? (quickMode ? "侧稿快速记录" : "侧稿单篇编辑") : (quickMode ? "专注写作" : "单篇编辑")}
       data-side-draft-id={sideDraft?.id}
       data-side-owner-id={sideDraft?.ownerId}
       data-editor-viewport={sideDraft ? "" : undefined}
@@ -113,13 +132,8 @@ export function SingleDocumentView({
     >
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
-          <div className="document-meta">
-            {folderTrail?.length ? <button type="button" className="document-location" title={`${folderTrail.join(" › ")} · 在目录中定位`}
-              onClick={onLocate}><Icon name="folder" size={14} />{folderTrail.slice(-2).join(" › ")}</button> : null}
-            {(document.kind !== "未分类" || !folderTrail?.length) && <span>{document.kind}</span>}
-            {document.seriesName && <span>系列：{document.seriesName}</span>}
-            <DocumentModifiedTime document={document} />
-          </div>
+          <DocumentLabels key={document.id} document={document} folderTrail={folderTrail} onOpenFolder={onOpenFolder} onLocate={onLocate} onOpenTag={onOpenTag} labelsHidden={!!sideDraft}
+            onOpenHistory={onOpenHistory} onOrganize={onOrganize} onSaveTags={onSaveTags} knownTags={knownTags} related={related} />
         )}
         {showTitle && (
           <div className="document-title-row">
@@ -137,13 +151,6 @@ export function SingleDocumentView({
             />
           </div>
         )}
-        {!quickMode && !sideDraft && (
-          <div className="document-tags">
-            {document.tags.map((tag) => (
-              <span key={tag}>#{tag}</span>
-            ))}
-          </div>
-        )}
         <MarkdownEditor
           key={`single-editor-${document.id}`}
           value={document.body}
@@ -158,19 +165,21 @@ export function SingleDocumentView({
           highlightMatchingSelection={highlightMatchingSelection}
           autoCompletion={autoCompletion}
           onFontScaleStep={onFontScaleStep}
-          onSelectionChange={({ anchor, head }) =>
-            onViewStateChange?.(document.id, { anchor, head })
-          }
+          onSelectionChange={({ anchor, head }) => {
+            setSelectedIn(document.id);
+            onViewStateChange?.(document.id, { anchor, head });
+          }}
           ariaLabel={sideDraft ? `${title}侧稿编辑区` : `${title} 正文`}
         />
       </article>
       <footer className={`statusbar${quickMode ? " statusbar--quick" : ""}`}>
-        {persistent && <SaveStatusIndicator status={saveStatus} />}
+        {/* The main page says once, at the bottom left, that saving is on; a side draft speaks up only when it fails. */}
+        {persistent && (!sideDraft || saveStatus) && <SaveStatusIndicator status={saveStatus} />}
         {(alwaysShowDocumentPath || temporaryDraftIndicator && document.temporaryDraft) && temporaryDraftPath && <span
           className="temporary-draft-path" title={temporaryDraftPath}
         >{temporaryDraftPath}</span>}
         {aiStatusText && <span className="single-ai-status" role="status">{aiStatusText}</span>}
-        {wordCountVisible && <div className="editor-word-count"><DocumentStatistics document={document} /></div>}
+        {wordCountVisible && <div className="editor-word-count"><DocumentStatistics document={counted ?? document} /></div>}
       </footer>
     </Viewport>
   );

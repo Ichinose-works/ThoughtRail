@@ -88,7 +88,7 @@ async function key(element: HTMLElement, key: string, isComposing = false) {
 }
 async function begin(container: Element) {
   await act(async () => {
-    container.querySelector("h2, h1")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    container.querySelector("h2, h1")!.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
   });
   await frames(); await frames(); await frames();
   expect(input(container)).not.toBeNull();
@@ -148,7 +148,7 @@ describe("shared inline titles in a real virtualized flow", () => {
     expect(document.activeElement).toBe(input(view.container));
     expect(view.viewport).not.toHaveBeenCalled();
   });
-  it("double-clicks a card in place, saves a trimmed title once on Enter plus blur, and leaves the body intact", async () => {
+  it("clicks a title in place, saves a trimmed title once on Enter plus blur, and leaves the body intact", async () => {
     const view = await mount();
     await begin(view.container);
     expect(view.container.querySelector('main[aria-label="一图流编辑"]')).not.toBeNull();

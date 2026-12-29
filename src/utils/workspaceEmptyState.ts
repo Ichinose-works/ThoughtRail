@@ -25,18 +25,15 @@ interface WorkspaceEmptyStateOptions {
   selectedFlowOnly: boolean;
   activeFolderId: string;
   activeFolderName: string;
-  importFolderName: string;
   creationFolderName?: string;
   totalDocumentCount: number;
   noActiveTab?: boolean;
 }
 
-function quickCaptureActions(importFolderName: string) {
-  return {
-    primaryAction: { kind: "quickCapture", label: "快速记录" } as const,
-    secondaryAction: { kind: "import", label: `导入到${importFolderName}` } as const
-  };
-}
+const startWriting = {
+  primaryAction: { kind: "quickCapture", label: "新建文档" },
+  secondaryAction: { kind: "import", label: "导入…" }
+} as const;
 
 export function resolveWorkspaceEmptyState({
   loading,
@@ -45,8 +42,7 @@ export function resolveWorkspaceEmptyState({
   selectedFlowOnly,
   activeFolderId,
   activeFolderName,
-  importFolderName,
-  creationFolderName = ROOT_FOLDER_LABEL,
+  creationFolderName,
   totalDocumentCount,
   noActiveTab = false
 }: WorkspaceEmptyStateOptions): WorkspaceEmptyStateModel {
@@ -58,7 +54,7 @@ export function resolveWorkspaceEmptyState({
   if (loading) {
     return {
       title: "正在打开想法库…",
-      description: "正在读取本地文档和当前窗口状态。",
+      description: "",
       primaryAction: null,
       secondaryAction: null
     };
@@ -74,47 +70,45 @@ export function resolveWorkspaceEmptyState({
   if (noActiveTab && totalDocumentCount > 0) {
     return {
       title: "尚未打开文档",
-      description: "从侧栏选择一篇文档，或新建想法继续记录。",
-      ...quickCaptureActions(importFolderName)
+      description: "",
+      ...startWriting
     };
   }
   if (trimmedQuery) {
     return {
-      title: "当前范围没有匹配结果",
-      description: `没有找到与「${displayedQuery}」匹配的文档，搜索范围没有被改变。`,
+      title: `没有找到「${displayedQuery}」`,
+      description: "只查找了当前范围。",
       primaryAction: { kind: "clearSearch", label: "清除搜索" },
       secondaryAction: null
     };
   }
   if (selectedFlowOnly) {
     return {
-      title: "选中的文档已不在当前范围内",
-      description: "可以恢复显示当前范围内的全部文档。",
+      title: "选中的文档不在当前范围内",
+      description: "",
       primaryAction: { kind: "showAllDocuments", label: "显示全部文档" },
       secondaryAction: null
     };
   }
   if (activeFolderId === RECENT_FOLDER_ID) {
     return {
-      title: "最近 7 天没有修改过的文档",
-      description: `快速记录会在「${creationFolderName}」中新建，也可以导入已有文本。`,
-      ...quickCaptureActions(importFolderName)
+      title: "最近 7 天没有修改过文档",
+      description: "",
+      ...startWriting
     };
   }
   if (totalDocumentCount === 0) {
     return {
-      title: "还没有任何想法",
-      description: `快速记录会在「${creationFolderName}」中新建，也可以导入已有文本。`,
-      ...quickCaptureActions(importFolderName)
+      title: "还没有文档",
+      description: "",
+      ...startWriting
     };
   }
+  const folderName = activeFolderId === ROOT_FOLDER_ID ? ROOT_FOLDER_LABEL : activeFolderName;
   return {
-    title: activeFolderId === ROOT_FOLDER_ID
-      ? `${ROOT_FOLDER_LABEL}还没有文档`
-      : `「${activeFolderName}」中还没有文档`,
-    description: activeFolderId === ROOT_FOLDER_ID
-      ? `可以快速记录一个新想法，或把已有文本导入${ROOT_FOLDER_LABEL}。`
-      : `快速记录会在「${creationFolderName}」中新建；也可以把已有文本导入到「${importFolderName}」。`,
-    ...quickCaptureActions(importFolderName)
+    title: `「${folderName}」里还没有文档`,
+    // Only worth saying when a new idea will not land in the folder on screen.
+    description: creationFolderName && creationFolderName !== folderName ? `新建的文档会放进「${creationFolderName}」。` : "",
+    ...startWriting
   };
 }

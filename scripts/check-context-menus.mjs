@@ -61,17 +61,17 @@ try {
   await otherRow.focus();
   await page.keyboard.press("Shift+F10");
   await item("更多").waitFor();
-  assert.equal(await item("立即 AI 拟题").count(), 0);
+  assert.equal(await item("AI 拟题").count(), 0);
   assert.ok(await main.evaluate(el => el.scrollHeight <= el.clientHeight));
   await item("更多").click();
-  await item("立即 AI 拟题").click();
+  await item("AI 拟题").click();
   assert.deepEqual((await moves()).at(-1), { action: "propose", id: "d211", folderId: "folder" });
   evidence.proposal = "非活动篇通过 Shift+F10 调用菜单，单篇拟题目标正确";
 
   async function blankSurface(selector, x = 16, y = 12) {
     const surface = page.locator(selector);
     await surface.click({ button: "right", position: { x, y } });
-    await item("在侧栏中定位文档").waitFor();
+    await item("在目录中定位").waitFor();
   }
   await blankSurface(".single-view");
   await item("移动到文件夹").click();
@@ -95,7 +95,7 @@ try {
   assert.deepEqual((await moves()).at(-1), { action: "move", id: "d210", folderId: "child" });
   await page.getByRole("button", { name: "快速记录样本" }).click();
   await blankSurface(".single-view--quick");
-  await item("在侧栏中定位文档").click();
+  await item("在目录中定位").click();
   assert.deepEqual((await moves()).at(-1), { action: "locate", id: "d210" });
   evidence.editor = "三级菜单并列，完整目录支持滚动和全路径搜索；快速模式空白可定位";
 
@@ -163,7 +163,7 @@ try {
   const card = page.locator('.flow-card[data-reorder-document-id="d211"]');
   await card.scrollIntoViewIfNeeded();
   await card.click({ button: "right", position: { x: 4, y: 4 } });
-  await item("在侧栏中定位文档").click();
+  await item("在目录中定位").click();
   assert.deepEqual((await moves()).at(-1), { action: "locate", id: "d211" });
   await page.locator(".flow-scroll").click({ button: "right", position: { x: 12, y: 54 } });
   assert.ok(await page.getByRole("menu", { name: "编辑区操作" }).isVisible());
@@ -182,7 +182,7 @@ try {
   assert.match(gap.target, /flow-(canvas|scroll)/);
   await page.mouse.click(gap.x, gap.y, { button: "right" });
   assert.ok(await page.getByRole("menu", { name: "编辑区操作" }).isVisible());
-  assert.equal(await item("在侧栏中定位文档").count(), 0);
+  assert.equal(await item("在目录中定位").count(), 0);
   assert.equal(await item("移动到文件夹").count(), 0);
   await page.keyboard.press("Escape");
   evidence.flow = "卡片边缘命中该卡片，两侧留白与临时拼接分隔间隙仅出现通用操作";
@@ -205,6 +205,8 @@ try {
   }
   evidence.aggregateGap = (await gapCursor(page.locator('.sidebar-aggregate-tree [data-reorder-id="ag-parent"]'))).cursor;
   await page.locator(".sidebar__scroll-body").evaluate(el => { el.scrollTop = 0; });
+  await child.waitFor();
+  await page.waitForTimeout(200);
   await child.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
   const ordinaryGap = await gapCursor(child);
   evidence.ordinaryGap = ordinaryGap.cursor;

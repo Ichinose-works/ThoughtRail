@@ -99,6 +99,7 @@ describe("sliceSidebarDocuments", () => {
     const slice = sliceSidebarDocuments(documents, {
       expanded: false,
       sortMode: "manual",
+      limit: 5,
       activeDocumentId: "doc-6"
     });
 
@@ -138,23 +139,23 @@ describe("sliceSidebarDocuments", () => {
     expect(slice.canReorder).toBe(true);
   });
 
-  it("only summarizes folders with more than five direct documents", () => {
+  it("only summarizes folders with more than twenty direct documents", () => {
     expect(shouldSummarizeSidebarDocuments(0)).toBe(false);
     expect(shouldSummarizeSidebarDocuments(1)).toBe(false);
-    expect(shouldSummarizeSidebarDocuments(5)).toBe(false);
-    expect(shouldSummarizeSidebarDocuments(6)).toBe(true);
+    expect(shouldSummarizeSidebarDocuments(20)).toBe(false);
+    expect(shouldSummarizeSidebarDocuments(21)).toBe(true);
   });
 
-  it("reserves the five-row navigation summary for direct child folders", () => {
-    expect(sidebarNavigationDocumentBudget(0)).toBe(5);
-    expect(sidebarNavigationDocumentBudget(3)).toBe(2);
-    expect(sidebarNavigationDocumentBudget(5)).toBe(0);
-    expect(sidebarNavigationDocumentBudget(8)).toBe(0);
+  it("reserves part of a long folder's rows for its direct child folders", () => {
+    expect(sidebarNavigationDocumentBudget(0)).toBe(20);
+    expect(sidebarNavigationDocumentBudget(3)).toBe(17);
+    expect(sidebarNavigationDocumentBudget(20)).toBe(0);
+    expect(sidebarNavigationDocumentBudget(28)).toBe(0);
 
     const hiddenDocuments = sliceSidebarDocuments(documents, {
       expanded: false,
       sortMode: "manual",
-      limit: sidebarNavigationDocumentBudget(5)
+      limit: sidebarNavigationDocumentBudget(20)
     });
     expect(hiddenDocuments.documents).toEqual([]);
     expect(hiddenDocuments.isLimited).toBe(true);

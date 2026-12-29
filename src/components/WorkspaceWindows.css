@@ -123,7 +123,7 @@
 .workspace-empty, .workspace-error { margin: 0; color: var(--text-secondary); font-size: 12px; }
 .workspace-group > .workspace-empty { padding: 6px 12px; }
 .workspace-error { padding: 6px 12px; color: var(--danger); }
-.workspace-launch { flex-shrink: 0; }
+
 @media (max-width: 480px) {
   .workspace-windows .workspace-window-content, .workspace-window-nav { padding-inline: 8px; }
   .workspace-window-line { padding-inline-start: 5px; }
