@@ -7,7 +7,7 @@ type TitleFontSize = "auto" | typeof TITLE_FONT_SIZES[number];
 export type FlowOverviewMode = "compressed" | "proportional";
 /** Tools that can sit on the toolbar, in every view. */
 export const QUICK_TOOLBAR_ITEMS = [
-  { id: "sidebar", label: "目录开关" }, { id: "view", label: "视图模式" },
+  { id: "sidebar", label: "目录" }, { id: "view", label: "一图流" },
   { id: "transfer", label: "导出" }, { id: "history", label: "历史" },
   { id: "organize", label: "标签与关系" },
   { id: "navigation", label: "返回与前进" }, { id: "more", label: "关闭全部窗口" }, { id: "ai", label: "AI" },

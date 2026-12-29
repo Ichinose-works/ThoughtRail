@@ -5480,12 +5480,13 @@ export function DesktopApp({
   const aiIdle = modelsUnset && !aiQueueUnreadCount && !aiQueuePendingCount && !aiQueue.processing && !ai.generating && !ai.polishing && !ai.organizing;
   // Tools the user took off the toolbar, or that no longer fit, stay reachable from the menu.
   const off = (id: Parameters<typeof quickToolbarHidden>[0]) => quickToolbarHidden(id) || toolbar.overflow.includes(id);
+  const aiCommand: WorkspaceMenuItem = { ...(!aiIdle && { tool: "ai" as const }), label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) };
   const foldedCommands: (WorkspaceMenuItem | false)[] = [
     off("sidebar") && { tool: "sidebar", label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", run: toggleDirectory },
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
     off("view") && !quickPair && { tool: "view", label: flowOpen ? "退出一图流" : "一图流", icon: "stack", run: () => void changeViewMode(flowOpen ? "single" : "flow") },
-    (off("ai") || aiIdle) && { ...(!aiIdle && { tool: "ai" as const }), label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) },
+    off("ai") && !aiIdle && aiCommand,
     off("sideDrafts") && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
     toolbar.overflow.includes("notification") && { label: "AI 新通知", run: () => setAiQueueOpen(true) }
@@ -5898,7 +5899,7 @@ export function DesktopApp({
                 { label: "回收站", icon: "trash", run: () => setTrashOpen(true) },
                 { label: "设置", icon: "settings", run: openSettings }
               ] : [],
-              [!quickToolbarHidden("more") && closeWindowsCommand,
+              [aiIdle && aiCommand, !quickToolbarHidden("more") && closeWindowsCommand,
                 { label: "窗口…", icon: "windows", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
                 { label: "全部命令", icon: "command", shortcut: shortcutPreferences.commandPalette, run: () => setPaletteOpen(true) }]
             ]}
