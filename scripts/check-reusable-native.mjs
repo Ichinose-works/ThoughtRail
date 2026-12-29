@@ -520,6 +520,8 @@ async function renameSidebar(page, controls, fixtureFolder) {
       await page.getByRole('menuitem', { name: item.action, exact: true }).click();
       await input.waitFor();
       assert.equal(await input.inputValue(), currentName);
+      // The field takes the focus one frame after it appears, and must keep it.
+      await settled(page);
       assert.equal(await input.evaluate(el => el === document.activeElement), true);
     };
     await begin(item.name);
