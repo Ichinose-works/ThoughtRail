@@ -5334,6 +5334,8 @@ export function DesktopApp({
   const visibleWarnings = appWarnings.filter(warning => !warningDismissals.isDismissed(warning));
   const aiWarnings = appWarnings.filter(warning => warning.section === "ai");
   const modelsUnset = aiWarnings.some(warning => onlyModelsUnset(warning.message));
+  // An earlier result can still be read without a model.
+  const withoutModel = (kind: AiJob["kind"]) => modelsUnset && !latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", kind);
   const activeAiWarnings = visibleWarnings.filter(warning => warning.section === "ai");
   const warningNotices = (warnings: AppWarning[], action?: { label: string; run: () => void }) => <WarningNotices warnings={warnings} action={action}
     isDismissed={warningDismissals.isDismissed} onDismiss={warning => {
@@ -5416,7 +5418,7 @@ export function DesktopApp({
     { label: "润色", icon: "sparkle", words: "ai", shortcut: shortcutPreferences.polish, disabled: documentActionsDisabled, run: () => void requestPolish() },
     { label: "整理标签", icon: "sparkle", words: "ai 分类", shortcut: shortcutPreferences.organize, disabled: documentActionsDisabled, run: requestAiOrganization },
     { label: "AI 处理队列", icon: "sparkle", run: () => setAiQueueOpen(true) },
-    { label: "为全库未命名文档拟题", icon: "sparkle", words: "ai 标题", disabled: !windowLibraryContext?.libraryId || !!libraryTitles.view, run: () => void libraryTitles.start() },
+    { label: "给未命名的稿子拟题", icon: "sparkle", words: "ai 标题 全库", disabled: !windowLibraryContext?.libraryId || !!libraryTitles.view, run: () => void libraryTitles.start() },
     { label: "采纳拟定标题…", icon: "sparkle", words: "ai 标题", disabled: !adoptableProposalCount, run: openProposedTitleReview },
     pairCommand, ...sideTransferCommands,
     { label: "移入「已解决」", icon: "check", words: "完成", shortcut: shortcutPreferences.completeDocument, disabled: documentActionsDisabled, run: () => { if (activeDocument) void completeDocument(activeDocument.id); } },
@@ -5735,11 +5737,11 @@ export function DesktopApp({
             statusText={ai.statusText}
             titleLabel={ai.generating ? "正在生成标题…" : "生成标题"}
             titleDisabled={
-              !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "title"), titleApplying)
+              withoutModel("title") || !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "title"), titleApplying)
             }
             titleHint={`${shortcutPreferences.generateTitle} · 生成标题或查看已有任务`}
             libraryTitles={{
-              label: libraryTitles.view ? "全库拟题进行中…" : "为全库未命名文档拟题",
+              label: libraryTitles.view ? "正在给未命名的稿子拟题…" : "给未命名的稿子拟题",
               disabled: !windowLibraryContext?.libraryId || !!libraryTitles.view,
               hint: libraryTitles.view ? "进度和暂停、停止按钮在编辑区右下角"
                 : "用本机模型为所有未命名文档拟定标题，可随时暂停",
@@ -5753,12 +5755,12 @@ export function DesktopApp({
             }}
             polishLabel={ai.polishing ? "正在润色…" : activePolishCompleted ? "查看润色结果" : "润色"}
             polishDisabled={
-              !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "polish"), polishApplying) && !activePolishCompleted
+              withoutModel("polish") || !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "polish"), polishApplying) && !activePolishCompleted
             }
             polishHint={activePolishCompleted ? "查看保存的润色结果" : `${shortcutPreferences.polish} · 选区优先，无选区时处理全文`}
             organizationLabel={ai.organizing ? "正在整理标签…" : "整理标签"}
             organizationDisabled={
-              !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "organization"), organizationApplying)
+              withoutModel("organization") || !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "organization"), organizationApplying)
             }
             organizationHint={`${shortcutPreferences.organize} · 生成候选，确认后才应用`}
             onGenerateTitle={requestAiTitle}

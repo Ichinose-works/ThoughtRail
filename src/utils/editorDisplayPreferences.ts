@@ -10,8 +10,8 @@ export const QUICK_TOOLBAR_ITEMS = [
   { id: "sidebar", label: "目录开关" }, { id: "view", label: "视图模式" },
   { id: "transfer", label: "导出" }, { id: "history", label: "历史" },
   { id: "organize", label: "标签与关系" },
-  { id: "navigation", label: "返回与前进" }, { id: "more", label: "关闭所有窗口" }, { id: "ai", label: "AI" },
-  { id: "pair", label: "临时拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
+  { id: "navigation", label: "返回与前进" }, { id: "more", label: "关闭全部窗口" }, { id: "ai", label: "AI" },
+  { id: "pair", label: "拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
 ] as const;
 /** The default while these tools only applied to quick notes. */
 const PREVIOUS_DEFAULT_HIDDEN = ["transfer", "more", "pair"];

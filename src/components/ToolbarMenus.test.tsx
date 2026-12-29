@@ -32,7 +32,7 @@ describe("toolbar menus", () => {
     expect(markup).toContain("生成标题");
     expect(markup).toContain("润色");
     expect(markup).toContain("AI 整理");
-    expect(markup).toContain("AI 处理队列");
+    expect(markup).toContain("处理队列");
     expect(markup).toContain('aria-label="2 条 AI 新通知"');
     expect(markup).toContain("4 项待处理 · 2 条新通知");
     expect(markup).toContain("Ollama 已连接");

@@ -6785,12 +6785,9 @@ body.is-document-reordering * {
 .about-identity { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .about-settings { font-size: 13px; }
 .about-settings p { margin: 0; }
-.about-settings details { padding-block: 12px; border-top: 1px solid var(--border); }
-.about-settings details + details { margin-top: -22px; }
 .about-help { display: grid; gap: 7px; margin: 0; padding: 14px 16px 14px 34px; line-height: 1.6; }
 .about-help li::marker { color: var(--text-faint); }
 .about-settings code { padding: 1px 5px; border-radius: 4px; background: var(--surface-sunken); font: 12px/1.5 "Cascadia Mono", Consolas, monospace; }
-.about-settings summary { cursor: pointer; font-weight: 700; }
 .about-settings p { line-height: 1.7; overflow-wrap: anywhere; }
 .about-shortcuts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-block: 4px; }
 .about-shortcuts dd { margin: 0; }
@@ -6865,9 +6862,6 @@ body.is-document-reordering * {
 .diagnostics-preview__summary { flex: 0 1 auto; max-height: 40vh; font-size: 12px; }
 .diagnostics-preview details pre { max-height: 40vh; }
 .diagnostic-mark-dialog { width: min(480px, calc(100vw - 48px)); font-size: 13px; }
-.about-diagnostics { padding: 14px 16px; }
-.about-diagnostics p { margin: 0 0 12px; }
-.about-diagnostics div { display: flex; flex-wrap: wrap; gap: 8px; }
 .about-identity strong { font-size: 17px; }
 .about-identity span:last-child { color: var(--text-secondary); }
 .diagnostic-mark-dialog__body { display: flex; flex-direction: column; gap: 10px; padding: 14px 24px; }

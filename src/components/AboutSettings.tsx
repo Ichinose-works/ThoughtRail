@@ -20,16 +20,10 @@ export function AboutSettings({ shortcuts, onBack }: { shortcuts: ShortcutPrefer
     <div className="settings-other-body about-settings">
       <div className="about-identity"><BrandMark /><strong>ThoughtRail</strong><span>版本 {version}</span></div>
       {error && <p role="alert">{error}</p>}
-      <SettingsGroup title="遇到问题">
-      <div className="about-diagnostics">
-        <p>先记下时间，再导出诊断记录。记录不含正文，导出前可以预览。</p>
-        <div><button className="diagnostics-open-button" type="button" onClick={() => setMarking(true)}>记下刚才的问题…</button>
-          <button className="diagnostics-open-button" type="button" onClick={() => setDiagnosticsOpen(true)}>诊断记录…</button></div>
-      </div>
-      </SettingsGroup>
       {diagnosticsOpen && <DiagnosticsDialog onClose={() => setDiagnosticsOpen(false)} />}
       {marking && <DiagnosticMarkDialog onClose={() => setMarking(false)} />}
-      <details><summary>使用技巧</summary><ul className="about-help">
+      <SettingsGroup>
+      <details className="ai-task-details"><summary>使用技巧</summary><ul className="about-help">
         <li>新建空稿可在关闭时自动清理。{shortcuts.retainDocument || "保留当前文档"} 可明确保留。</li>
         <li>按住 {shortcuts.previewGuide || "预览引导键"} 悬停侧栏可临时看一篇，松开返回。多页签窗口双击条目即可固定。</li>
         <li>正文焦点下撤销文字，侧栏焦点下撤销移动、命名或移入回收站。</li>
@@ -40,7 +34,15 @@ export function AboutSettings({ shortcuts, onBack }: { shortcuts: ShortcutPrefer
         <li>Ctrl+F 查找，Ctrl+H 替换。「仅选区」只处理选中的文字。</li>
         <li>启动参数 <code>--folder-path</code> 指定库内路径，配合 <code>--new-document</code> 在其中新建。</li>
       </ul></details>
-      <details><summary>版本迭代</summary><pre className="about-changelog">{changelog}</pre></details>
+      <details className="ai-task-details"><summary>版本迭代</summary><pre className="about-changelog">{changelog}</pre></details>
+      </SettingsGroup>
+      <SettingsGroup title="反馈问题">
+        <section className="settings-inline-section">
+          <div><strong>诊断记录</strong><small>不含正文，导出前可以预览。</small></div>
+          <button className="diagnostics-open-button" type="button" onClick={() => setMarking(true)}>记下刚才的问题…</button>
+          <button className="diagnostics-open-button" type="button" onClick={() => setDiagnosticsOpen(true)}>查看…</button>
+        </section>
+      </SettingsGroup>
     </div>
   </section>;
 }

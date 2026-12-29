@@ -201,11 +201,11 @@ export function AiToolbarMenu({
           )}
           <span className="toolbar-menu__separator" />
           {libraryTitles && <button type="button" role="menuitem"
-            disabled={libraryTitles.disabled} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>{libraryTitles.label}</button>}
+            disabled={libraryTitles.disabled || modelsUnset} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>{libraryTitles.label}</button>}
           {libraryTitles?.review && !libraryTitles.review.disabled && <button type="button" role="menuitem"
             title={libraryTitles.review.hint} onClick={() => run(libraryTitles.review!.run)}>{libraryTitles.review.label}</button>}
           <button type="button" role="menuitem" className="ai-task-menu__queue" onClick={() => run(onOpenQueue)}>
-            <span>AI 处理队列</span>
+            <span>处理队列</span>
             {(pendingCount > 0 || unreadCount > 0) && <small>{[
               pendingCount > 0 && `${pendingCount} 项待处理`, unreadCount > 0 && `${unreadCount} 条新通知`
             ].filter(Boolean).join(" · ")}</small>}
