@@ -28,7 +28,7 @@ vi.mock("./hooks/useOpenDocumentLeases", () => ({ useOpenDocumentLeases: (_libra
 vi.mock("./services/launchRequests", () => ({ receiveLaunchRequests: (handler: typeof fixture.launch) => { fixture.launch = handler; return () => { if (fixture.launch === handler) fixture.launch = undefined; }; } }));
 vi.mock("./services/documentLifecycle", async original => ({ ...await original<object>(), closeDocumentTab: vi.fn() }));
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ label: "main", onCloseRequested: fixture.stop }) }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: async (name: string) => name === "list_image_assets" ? [] : null }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: async (name: string) => ["list_image_assets", "list_document_relations"].includes(name) ? [] : null }));
 vi.mock("./components/SingleDocumentView", () => ({ SingleDocumentView: ({ document }: { document: ThoughtDocument }) => {
   fixture.seenViews.push(document.viewState);
   return <div className="cm-content" contentEditable tabIndex={0} data-document={document.id} suppressContentEditableWarning>
@@ -309,6 +309,8 @@ it("appends ten concurrent creations in request order without replacing the prev
   Object.assign(p.values, { createDraft: () => new Promise<string>(resolve => pending.push(resolve)) });
   vi.mocked(closeDocumentTab).mockClear();
   await p.render();
+  // The open draft's relations are read once it has been on screen for a moment; they must have arrived here, however fast the machine.
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
   await act(async () => {
     for (let index = 0; index < 10; index++)
       host.querySelector<HTMLButtonElement>('[aria-label="新建文档"]')!.click();
