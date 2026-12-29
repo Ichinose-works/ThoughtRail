@@ -69,6 +69,7 @@ import { FlowSearchPanel } from "./components/FlowSearchPanel";
 import { DocumentHistory } from "./components/HistoryView";
 import { LibrarySwitchDialog } from "./components/LibrarySwitchDialog";
 import { DOCUMENT_TYPES, DocumentInfoPanel } from "./components/DocumentInfoPanel";
+import { editTagsInPlace } from "./components/DocumentLabels";
 import { useKnownTags } from "./components/TagField";
 import { CommandPalette, type PaletteCommand } from "./components/CommandPalette";
 import { OrganizationSuggestionDialog } from "./components/OrganizationSuggestionDialog";
@@ -5400,8 +5401,11 @@ export function DesktopApp({
     else setSettingsVisit(visit => visit + 1);
   };
   const openToolbarTransfer = () => { setTransferTargetFolderId(defaultImportFolderId); setTransferError(null); setTransferOpen(true); };
-  const openToolbarOrganize = () => {
-    if (activeDocument) openDocumentInfo(activeDocument.id);
+  const organizeDocument = (documentId: string) => { if (!editTagsInPlace(documentId)) openDocumentInfo(documentId); };
+  const openToolbarOrganize = () => { if (activeDocument) organizeDocument(activeDocument.id); };
+  const locateInSidebar = (id: string) => {
+    setSidebarHidden(false); setSearchQuery(""); setSearchWholeLibrary(false);
+    setSidebarRevealRequest({ kind: "document", space: "library", id, requestId: crypto.randomUUID(), collapseOthers: editorDisplayPreferences.collapseOnLocate });
   };
   const infoAnchor = () => organizeTargetId === activeDocumentId
     && document.querySelector(viewMode === "flow" ? ".flow-card.is-active .flow-card__meta" : ".workspace .document-meta")
@@ -5507,6 +5511,7 @@ export function DesktopApp({
     <div
       className={`app-shell ${sideLayout.className}${quickIdeaMode ? " app-shell--quick" : ""}`}
       data-view={viewMode}
+      data-page={trashOpen ? "trash" : undefined}
       data-window-id={windowId ?? "main"}
       onFocusCapture={event => {
         const editor = event.target.closest<HTMLElement>(".cm-editor[data-editor-document-id]");
@@ -5566,10 +5571,7 @@ export function DesktopApp({
         onMove={moveLibraryDocument} reorderBusy={reorderBusy}
         onQuickCapture={() => quickCapture()} excerptShortcut={shortcutPreferences.collectSideExcerpt}
         onPolish={modelsUnset ? undefined : id => requestToolbarTask("polish", id)}
-        sidebarHidden={sidebarHidden} onToggleSidebar={toggleDirectory} onLocate={id => {
-        setSidebarHidden(false); setSearchQuery(""); setSearchWholeLibrary(false);
-        setSidebarRevealRequest({ kind:"document", space:"library", id, requestId:crypto.randomUUID(), collapseOthers:editorDisplayPreferences.collapseOnLocate });
-      }} />
+        sidebarHidden={sidebarHidden} onToggleSidebar={toggleDirectory} onLocate={locateInSidebar} />
       <Sidebar
           pinnedDocumentIds={workspaceWindows.pins}
           onTogglePinnedDocument={id => void workspaceWindows.act({
@@ -5614,7 +5616,8 @@ export function DesktopApp({
           onPeek={peekDocument}
           onQuickCapture={() => void quickCapture()}
           trashedCount={trashedDocuments.length}
-          onOpenTrash={() => setTrashOpen(true)}
+          onOpenTrash={() => setTrashOpen(open => !open)}
+          trashOpen={trashOpen}
           query={searchQuery}
           onQueryChange={changeSearchQuery}
           onSearchInputFocus={clearEditorNavigation}
@@ -5666,7 +5669,7 @@ export function DesktopApp({
           onEditDocumentTitle={openManualTitle}
           onMoveDocument={(documentId, folderId) => void moveLibraryDocument(documentId, folderId)}
           onTrashDocument={(documentId) => void moveLibraryDocumentToTrash(documentId)}
-          onOrganizeDocument={openDocumentInfo}
+          onOrganizeDocument={organizeDocument}
           onQueueDocuments={openAiQueueForDocuments}
           onExportDocuments={(documentIds) => void exportLibraryDocuments(documentIds)}
           onExportScope={(scope) => void exportLibraryScope(scope)}
@@ -5718,6 +5721,7 @@ export function DesktopApp({
       {trashOpen && (
         <TrashPage
           documents={trashedDocuments}
+          imageAssets={imageAssets}
           folderPath={id => documentFolderNames(id, folders).join(" / ") || ROOT_FOLDER_LABEL}
           restoringId={restoringTrashId}
           deletingId={deletingTrashId}
@@ -5756,8 +5760,8 @@ export function DesktopApp({
           {sidebarHidden && !quickIdeaMode && <div className="toolbar-shortcuts">
             <button type="button" className="icon-button" aria-label="新建文档" title={`新建文档（${shortcutPreferences.newDocument}）`}
               onClick={() => void quickCapture()}><Icon name="plus" size={18} /></button>
-            <button type="button" className="icon-button" aria-label="搜索资料库" title={`搜索资料库（${shortcutPreferences.focusSearch}）`}
-              onClick={() => { setSidebarHidden(false); window.dispatchEvent(new Event("thoughtrail:focus-search")); }}><Icon name="search" size={17} /></button>
+            <button type="button" className="icon-button" aria-label="搜索" title={`搜索（${shortcutPreferences.commandPalette}）`}
+              onClick={() => setPaletteOpen(true)}><Icon name="search" size={17} /></button>
           </div>}
           {viewMode === "flow" && !quickPair ? (
             <FlowRangeTitle
@@ -5960,7 +5964,7 @@ export function DesktopApp({
             {activeDocument && documentLeases.ready ? (
               <SingleDocumentView
                 onOpenHistory={() => void openHistory(activeDocument.id)}
-                onOrganize={openToolbarOrganize}
+                onOrganize={() => openDocumentInfo(activeDocument.id)}
                 onSaveTags={tags => saveDocumentTags(activeDocument.id, tags)}
                 knownTags={knownTags}
                 related={pageRelations?.id === activeDocument.id ? pageRelations.list.filter(relation => relation.relatedStatus !== "trashed").map(relation => ({
@@ -5974,9 +5978,7 @@ export function DesktopApp({
                 temporaryDraftIndicator={temporaryDraftIndicator}
                 temporaryDraftPath={temporaryDraftPath}
                 folderTrail={documentTrail}
-                onLocate={() => {
-                  void openFlow(activeDocument.folderId);
-                }}
+                onLocate={() => locateInSidebar(activeDocument.id)}
                 alwaysShowDocumentPath={editorDisplayPreferences.alwaysShowDocumentPath}
                 aiStatusText={singleViewAiStatusText}
                 revealRequest={editorRevealRequest}
@@ -6447,6 +6449,7 @@ export function DesktopApp({
           anchor={infoAnchor}
           folderName={id => folders.find(folder => folder.id === id)?.name}
           showTitle={organizeTargetId !== activeDocumentId}
+          showTags={organizeTargetId !== activeDocumentId || quickPage}
           saving={organizeSaving}
           error={organizeError}
           relations={documentRelations}

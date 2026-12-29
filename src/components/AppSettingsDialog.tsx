@@ -297,7 +297,7 @@ export function AppSettingsDialog({
                             )}
                             {onCreateLibrary && (
                               <button type="button" disabled={libraryRenameBusy} onClick={onCreateLibrary}>
-                                新建文档库…
+                                新建想法库…
                               </button>
                             )}
                           </div>

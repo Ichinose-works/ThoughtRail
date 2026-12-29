@@ -28,7 +28,7 @@ interface Entry {
   run: () => void;
 }
 
-const LIMIT = 10, BODY_LIMIT = 3;
+const LIMIT = 12, BODY_LIMIT = 6;
 const plain = (text: string) => text.normalize("NFKC").toLocaleLowerCase();
 
 /** Lower is closer: the start of a name, then anywhere in it; words may be typed in any order. */
@@ -46,7 +46,7 @@ function marked(text: string, terms: readonly string[]) {
   return <>{text.slice(0, at)}<mark>{text.slice(at, at + term.length)}</mark>{text.slice(at + term.length)}</>;
 }
 
-/** One field for going somewhere or doing something. */
+/** The one place to look for something: a draft by name or by its words, a folder, or a command. */
 export function CommandPalette({ documents, folders, recentIds, openId, commands, showDraftTitles, onOpenDocument, onOpenFolder, onSearchLibrary, onClose }: {
   documents: readonly ThoughtDocument[];
   folders: ThoughtFolder[];
@@ -113,7 +113,7 @@ export function CommandPalette({ documents, folders, recentIds, openId, commands
     // Names first; the few passages keep their place below however many names match.
     const named = ranked.filter(item => !item.entry.group).sort((a, b) => a.score - b.score).slice(0, LIMIT - bodies);
     return [...named, ...ranked.filter(item => item.entry.group)].map(item => item.entry)
-      .concat({ key: "search", icon: "search", label: "在目录里看全部结果", group: "", run: () => onSearchLibrary(settled.trim()) });
+      .concat({ key: "search", icon: "search", label: "在左栏列出全部结果", group: "", run: () => onSearchLibrary(settled.trim()) });
   }, [settled, documents, folders, recentIds, openId, commands, displayTitle, showDraftTitles]);
   const terms = plain(settled).split(/\s+/u).filter(Boolean);
   const index = Math.min(selected, entries.length - 1);
@@ -122,9 +122,9 @@ export function CommandPalette({ documents, folders, recentIds, openId, commands
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" }); }, [index]);
 
   return <div className="palette-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section ref={root} className="palette" role="dialog" aria-modal="true" aria-label="前往或执行">
+    <section ref={root} className="palette" role="dialog" aria-modal="true" aria-label="搜索">
       <label className="palette__field"><Icon name="search" size={18} />
-        <input autoFocus value={query} placeholder="文档、文件夹或命令" aria-label="前往或执行" autoComplete="off" spellCheck={false}
+        <input autoFocus value={query} placeholder="搜索文档、文件夹和命令" aria-label="搜索" autoComplete="off" spellCheck={false}
           role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={entries[index] && `palette-${index}`}
           onChange={event => { setQuery(event.target.value); setSelected(0); }}
           onKeyDown={event => {
@@ -138,7 +138,7 @@ export function CommandPalette({ documents, folders, recentIds, openId, commands
         {entries.map((entry, position) => <Fragment key={entry.key}>
           {entry.group !== undefined && entry.group !== entries[position - 1]?.group && <div role="presentation" className="palette__group">{entry.group}</div>}
           <div id={`palette-${position}`} role="option" aria-selected={position === index}
-          className="palette__item" onMouseMove={() => { if (position !== index) setSelected(position); }} onClick={() => choose(entry)}>
+          className={`palette__item${entry.key === "search" ? " palette__item--all" : ""}`} onMouseMove={() => { if (position !== index) setSelected(position); }} onClick={() => choose(entry)}>
           <Icon name={entry.icon} />
           <span className="palette__name">{marked(entry.label, terms)}
             {entry.snippet && <small><HighlightedSnippet match={entry.snippet} /></small>}</span>

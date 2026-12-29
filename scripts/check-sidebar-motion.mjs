@@ -71,8 +71,6 @@ try {
   checkTransition(await motion(".sidebar-tree", '[data-reorder-id="child"] button'), "ordinary child");
   // One list at a time: open each before watching it move.
   const list = async name => { await page.getByRole("tab", { name, exact: true }).click(); await settled(); };
-  await list("最近");
-  checkTransition(await motion(".sidebar-recent", '.sidebar-recent > button'), "recent");
   await list("总集");
   checkTransition(await motion(".sidebar-aggregate-tree", '.sidebar-tree__folder--aggregate-root > button'), "aggregate root");
   checkTransition(await motion(".sidebar-aggregate-tree", '.sidebar-tree__folder--aggregate-root > button'), "aggregate root again");
@@ -82,7 +80,7 @@ try {
   checkTransition(await motion(".tag-filter-entry", '.tag-filter-entry > button'), "tag");
   await list("目录");
   for (const [selector, menu] of [
-    ['.sidebar-recent', '折叠最近修改列表'], ['.sidebar-library', '折叠所有文件夹'],
+    ['.sidebar-library', '折叠所有文件夹'],
     ['.sidebar-aggregate-tree', '折叠总集及全部子文件夹'], ['.tag-filter-list', '折叠所有标签']
   ]) {
     const before = await snapshot();

@@ -31,7 +31,6 @@ it("edits only the clicked sidebar occurrence; failure retains draft and Escape 
       activeFolderId="inbox" activeDocumentId={doc.id} previewGuideHeld={false} onFolderChange={navigate} onPreview={navigate} onPin={navigate} onPeek={navigate} onEditDocumentTitle={navigate} />;
   }
   await act(async () => root.render(<Probe />));
-  await click(host.querySelector<HTMLButtonElement>(".sidebar-recent > button")!);
   navigate.mockClear();
   const row = host.querySelector<HTMLElement>('.sidebar-recent [data-reorder-kind="document"]')!;
   await menu(row, "重命名");
@@ -59,7 +58,6 @@ it("prefills the displayed proposal and only promotes an edited, saved name", as
       onFolderChange={vi.fn()} onPreview={vi.fn()} onPin={vi.fn()} onPeek={vi.fn()} onEditDocumentTitle={vi.fn()} />;
   }
   await act(async () => root.render(<Probe />));
-  await click(host.querySelector<HTMLButtonElement>(".sidebar-recent > button")!);
   const row = host.querySelector<HTMLElement>(".sidebar-recent .document-row")!;
   expect(row.querySelector(".document-row__title-text")?.textContent).toBe("窗外的雨");
   const edit = async () => {

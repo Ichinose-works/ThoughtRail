@@ -11,7 +11,6 @@ it.each(["single","tabs","flow"])("explicit opens once in %s with ordinary click
  const host=document.createElement("div");host.className="app-shell";document.body.append(host);root=createRoot(host);
  const doc={...buildMockDocuments(1)[0],folderId:"inbox"}; const preview=vi.fn(),pin=vi.fn(),select=vi.fn(),peek=vi.fn(),create=vi.fn();
  await act(async()=>root.render(<Sidebar documents={[doc]} folders={[{id:"inbox",name:"未整理",rank:"a0",parentId:null,accent:"#888",sortMode:"manual"}]} activeFolderId="inbox" activeDocumentId={doc.id} previewGuideHeld={false} multiTabEnabled={mode==="tabs"} flowMode={mode==="flow"} singleClickOpens={false} onFolderChange={()=>{}} onPreview={preview} onPin={pin} onPeek={peek} onToggleDocumentSelection={select} onCreateDocumentInFolder={create}/>));
- await act(async()=>host.querySelector<HTMLButtonElement>(".sidebar-recent > button")!.click());
  const row=host.querySelector<HTMLElement>('.sidebar-recent .document-row')!;
  const click=async(options:MouseEventInit)=>act(async()=>{row.querySelector(".document-row__main")!.dispatchEvent(new MouseEvent("click",{bubbles:true,...options}));});
  await click({});expect(preview).not.toHaveBeenCalled();expect(select).not.toHaveBeenCalled();

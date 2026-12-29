@@ -368,8 +368,6 @@ it("creates from the formal scope even while another folder's document is tempor
   Object.assign(p.values, { createDraft: create });
   await p.render();
   // The recent list exposes documents from both ordinary folders.
-  const recent = [...host.querySelectorAll("button")].find(button => button.textContent?.startsWith("最近 7 天"))!;
-  await p.event(recent, "click");
   await p.key("Alt", { altKey: true });
   await p.event(p.row("b"), "mouseover", { altKey: true });
   await p.event(host.querySelector('[aria-label="新建文档"]')!, "click");

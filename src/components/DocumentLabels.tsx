@@ -5,9 +5,13 @@ import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { Icon } from "./Icon";
 import { addTags, TagField, tagProblem } from "./TagField";
 
+const EDIT_TAGS = "thoughtrail:edit-tags";
+/** Opens the tag editor on the line above a title. False when that document has no such line on screen. */
+export const editTagsInPlace = (documentId: string) => !window.dispatchEvent(new CustomEvent(EDIT_TAGS, { detail: documentId, cancelable: true }));
+
 /** The quiet line beside a title. Each part opens what it describes; tags are edited where they stand. */
 export function DocumentLabels({ document, className = "document-meta", folderTrail, onLocate, onOpenHistory, onOrganize, onOpenAlone, onSaveTags, knownTags = [], related, wordCount, labelsHidden = false }: {
-  document: Pick<ThoughtDocument, "updatedAt" | "displayModifiedAt" | "updatedLabel" | "kind" | "seriesName" | "tags" | "isDraft">;
+  document: Pick<ThoughtDocument, "id" | "updatedAt" | "displayModifiedAt" | "updatedLabel" | "kind" | "seriesName" | "tags" | "isDraft">;
   className?: string;
   /** Folder names from the library root down to this document. */
   folderTrail?: readonly string[];
@@ -25,15 +29,23 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
 }) {
   const [editing, setEditing] = useState(false);
   const editable = !!onSaveTags && !document.isDraft && !labelsHidden;
-  const kind = labelsHidden ? "" : [document.kind !== "未分类" && document.kind, document.seriesName].filter(Boolean).join("  ");
+  // Commands elsewhere edit the tags here, where they stand, rather than in a second editor.
+  useEffect(() => {
+    if (!editable) return;
+    const edit = (event: Event) => { if ((event as CustomEvent<string>).detail === document.id) { event.preventDefault(); setEditing(true); } };
+    window.addEventListener(EDIT_TAGS, edit);
+    return () => window.removeEventListener(EDIT_TAGS, edit);
+  }, [editable, document.id]);
+  const type = !labelsHidden && document.kind !== "未分类" && document.kind, series = !labelsHidden && document.seriesName;
+  const kind = !!type || !!series, kindText = <>{type}{series && <>{type && " "}系列 <span>{series}</span></>}</>;
   const tags = labelsHidden ? [] : document.tags;
   return <div className={`${className}${kind || tags.length ? " has-labels" : ""}${editing ? " is-editing" : ""}`}>
-    {folderTrail?.length ? <button type="button" className="document-location" title={`${folderTrail.join(" › ")}\n把这个文件夹连成一页`}
+    {folderTrail?.length ? <button type="button" className="document-location" title={`${folderTrail.join(" › ")}\n在目录里找到它`}
       onClick={onLocate}>{folderTrail.at(-1)}</button> : null}
     {wordCount !== undefined && <span>{wordCount.toLocaleString()} 字</span>}
     {onOpenHistory && !document.isDraft ? <button type="button" className="document-time" aria-label="历史" title="看历史" onClick={onOpenHistory}><DocumentModifiedTime document={document} /></button>
       : <DocumentModifiedTime document={document} />}
-    {kind && (onOrganize ? <button type="button" className="document-labels" title="系列、类型与关系" onClick={onOrganize}>{kind}</button> : <span>{kind}</span>)}
+    {kind && (onOrganize ? <button type="button" className="document-labels" title="系列、类型与关系" onClick={onOrganize}>{kindText}</button> : <span>{kindText}</span>)}
     {editing && onSaveTags ? <TagEditor tags={tags} known={knownTags} onSave={onSaveTags} onClose={() => setEditing(false)} onMore={onOrganize} />
       : editable ? <button type="button" className="document-tags" aria-label={tags.length ? "编辑标签" : "添加标签"} title={tags.length ? "编辑标签" : "添加标签"} onClick={() => setEditing(true)}>
         {tags.length ? tags.map(tag => <span key={tag}>#{tag}</span>) : <Icon name="tag" size={13} />}</button>

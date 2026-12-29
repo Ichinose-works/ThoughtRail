@@ -2,12 +2,12 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DocumentLabels } from "./DocumentLabels";
+import { DocumentLabels, editTagsInPlace } from "./DocumentLabels";
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.body.appendChild(document.createElement("div")); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-const doc = { updatedLabel: "今天", kind: "未分类", tags: ["列车"], isDraft: false };
+const doc = { id: "a", updatedLabel: "今天", kind: "未分类", tags: ["列车"], isDraft: false };
 const save = vi.fn(async (_tags: string[]) => true), organize = vi.fn();
 const mount = (extra: Partial<Parameters<typeof DocumentLabels>[0]> = {}) => act(async () => root.render(
   <DocumentLabels document={doc} onOrganize={organize} onSaveTags={save} knownTags={["夜班", "列车", "夜航"]} {...extra} />));
@@ -45,6 +45,15 @@ it("keeps a half-typed tag when the writer clicks elsewhere or the draft is swit
   save.mockResolvedValue(false);
   await mount(); await act(async () => button("编辑标签").click()); await type("失败"); await press("Escape");
   expect(input()).not.toBeNull();
+});
+
+it("opens for a command elsewhere, but only for the draft it shows", async () => {
+  await mount();
+  let taken = true;
+  await act(async () => { taken = editTagsInPlace("b"); });
+  expect([taken, !!input()]).toEqual([false, false]);
+  await act(async () => { taken = editTagsInPlace("a"); });
+  expect([taken, !!input()]).toEqual([true, true]);
 });
 
 it("saves the tags before opening series and relations", async () => {

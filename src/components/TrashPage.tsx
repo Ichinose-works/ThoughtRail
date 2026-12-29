@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { useEscapeKey } from "../hooks/useEscapeKey";
-import type { ThoughtDocument } from "../types";
+import type { ImageAsset, ThoughtDocument } from "../types";
 import { ask } from "./AskDialog";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { Icon } from "./Icon";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
-import { readable } from "./SearchOccurrences";
+import { PageText } from "./PageText";
 
 interface TrashPageProps {
   documents: ThoughtDocument[];
+  imageAssets?: readonly ImageAsset[];
   /** Where a document was, and will return to. */
   folderPath: (folderId: string) => string;
   restoringId: string | null;
@@ -21,8 +22,10 @@ interface TrashPageProps {
   onPermanentlyDelete: (documentIds: string[]) => void;
 }
 
+const NO_ASSETS: readonly ImageAsset[] = [];
+
 /** What was thrown away, read in full before it comes back or goes for good. */
-export function TrashPage({ documents, folderPath, restoringId, deletingId, error, notice, onClose, onRestore, onPermanentlyDelete }: TrashPageProps) {
+export function TrashPage({ documents, imageAssets = NO_ASSETS, folderPath, restoringId, deletingId, error, notice, onClose, onRestore, onPermanentlyDelete }: TrashPageProps) {
   const displayTitle = useDocumentTitleDisplay();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // More than one is only ever chosen to be deleted together.
@@ -65,8 +68,8 @@ export function TrashPage({ documents, folderPath, restoringId, deletingId, erro
       <strong>回收站</strong>
       <span className="toolbar-spacer" />
       <OperationNotice notice={notice} className="trash-page__notice" />
-      {documents.length > 0 && <button type="button" className="text-action is-danger" disabled={busy}
-        onClick={() => void confirmDelete(chosen.length ? chosen : documents)}>{chosen.length ? `彻底删除 ${chosen.length} 篇…` : "清空…"}</button>}
+      {chosen.length > 0 && <button type="button" className="text-action is-danger" disabled={busy}
+        onClick={() => void confirmDelete(chosen)}>彻底删除 {chosen.length} 篇…</button>}
       {shown && !chosen.length && <>
         <button type="button" className="text-action is-danger" disabled={busy} onClick={() => void confirmDelete([shown])}>彻底删除…</button>
         <button type="button" className="primary-dialog-action" disabled={busy} onClick={() => onRestore(shown.id)}>{restoringId ? "正在恢复…" : "恢复"}</button>
@@ -74,6 +77,9 @@ export function TrashPage({ documents, folderPath, restoringId, deletingId, erro
     </header>
     {error && <div className="dialog-message is-error" role="alert">{error}</div>}
     {!shown ? <div className="history-view__empty">回收站是空的</div> : <div className="history-view__body">
+      <div className="trash-page__side">
+      <div className="trash-page__count"><span>{documents.length} 篇</span>
+        <button type="button" className="text-action" disabled={busy} onClick={() => void confirmDelete(documents)}>清空…</button></div>
       <div ref={list} className="history-view__list" role="listbox" aria-label="回收站里的文档" aria-multiselectable="true" tabIndex={0}
         aria-activedescendant={`trash-${shown.id}`}
         onKeyDown={event => {
@@ -87,10 +93,11 @@ export function TrashPage({ documents, folderPath, restoringId, deletingId, erro
           <strong>{displayTitle(item)}</strong><small>{folderPath(item.folderId).split(" / ").at(-1)} · <DocumentModifiedTime document={item} /></small>
         </div>)}
       </div>
+      </div>
       <div className="history-view__page" tabIndex={0} aria-label="这篇的内容">
         <article className="history-page"><h1>{displayTitle(shown)}</h1>
           <p className="history-page__changes">会回到「{folderPath(shown.folderId)}」</p>
-          <div className="history-page__text">{shown.body.trim() ? readable(shown.body) : "空白文档"}</div></article>
+          <div className="history-page__text">{shown.body.trim() ? <PageText body={shown.body} assets={imageAssets} /> : "空白文档"}</div></article>
       </div>
     </div>}
   </section>;

@@ -15,6 +15,8 @@ export interface DocumentInfoPanelProps {
   /** Names a document's folder, to tell drafts with the same title apart. */
   folderName?: (folderId: string) => string | undefined;
   showTitle?: boolean;
+  /** Left out where the line above the title already edits them. */
+  showTags?: boolean;
   saving: boolean;
   error: string | null;
   relations: DocumentRelation[];
@@ -31,7 +33,7 @@ export interface DocumentInfoPanelProps {
 }
 
 /** Tags, series, type and relations, edited beside the title. Closing keeps the changes. */
-export function DocumentInfoPanel({ document: doc, documents, anchor, folderName, showTitle = false, saving, error, relations, relationsLoading, relationsBusy, relationsError,
+export function DocumentInfoPanel({ document: doc, documents, anchor, folderName, showTitle = false, showTags = true, saving, error, relations, relationsLoading, relationsBusy, relationsError,
   onSave, onCreateRelation, onRemoveRelation, onOpenDocument, onOpenTrash, onClose }: DocumentInfoPanelProps) {
   const displayTitle = useDocumentTitleDisplay();
   const [tags, setTags] = useState<string[]>(doc.tags);
@@ -64,7 +66,7 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
   }, [anchor]);
   useEffect(() => {
     origin.current = document.activeElement;
-    tagInput.current?.focus({ preventScroll: true });
+    (tagInput.current ?? panel.current?.querySelector("input"))?.focus({ preventScroll: true });
     return () => { if (origin.current instanceof HTMLElement && origin.current.isConnected) origin.current.focus({ preventScroll: true }); };
   }, []);
 
@@ -96,11 +98,11 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
       style={position ?? { opacity: 0 }}
       >
       {showTitle && <h2>{displayTitle(doc)}</h2>}
-      <div className="info-row info-row--tags">
+      {showTags && <div className="info-row info-row--tags">
         <label htmlFor="info-tags">标签</label>
         <TagField id="info-tags" tags={tags} text={tagText} known={known} disabled={saving} onTags={setTags} onText={setTagText}
           onEmptyEnter={() => leave()} inputRef={tagInput} />
-      </div>
+      </div>}
       <div className="info-row">
         <label htmlFor="info-series">系列</label>
         <input id="info-series" value={series} maxLength={80} disabled={saving} placeholder="无" onChange={event => setSeries(event.target.value)} />

@@ -232,7 +232,7 @@ it("leaves recent documents as ordinary links when searching a different folder"
   expect(view.onPreview).toHaveBeenCalledExactlyOnceWith(otherDocument.id, undefined);
 
   await view.render({ activeFolderId: RECENT_FOLDER_ID });
-  expect(row.querySelector("mark")?.textContent).toBe("仅在另一个目录");
+  expect(query(view.container, '.sidebar-recent [data-reorder-id="document-0"]').querySelector("mark")?.textContent).toBe("仅在另一个目录");
 });
 
 it("flat library search preserves expansion and scroll, deduplicates results and shows ordinary paths", async () => {
@@ -642,28 +642,39 @@ describe("library sidebar recovery and window-local expansion", () => {
 });
 
 describe("mounted sidebar interactions", () => {
-  it("only folds while one draft fills the page; in a flow the first click reads the place and the next folds it", async () => {
+  it("folds on a click in every view and opens the place as one page only from its own button", async () => {
     const onFolderChange = vi.fn(), onOpenFlow = vi.fn();
     const a = await mount({ onFolderChange, onOpenFlow });
-    const recent = () => query(a.container, ".sidebar-recent > button");
-    await click(recent());
-    expect(recent().getAttribute("aria-expanded")).toBe("true");
-    expect(a.container.querySelector(".sidebar-recent .sidebar-filter-results")).not.toBeNull();
-    await click(recent());
-    expect(a.container.querySelector(".sidebar-recent .sidebar-filter-results")).toBeNull();
+    const entry = () => query(a.container, ".tag-filter-entry"), row = () => query(entry(), ".folder-row");
+    for (const flowMode of [false, true]) {
+      await a.render({ flowMode });
+      await click(row());
+      expect([row().getAttribute("aria-expanded"), !!entry().querySelector(".sidebar-filter-results")]).toEqual(["true", true]);
+      await click(row());
+      expect([row().getAttribute("aria-expanded"), !!entry().querySelector(".sidebar-filter-results")]).toEqual(["false", false]);
+    }
     expect(onFolderChange).not.toHaveBeenCalled();
-    await click(query(a.container, '.sidebar-recent .folder-row__flow'));
-    expect(onOpenFlow).toHaveBeenCalledExactlyOnceWith("recent");
-
-    await a.render({ flowMode: true });
-    await click(recent());
-    expect(onFolderChange).toHaveBeenCalledExactlyOnceWith("recent");
-    expect(recent().getAttribute("aria-expanded")).toBe("true");
-    await a.render({ activeFolderId: "recent" });
-    await click(recent());
-    expect(recent().getAttribute("aria-expanded")).toBe("false");
-    expect(onFolderChange).toHaveBeenCalledTimes(1);
+    await click(query(entry(), ".folder-row__flow"));
+    expect(onOpenFlow).toHaveBeenCalledExactlyOnceWith(tag);
     expect(a.onPreview).not.toHaveBeenCalled();
+  });
+
+  it("walks the rows with the arrow keys and folds with left and right", async () => {
+    const a = await mount({ onOpenFlow: vi.fn() });
+    await click(a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')[1]);
+    const rows = () => [...a.container.querySelectorAll<HTMLElement>(".sidebar-recent .document-row__main")];
+    const key = (name: string) => act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })); });
+    rows()[0].focus();
+    await key("ArrowDown"); expect(document.activeElement).toBe(rows()[1]);
+    await key("ArrowUp"); await key("ArrowUp"); expect(document.activeElement).toBe(rows()[0]);
+    await click(a.container.querySelectorAll<HTMLElement>('.sidebar-sections [role="tab"]')[3]);
+    const row = query(a.container, ".tag-filter-row"); row.focus();
+    await key("ArrowRight"); expect(row.getAttribute("aria-expanded")).toBe("true");
+    await key("ArrowRight"); expect(document.activeElement?.className).toBe("document-row__main");
+    row.focus(); await key("ArrowLeft"); expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(a.onPreview).not.toHaveBeenCalled();
+    const tab = () => a.container.querySelector<HTMLElement>('.sidebar-sections [aria-selected="true"]')!;
+    tab().focus(); await key("ArrowLeft"); expect([tab().textContent, document.activeElement]).toEqual(["总集", tab()]);
   });
 
   it("restores every expansion type after loading and a real StrictMode remount, and survives hiding", async () => {
@@ -681,14 +692,11 @@ describe("mounted sidebar interactions", () => {
     persistSidebarExpansion(LIBRARY_A, collapsed);
     const c = await mount({ expansionSession: new SidebarExpansionSession(LIBRARY_A), activeFolderId: "aggregate:aggregate-folder" }, true);
     expect(query(c.container, '.sidebar-tree__folder--aggregate-root button').getAttribute('aria-expanded')).toBe('false');
-    expect(query(c.container, '.sidebar-recent > button').getAttribute('aria-expanded')).toBe('false');
   });
 
   it.each([
     [".sidebar__fixed-header", "折叠侧栏全部列表"],
     [".sidebar-primary-actions", "折叠侧栏全部列表"],
-    [".sidebar-recent", "折叠最近修改列表"],
-    [".sidebar-recent .sidebar-filter-results", "折叠最近修改列表"],
     [".sidebar-library", "折叠所有文件夹"],
     [".sidebar-tree", "折叠所有文件夹"],
     [".sidebar-aggregate-tree", "折叠总集及全部子文件夹"],
@@ -702,14 +710,11 @@ describe("mounted sidebar interactions", () => {
     expect(event.defaultPrevented).toBe(true);
     const menu = query(a.container, '[role="menu"]');
     const items = [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-    expect(items.map(item => item.textContent)).toEqual(label === "折叠最近修改列表" ? ["折叠所有文件夹", label] : [label]);
+    expect(items.map(item => item.textContent)).toEqual([label]);
     await click(items.find(item => item.textContent === label)!);
     const result = store.getSnapshot()!;
     if (label === "折叠侧栏全部列表") {
       expect(result).toEqual(collapsed);
-    } else if (label === "折叠最近修改列表") {
-      expect(result).toEqual({ ...expanded, recent: false,
-        documentGroups: expanded.documentGroups.filter((id) => id !== "__recent__") });
     } else if (label === "折叠所有文件夹") {
       expect(result.folders).toEqual(["inbox"]); expect(result.aggregateRoot).toBe(true); expect(result.tags).toEqual([tag]);
       expect(result.documentGroups).toContain("__recent__");
@@ -731,7 +736,7 @@ describe("mounted sidebar interactions", () => {
     await rightClick(query(a.container, '.tag-filter-row'));
     expect(a.container.querySelector('.sidebar-context-menu--region')).toBeNull();
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    const search = query(a.container, '[aria-label="搜索资料库"]');
+    const search = query(a.container, '.sidebar-primary-actions__search');
     expect((await rightClick(search)).defaultPrevented).toBe(false);
     await click(search);
     expect((await rightClick(query(a.container, 'input'))).defaultPrevented).toBe(false);
@@ -759,19 +764,19 @@ describe("mounted sidebar interactions", () => {
     expect(tabs().map(tab => tab.textContent)).toEqual(["目录", "最近"]);
   });
 
-  it.each(["recent", "all"])("keeps %s collapse local, preserves navigation, and restores it after closing", async (region) => {
+  it("keeps collapsing everything local, preserves navigation, and restores it after closing", async () => {
     const aStore = session(); aStore.update(() => expanded);
     const bStore = session(); bStore.update(() => expanded);
     const onFolderChange = vi.fn();
     const a = await mount({ expansionSession: aStore, activeFolderId: "recent", onFolderChange });
     const b = await mount({ expansionSession: bStore, activeFolderId: "recent" });
-    await rightClick(query(a.container, region === "recent" ? ".sidebar-recent" : ".sidebar__fixed-header"));
+    await rightClick(query(a.container, ".sidebar__fixed-header"));
     expect(a.container.querySelectorAll('[role="menu"]')).toHaveLength(1);
-    await click([...a.container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === (region === "recent" ? "折叠最近修改列表" : "折叠侧栏全部列表"))!);
+    await click([...a.container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === "折叠侧栏全部列表")!);
     expect(onFolderChange).not.toHaveBeenCalled();
     expect(a.onPreview).not.toHaveBeenCalled();
-    expect(query(a.container, '.sidebar-recent > button').getAttribute('aria-expanded')).toBe('false');
-    expect(query(b.container, '.sidebar-recent > button').getAttribute('aria-expanded')).toBe('true');
+    expect(query(a.container, '.tag-filter-row').getAttribute('aria-expanded')).toBe('false');
+    expect(query(b.container, '.tag-filter-row').getAttribute('aria-expanded')).toBe('true');
     expect(bStore.getSnapshot()).toEqual(expanded);
     const saved = aStore.getSnapshot();
     await bStore.closeWindow(async () => { await b.close(); });
@@ -779,14 +784,21 @@ describe("mounted sidebar interactions", () => {
     const restored = session();
     expect(restored.getSnapshot()).toEqual(saved);
     const restarted = await mount({ expansionSession: restored, activeFolderId: 'recent' });
-    await click(query(restarted.container, '.sidebar-recent > button'));
-    expect(query(restarted.container, '.sidebar-recent > button').getAttribute('aria-expanded')).toBe('true');
-    expect(restarted.container.querySelector('.sidebar-recent .document-row')).not.toBeNull();
+    await click(query(restarted.container, '.tag-filter-row'));
+    expect(query(restarted.container, '.tag-filter-row').getAttribute('aria-expanded')).toBe('true');
+    expect(restarted.container.querySelector('.tag-filter-entry .document-row')).not.toBeNull();
+  });
+
+  it("offers the recent drafts as one page from their blank space", async () => {
+    const onOpenFlow = vi.fn(), a = await mount({ onOpenFlow });
+    await rightClick(query(a.container, ".sidebar-recent"));
+    const items = [...a.container.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map(item => item.textContent)).toEqual(["用一图流打开"]);
+    await click(items[0]); expect(onOpenFlow).toHaveBeenCalledExactlyOnceWith("recent");
   });
 
   it.each([
     [".sidebar__fixed-header", 44],
-    [".sidebar-recent", 44],
     [".tag-filter-list", 44],
     [".sidebar-recent .document-row", 260],
     ['.sidebar-tree [data-reorder-kind="folder"]', 180],

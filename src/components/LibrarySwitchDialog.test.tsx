@@ -71,7 +71,7 @@ describe("LibrarySwitchDialog", () => {
     expect(markup).toContain("切换只影响当前窗口");
     expect(markup).toContain("Ctrl+Shift+P");
     expect(markup).toContain("故事库");
-    expect(markup).toContain("新建文档库…");
+    expect(markup).toContain("新建想法库…");
     expect(markup).toContain("路径失效");
     expect(markup).toContain("重新定位「离线库」…");
     expect(markup).toContain("当前</span>");
@@ -174,7 +174,7 @@ describe("LibrarySwitchDialog", () => {
       />
     );
 
-    expect(markup).toContain('aria-label="确认新建文档库"');
+    expect(markup).toContain('aria-label="确认新建想法库"');
     expect(markup).toContain("第二资料库.idea-vault");
     expect(markup).toContain('value="第二资料库"');
     expect(markup).toContain("创建并切换");
