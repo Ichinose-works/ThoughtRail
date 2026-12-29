@@ -51,9 +51,9 @@ try {
   const receivedReading=await page.evaluate(()=>window.sideFixture.reading("side"));
   assert(Math.abs(receivedReading.position-reading.position)<=8, "侧稿首个可见正文行与原阅读位置应一致");
   await page.getByRole("button",{name:"侧稿更多",exact:true}).click();
-  await page.getByRole("menuitemcheckbox",{name:"快速记录",exact:true}).click();
+  await page.getByRole("menuitemcheckbox",{name:"专注",exact:true}).click();
   await page.waitForFunction(position => Math.abs(window.sideFixture.reading("side").position - position) <= 8,receivedReading.position);
-  await page.getByRole("button",{name:"返回标准视图",exact:true}).click();
+  await page.getByRole("button",{name:"退出专注",exact:true}).click();
   await page.waitForFunction(position => Math.abs(window.sideFixture.reading("side").position - position) <= 8,receivedReading.position);
   await page.getByRole("button",{name:"撤回整稿转移"}).click();
   await page.waitForFunction(()=>!document.querySelector(".side-draft-content")&&window.sideFixture.status("main").redo===1);
@@ -170,7 +170,7 @@ try {
   assert.equal(await primary.locator(".side-draft-panel .tab__close").count(),2);
   assert.equal(await primary.locator(".side-draft-panel .tab__pin").count(),0);
   await primary.getByRole("button",{name:"侧稿更多",exact:true}).click();
-  await primary.getByRole("menuitemcheckbox",{name:"快速记录",exact:true}).click();
+  await primary.getByRole("menuitemcheckbox",{name:"专注",exact:true}).click();
   assert.equal(await primary.locator(".side-draft-panel .single-view--quick").count(),1);
   assert.equal(await primary.locator(".workspace .single-view--quick").count(),0);
   assert.equal(await primary.locator(".side-draft-panel .document-title-row").count(),0);
@@ -188,7 +188,7 @@ try {
   await rename.fill("晚班提纲");
   await rename.press("Enter");
   await primary.getByRole("tab",{name:"晚班提纲",exact:true}).waitFor();
-  await primary.getByRole("button",{name:"返回标准视图",exact:true}).click();
+  await primary.getByRole("button",{name:"退出专注",exact:true}).click();
   await primary.getByRole("heading",{name:"晚班提纲"}).waitFor();
   assert.equal(await primary.locator(".side-draft-content").evaluate(el=>el.scrollTop),0);
   await primary.locator(".side-draft-content .cm-content").click();

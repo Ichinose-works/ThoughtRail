@@ -47,11 +47,12 @@ export function FloatingSearchPanel({ open, title, sideId, replaceExpanded, onRe
     const rect = panel.getBoundingClientRect();
     const viewport = { width: owner.innerWidth, height: owner.innerHeight };
     const preferred = next ?? positionRef.current ?? loadSearchPanelPosition(owner) ??
-      { left: viewport.width - rect.width - 24, top: 56 };
+      { left: viewport.width - rect.width - (panel.closest(".app-shell")?.querySelector(".overview-rail") ? 88 : 24), top: 56 };
     const clamped = clampSearchPanelPosition(preferred, rect, viewport);
     positionRef.current = clamped;
     setPosition((current) => current?.left === clamped.left && current.top === clamped.top ? current : clamped);
-    saveSearchPanelPosition(owner, clamped);
+    // Only a place the writer chose is worth keeping; the default suits each view.
+    if (next || loadSearchPanelPosition(owner)) saveSearchPanelPosition(owner, clamped);
   }
 
   useLayoutEffect(() => {

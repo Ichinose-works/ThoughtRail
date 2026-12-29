@@ -629,7 +629,7 @@ export function SideDraftPanel(props: Props) {
       <button ref={addButton} className="icon-button side-draft-new" type="button" title="新建侧稿" aria-label="新建侧稿"
         disabled={busy || !state} onClick={()=>run({kind:"create"})}><Icon name="plus" size={16} /></button>
       <div className="toolbar-spacer" />
-      {quick && <button type="button" className="icon-button single-view-toggle--return" aria-label="返回标准视图" title="返回标准视图"
+      {quick && <button type="button" className="icon-button single-view-toggle--return" aria-label="退出专注" title="退出专注"
         onClick={() => setQuickMode(false)}><Icon name="exitQuick" size={18} /></button>}
       <SideDraftArchiveMenu key={key} ready={!!state && !busy} current={side ?? null} archived={state?.archived ?? []}
         onCloseCurrent={closeTab} onDelete={requestDelete}
@@ -645,7 +645,7 @@ export function SideDraftPanel(props: Props) {
             more.setOpen(false);
           }}>历史</button>
           <button type="button" role="menuitemcheckbox" aria-checked={quick} onClick={() => { setQuickMode(!quick); more.setOpen(false); }}>
-            快速记录 {quick && <Icon name="check" size={14} />}</button>
+            专注 {quick && <Icon name="check" size={14} />}</button>
           {side && <SideDraftAiMenu scope={scope} side={side} renderMenu={more.open} />}
           <button type="button" role="menuitemcheckbox" disabled={!state || busy} aria-checked={state?.separators ?? false}
             onClick={()=>{
@@ -660,7 +660,7 @@ export function SideDraftPanel(props: Props) {
         <Icon name="collapseRight" size={16} />
       </button>
     </header>
-    {tabMenu && <ContextActionMenu label="侧稿标签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
+    {tabMenu && <ContextActionMenu label="侧稿页签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
       actions={[command("改名",()=>startRename(tabMenu.draft.id)),command("删除…",()=>requestDelete(tabMenu.draft,tabMenu.opener),{danger:true})]}/>}
     {deletion?.key === key && <SideDraftDeleteDialog draft={deletion.draft} onCancel={cancelDelete} onDelete={()=>{
       setDeletion(null);

@@ -68,7 +68,7 @@ describe("AppSettingsDialog", () => {
     const markup = render("other");
     expect(markup.match(/settings-section-row[^"]* has-warning/g)).toHaveLength(2);
     expect(markup).toContain("正在保存…");
-    expect(markup).toContain("多标签");
+    expect(markup).toContain("多页签");
     expect(markup).toContain('aria-label="关闭时删除空白新稿"');
     expect(markup).toContain("不进回收站");
     expect(markup).toContain('aria-label="返回设置首页"');

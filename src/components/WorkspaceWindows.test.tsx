@@ -77,12 +77,12 @@ it("opens on the current group and window, showing all live and parked windows o
 it("finds background tabs by their formal title or current proposal, including another library and parked windows", async () => {
   await render();
   await search("无标题");
-  expect([...host.querySelectorAll(".workspace-window-tabs button")].map(el => el.textContent)).toEqual(["共享草稿后台标签", "共享草稿活动标签", "共享草稿后台标签"]);
+  expect([...host.querySelectorAll(".workspace-window-tabs button")].map(el => el.textContent)).toEqual(["共享草稿后台页签", "共享草稿活动页签", "共享草稿后台页签"]);
   await search("共享");
-  await click(button("共享草稿后台标签"));
+  await click(button("共享草稿后台页签"));
   expect(action).toHaveBeenLastCalledWith({ action: "activate", windowId: "w1", documentId: "b" });
   expect(close).toHaveBeenCalledTimes(1);
-  await click(button("共享草稿后台标签", host.querySelector('article[aria-label$="已暂存"]')!));
+  await click(button("共享草稿后台页签", host.querySelector('article[aria-label$="已暂存"]')!));
   expect(action).toHaveBeenLastCalledWith({ action: "activate", windowId: "w3", documentId: "b" });
   await search("乙库");
   expect(host.querySelectorAll("article")).toHaveLength(1);

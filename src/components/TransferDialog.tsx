@@ -14,8 +14,10 @@ import { Icon } from "./Icon";
 
 interface TransferDialogProps {
   modelMenu?: TaskModelMenu;
-  targetFolderName: string;
-  folderImportParentName?: string | null;
+  /** Every folder that can take the import, in directory order; a folder import becomes a subfolder there. */
+  destinations: { id: string; name: string; depth: number }[];
+  destinationId: string;
+  onDestinationChange: (id: string) => void;
   allowDuplicates: boolean;
   busy: boolean;
   error: string | null;
@@ -79,8 +81,9 @@ function formatBytes(bytes: number): string {
 
 export function TransferDialog({
   modelMenu,
-  targetFolderName,
-  folderImportParentName = null,
+  destinations,
+  destinationId,
+  onDestinationChange,
   allowDuplicates,
   busy,
   error,
@@ -119,12 +122,14 @@ export function TransferDialog({
 
         <div className="import-sources">
           {([["page", "文本文件", "TXT、Markdown", onImportFiles],
-            ["folder", "文件夹", `连同子目录，${folderImportParentName ? `放进「${folderImportParentName}」` : "放在目录最外层"}`, onImportFolder],
+            ["folder", "文件夹", "连同子目录", onImportFolder],
             ["page", "Word 文档", "只取文字和标题", onImportDocx]] as const).map(([icon, name, detail, run]) =>
             <button type="button" key={name} disabled={busy} onClick={run}><Icon name={icon} size={20} /><strong>{name}</strong><span>{detail}</span><Icon name="chevronRight" size={14} /></button>)}
         </div>
         <div className="transfer-destination">
-          <span>导入到 <strong>{targetFolderName}</strong></span>
+          <label><span>导入到</span><select value={destinationId} disabled={busy} onChange={event => onDestinationChange(event.target.value)}>
+            {destinations.map(folder => <option key={folder.id} value={folder.id}>{"\u3000".repeat(folder.depth)}{folder.name}</option>)}
+          </select></label>
           <label className="transfer-duplicate-option">
             <input
               type="checkbox"

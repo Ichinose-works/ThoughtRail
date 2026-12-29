@@ -221,7 +221,7 @@ function ui(page) {
   const tree = page.getByRole('region', { name: '想法库文件树' });
   const search = page.getByRole('textbox', { name: '搜索想法', exact: true });
   const field = page.getByRole('combobox', { name: '搜索字段' });
-  const whole = page.getByRole('checkbox', { name: '全库', exact: true });
+  const whole = page.getByRole('combobox', { name: '搜索范围' });
   const scope = page.locator('.sidebar-search-scope');
   const results = page.getByRole('region', { name: '全库搜索结果' });
   const folder = id => tree.locator(`[data-reorder-id="${id}"] .folder-row`).first();
@@ -299,7 +299,7 @@ async function searchLong(page, controls) {
   assert.ok(max > 900, 'The opening and ending cannot already fit in one viewport');
   await open(proposal);
   await searchBody();
-  await whole.check();
+  await whole.selectOption('library');
   await search.fill(ending);
   await result(long).click();
   const last = await hitInViewport(page, ending, long);
@@ -314,17 +314,17 @@ async function searchLong(page, controls) {
   await body(long).press('Control+End');
   await readingPosition(page, max);
   await search.fill('');
-  await whole.uncheck();
+  await whole.selectOption('here');
   await search.press('Escape');
   await open(proposal);
   await searchBody();
-  await whole.check();
+  await whole.selectOption('library');
   await search.fill(opening);
   await result(long).click();
   const first = await hitInViewport(page, opening, long);
   await screenshot(page, 'long-opening-hit');
   await search.fill('');
-  await whole.uncheck();
+  await whole.selectOption('here');
   await search.press('Escape');
 
   const before = await leaveLongAtReadingPosition(page, controls);
@@ -343,7 +343,7 @@ async function searchScopes(page, controls, fixtureFolder) {
   await enterFolder('inbox');
   await searchBody();
   await scope.getByText('未整理', { exact: true }).waitFor();
-  assert.equal(await whole.isChecked(), false);
+  await whole.selectOption('here');
   await search.fill(localTerm);
   await row(purchase).getByText(localTerm, { exact: true }).waitFor();
   await row(proposal).waitFor({ state: 'hidden' });
@@ -356,14 +356,14 @@ async function searchScopes(page, controls, fixtureFolder) {
   await page.getByText('此范围内没有匹配文档', { exact: true }).waitFor();
   await button('搜全库').click();
   assert.equal(await search.inputValue(), ending);
-  assert.equal(await whole.isChecked(), true);
+  assert.equal(await whole.inputValue(), 'library');
   assert.equal(await search.evaluate(el => el === document.activeElement), true);
-  await scope.getByText('全库 · ' + name, { exact: true }).waitFor();
+  assert.ok((await scope.textContent()).includes('全库 · ' + name));
   await result(long).getByText(ending, { exact: true }).waitFor();
   await screenshot(page, 'whole-library-result');
   await search.fill(absent);
   await page.getByText('整个想法库中没有匹配文档', { exact: true }).waitFor();
-  await whole.uncheck();
+  await whole.selectOption('here');
   await enterFolder(fixtureFolder.id);
   await folder(fixtureFolder.id).click();
   assert.equal(await folder(fixtureFolder.id).getAttribute('aria-expanded'), 'false');
@@ -400,7 +400,7 @@ async function checkSearchScroll(page, controls, scrollFolder) {
   await settled(page);
   const before = await offset();
   await screenshot(page, 'sidebar-scroll-before-search');
-  await whole.check();
+  await whole.selectOption('library');
   const afterCheckingWhole = await offset();
   await search.fill(ending);
   await result(long).waitFor();
@@ -441,7 +441,7 @@ async function searchFlow(page, controls) {
   await search.fill(ending);
   await page.getByText('此范围内没有匹配文档', { exact: true }).waitFor();
   assert.equal(await flow.locator('.flow-card').count(), 0);
-  assert.equal(await whole.isChecked(), false);
+  await whole.selectOption('here');
   await screenshot(page, 'flow-local-zero');
   await page.evaluate(() => {
     const monitor = { frames: 0, loadingFrames: 0, blankFrames: 0, done: false };
@@ -496,7 +496,7 @@ async function searchFlow(page, controls) {
   await result(long).waitFor();
   await button('单篇').click();
   await search.fill('');
-  await whole.uncheck();
+  await whole.selectOption('here');
   await search.press('Escape');
   return { position, subsequentInputStayedInSearch: true };
 }

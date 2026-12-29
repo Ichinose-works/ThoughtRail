@@ -114,7 +114,7 @@ describe("AiSettingsDialog", () => {
     expect(markup).toContain('value="careful-polish:9b"');
     expect(markup).toContain("Windows 凭据管理器");
     expect(markup).toContain("已保存");
-    expect(markup).toContain("正文会发送给对应的服务商");
+    expect(markup).toContain("正文会发送给所选的服务商");
     expect(markup).toMatch(/value="minimal" selected=""/);
     expect(markup).toContain("突出人物和地点");
     expect(markup).toContain("保留短句节奏");

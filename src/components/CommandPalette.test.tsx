@@ -41,7 +41,7 @@ it("ranks names before other words and body text, and opens a body match where i
   const props = await mount();
   await type("历史"); expect(names().slice(0, 2)).toEqual(["历史课笔记", "历史"]);
   await type("分类"); expect(names()[0]).toBe("标签与关系");
-  await type("渡口"); expect(names()).toEqual(["渡口晚班", "渡口采写", "站台清早的渡口还没开闸", "在目录中搜索「渡口」"]);
+  await type("渡口"); expect(names()).toEqual(["渡口晚班", "渡口采写", "站台清早的渡口还没开闸", "在目录里看全部结果"]);
   await press("ArrowDown"); await press("ArrowDown"); await press("Enter");
   expect(props.onClose).toHaveBeenCalledOnce();
   expect(props.onOpenDocument).toHaveBeenCalledExactlyOnceWith("c", expect.objectContaining({ field: "body", documentStart: 3, documentEnd: 5 }));

@@ -331,7 +331,7 @@ it("appends ten concurrent creations in request order without replacing the prev
 it("checks just the current non-tab blank before flow and preserves the page on save or delete failure", async () => {
   const p = await navigationFixture({ multiTab: false, draft: true });
   vi.mocked(closeDocumentTab).mockClear();
-  const flowButton = () => host.querySelector('.view-switch [aria-label="一图流"]')!;
+  const flowButton = () => host.querySelector('.view-switch button:nth-child(2)')!;
   p.values.flushDocument = async () => false;
   await p.render(); await p.event(flowButton(), "click");
   expect(closeDocumentTab).not.toHaveBeenCalled();
@@ -350,7 +350,7 @@ it("checks just the current non-tab blank before flow and preserves the page on 
 it("does not run draft-close checks when a multi-tab window enters flow", async () => {
   const p = await navigationFixture({ draft: true });
   vi.mocked(closeDocumentTab).mockClear();
-  await p.event(host.querySelector('.view-switch [aria-label="一图流"]')!, "click");
+  await p.event(host.querySelector('.view-switch button:nth-child(2)')!, "click");
   expect(closeDocumentTab).not.toHaveBeenCalled();
   expect(host.querySelector("[data-flow]")).not.toBeNull();
 });

@@ -90,3 +90,38 @@ it("restores a removed relation in its original direction", async () => {
   await act(async () => button("撤销").click());
   expect(props.onCreateRelation).toHaveBeenCalledExactlyOnceWith("sequel_of", "b", true);
 });
+
+it("sits on the page beside a live text: a click elsewhere keeps the edits, and so does leaving another way", async () => {
+  const slot = document.body.appendChild(document.createElement("div")), elsewhere = document.body.appendChild(document.createElement("p"));
+  const field = () => slot.querySelector<HTMLInputElement>("#info-tags")!;
+  try {
+    const props = await mount({ slot });
+    expect(slot.querySelector("[aria-modal]")).toBeNull();
+    await type(field(), "渡口"); await press(field(), "Enter");
+    await act(async () => { slot.querySelector(".info-row")!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(props.onSave).not.toHaveBeenCalled();
+    await act(async () => { elsewhere.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(props.onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tags: ["列车", "渡口"] }));
+    expect(props.onClose).toHaveBeenCalledOnce();
+    await act(async () => root.render(null));
+    expect(props.onSave).toHaveBeenCalledOnce();
+
+    const next = await mount({ slot });
+    await type(field(), "夜航"); await act(async () => root.render(null));
+    expect(next.onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tags: ["列车", "夜航"] }));
+
+    const discarded = await mount({ slot, error: "没有保存" });
+    await type(field(), "不要"); await act(async () => [...slot.querySelectorAll("button")].find(item => item.textContent === "放弃更改")!.click());
+    await act(async () => root.render(null));
+    expect(discarded.onSave).not.toHaveBeenCalled();
+  } finally { slot.remove(); elsewhere.remove(); }
+});
+
+it("follows changes made elsewhere until something is edited here", async () => {
+  await mount();
+  await mount({ document: { ...current, tags: ["列车", "夜班"] } });
+  expect([...host.querySelectorAll(".info-tag")].map(item => item.textContent)).toEqual(["#列车", "#夜班"]);
+  await press(tagInput(), "Backspace");
+  await mount({ document: { ...current, tags: ["别处改的"] } });
+  expect([...host.querySelectorAll(".info-tag")].map(item => item.textContent)).toEqual(["#列车"]);
+});

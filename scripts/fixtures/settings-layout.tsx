@@ -25,6 +25,7 @@ function Fixture({ initial, theme }: { initial: AppSettingsSection | null; theme
   return <div style={themeCssVariables(themePreferences)}>
     <AppSettingsDialog activeSection={section} editorPreferences={preferences}
       writing={<WritingSettings preferences={preferences} onChange={setPreferences} />}
+      writingMore={<WritingSettings more preferences={preferences} onChange={setPreferences} />}
       backup={<BackupDialog embedded
         backups={Array.from({ length: 12 }, (_, i) => ({ id: String(i), kind: "migration" as const,
           createdAt: 1788652800000, documentCount: 10000, assetCount: 1000, sizeBytes: 5000000,

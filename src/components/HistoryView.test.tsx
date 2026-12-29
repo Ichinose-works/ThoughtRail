@@ -43,7 +43,7 @@ it("puts text, titles and labels on one timeline and shows exactly what each wou
 
   await act(async () => options()[3].click());
   expect(text(".history-page__labels")).toBe("资料  #夜班午夜列车  #列车");
-  await act(async () => button("恢复")!.click());
+  await act(async () => button("恢复标签")!.click());
   expect(calls.onRestoreOrganization).toHaveBeenCalledExactlyOnceWith("labels");
   expect(calls.onRestored).toHaveBeenCalledWith(expect.stringMatching(/^已恢复标签到 6月2日/));
   expect(calls.onClose).toHaveBeenCalledOnce();
@@ -53,12 +53,12 @@ it("puts text, titles and labels on one timeline and shows exactly what each wou
 it("passes the text it compared against, stays open on failure, and offers nothing for an identical version", async () => {
   const calls = { onClose: vi.fn(), onRestore: vi.fn(async () => false), onRestoreTitle: vi.fn(async () => true), onRestoreOrganization: vi.fn(async () => true) };
   await act(async () => root.render(<DocumentHistory {...base} {...calls} revisions={[base.revisions[0], revision("same", "当前正文", at - 120_000)]} titleRevisions={[]} organizationRevisions={[]} />));
-  await act(async () => button("恢复")!.click());
+  await act(async () => button("恢复这一版")!.click());
   expect(calls.onRestore).toHaveBeenCalledExactlyOnceWith("body", "当前正文");
   expect(calls.onClose).not.toHaveBeenCalled();
   await act(async () => { host.querySelector('[role="listbox"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
   expect(options()[1].getAttribute("aria-selected")).toBe("true");
-  expect(button("恢复")).toBeUndefined();
+  expect(button("恢复这一版")).toBeUndefined();
   expect(text(".history-view__same")).toBe("与当前相同");
   await act(async () => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
   expect(calls.onClose).toHaveBeenCalledOnce();

@@ -31,7 +31,7 @@ export function AboutSettings({ shortcuts, onBack }: { shortcuts: ShortcutPrefer
       {marking && <DiagnosticMarkDialog onClose={() => setMarking(false)} />}
       <details><summary>使用技巧</summary><ul className="about-help">
         <li>新建空稿可在关闭时自动清理。{shortcuts.retainDocument || "保留当前文档"} 可明确保留。</li>
-        <li>按住 {shortcuts.previewGuide || "预览引导键"} 悬停侧栏可临时看一篇，松开返回。多标签窗口双击条目即可固定。</li>
+        <li>按住 {shortcuts.previewGuide || "预览引导键"} 悬停侧栏可临时看一篇，松开返回。多页签窗口双击条目即可固定。</li>
         <li>正文焦点下撤销文字，侧栏焦点下撤销移动、命名或移入回收站。</li>
         <li>右键正文可在侧栏定位此篇。右键普通文件夹可列出可回收空稿，也可批量命名或拟定标题。</li>
         <li>{shortcuts.insertFold || "插入折叠块"} 包住选中行。</li>

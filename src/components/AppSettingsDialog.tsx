@@ -20,6 +20,7 @@ interface AppSettingsDialogProps {
   backup?: ReactNode;
   /** Editing preferences, shown among the writing ones. */
   writing?: ReactNode;
+  writingMore?: ReactNode;
   onPreferenceToggle?: (key: "collapseOnLocate" | "newWindowSidebarHidden" | "createOutsideResolved" | "autoDraftTitles" | "showDraftTitles") => void;
   warningNotices?: ReactNode;
   activeSection: AppSettingsSection | null;
@@ -55,7 +56,7 @@ interface AppSettingsDialogProps {
 }
 
 export function AppSettingsDialog({
-  warningNotices, onPreferenceToggle, librarySettingsTransfer, backup, writing,
+  warningNotices, onPreferenceToggle, librarySettingsTransfer, backup, writing, writingMore,
   activeSection,
   editorPreferences,
   themePreferences,
@@ -307,11 +308,13 @@ export function AppSettingsDialog({
                     )}
                     {!onOpenLibrarySwitcher && !onCreateLibrary && !onRenameLibrary && vaultSummary}
                   </SettingsGroup>
-                  <SettingsGroup title="库内约定">
-                    <FolderCreationSettings libraryId={libraryId} />
-                    {librarySettingsTransfer}
-                  </SettingsGroup>
                   {backup}
+                  <details className="settings-more"><summary>更多选项</summary>
+                    <SettingsGroup title="这个库的约定">
+                      <FolderCreationSettings libraryId={libraryId} />
+                      {librarySettingsTransfer}
+                    </SettingsGroup>
+                  </details>
                 </div>
               </section>
             )}
@@ -324,38 +327,41 @@ export function AppSettingsDialog({
                   <button type="button" className="dialog-close" aria-label="返回设置首页" onClick={() => onSectionChange(null)}><Icon name="chevronLeft" size={18} /></button>
                 </header>
                 <div className="settings-other-body">
-                  <SettingsGroup title="窗口与目录">
-                    <ToggleRow titleId="window-preferences-title" label="多标签" checked={editorPreferences.multiTabEnabled}
+                  <SettingsGroup title="打开与新建">
+                    <ToggleRow titleId="window-preferences-title" label="多页签" checked={editorPreferences.multiTabEnabled}
                       tip={multiTabBusy ? "正在保存…" : `关闭后每个窗口只留一篇，${shortcuts.newDocument || "新建"} 会另开窗口`}
                       disabled={multiTabBusy} onToggle={onToggleMultiTab} />
-                    <ToggleRow label="新窗口收起目录" checked={!!editorPreferences.newWindowSidebarHidden}
-                      onToggle={() => onPreferenceToggle?.("newWindowSidebarHidden")} />
                     <ToggleRow label="单击目录即打开文稿" checked={editorPreferences.sidebarSingleClickOpens !== false}
                       tip="关闭后改用双击打开；Ctrl+单击始终用来多选" onToggle={onToggleSidebarSingleClick} />
-                    <ToggleRow label="定位时折叠其他文件夹" checked={!!editorPreferences.collapseOnLocate}
-                      onToggle={() => onPreferenceToggle?.("collapseOnLocate")} />
-                    <ToggleRow label="底部显示完整路径" checked={editorPreferences.alwaysShowDocumentPath === true} onToggle={onToggleAlwaysDocumentPath} />
-                  </SettingsGroup>
-                  <SettingsGroup title="新建">
                     <ToggleRow label="关闭时删除空白新稿" checked={editorPreferences.autoDiscardClearedDrafts}
-                      hint="只限没写过、没改名也没整理过的新稿，不进回收站。" onToggle={onToggleAutoDiscardDrafts} />
-                    <ToggleRow label="标出还可能被清理的新稿" checked={editorPreferences.temporaryDraftIndicator !== false}
-                      tip="在标签、窗口标题和底部注明「临时」" onToggle={onToggleTemporaryDraftIndicator} />
-                    <ToggleRow label="在「已解决」里新建时放到上一层" checked={!!editorPreferences.createOutsideResolved}
-                      onToggle={() => onPreferenceToggle?.("createOutsideResolved")} />
+                      tip="只限没写过、没改名也没整理过的新稿，不进回收站" onToggle={onToggleAutoDiscardDrafts} />
                   </SettingsGroup>
                   {writing}
-                  <SettingsGroup title="拟题">
-                    <ToggleRow label="空闲时用本机模型给未命名的稿子拟题" checked={!!editorPreferences.autoDraftTitles}
-                      onToggle={() => onPreferenceToggle?.("autoDraftTitles")} />
-                    <ToggleRow label="未命名的稿子显示拟题" checked={!!editorPreferences.showDraftTitles}
-                      onToggle={() => onPreferenceToggle?.("showDraftTitles")} />
-                    <ToggleRow label="标出由 AI 写的标题" checked={editorPreferences.showAiTitleOrigin === true} onToggle={onToggleAiTitleOrigin} />
-                  </SettingsGroup>
-                  <SettingsGroup title="导出">
-                    <ToggleRow label="转换为通用 Markdown" checked={editorPreferences.convertMarkdownExtensions !== false}
-                      tip="下划线、绿色注释、分隔线和折叠块改写成其他软件能识别的写法；只影响导出的副本" onToggle={onToggleMarkdownConversion} />
-                  </SettingsGroup>
+                  <details className="settings-more"><summary>更多选项</summary>
+                    <SettingsGroup title="目录与窗口">
+                      <ToggleRow label="新窗口收起目录" checked={!!editorPreferences.newWindowSidebarHidden}
+                        onToggle={() => onPreferenceToggle?.("newWindowSidebarHidden")} />
+                      <ToggleRow label="定位时折叠其他文件夹" checked={!!editorPreferences.collapseOnLocate}
+                        onToggle={() => onPreferenceToggle?.("collapseOnLocate")} />
+                      <ToggleRow label="底部显示完整路径" checked={editorPreferences.alwaysShowDocumentPath === true} onToggle={onToggleAlwaysDocumentPath} />
+                      <ToggleRow label="在「已解决」里新建时放到上一层" checked={!!editorPreferences.createOutsideResolved}
+                        onToggle={() => onPreferenceToggle?.("createOutsideResolved")} />
+                      <ToggleRow label="标出还可能被清理的新稿" checked={editorPreferences.temporaryDraftIndicator !== false}
+                        tip="在页签、窗口标题和底部注明「临时」" onToggle={onToggleTemporaryDraftIndicator} />
+                    </SettingsGroup>
+                    {writingMore}
+                    <SettingsGroup title="拟题">
+                      <ToggleRow label="空闲时用本机模型给未命名的稿子拟题" checked={!!editorPreferences.autoDraftTitles}
+                        onToggle={() => onPreferenceToggle?.("autoDraftTitles")} />
+                      <ToggleRow label="未命名的稿子显示拟题" checked={!!editorPreferences.showDraftTitles}
+                        onToggle={() => onPreferenceToggle?.("showDraftTitles")} />
+                      <ToggleRow label="标出由 AI 写的标题" checked={editorPreferences.showAiTitleOrigin === true} onToggle={onToggleAiTitleOrigin} />
+                    </SettingsGroup>
+                    <SettingsGroup title="导出">
+                      <ToggleRow label="转换为通用 Markdown" checked={editorPreferences.convertMarkdownExtensions !== false}
+                        tip="下划线、绿色注释、分隔线和折叠块改写成其他软件能识别的写法；只影响导出的副本" onToggle={onToggleMarkdownConversion} />
+                    </SettingsGroup>
+                  </details>
                 </div>
               </section>
             )}

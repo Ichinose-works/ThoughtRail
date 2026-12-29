@@ -18,7 +18,9 @@ describe("TransferDialog", () => {
     const markup = renderToStaticMarkup(
       <TransferDialog
         {...handlers}
-        targetFolderName="故事片段"
+        destinations={[{ id: "target", name: "故事片段", depth: 0 }]}
+        destinationId="target"
+        onDestinationChange={vi.fn()}
         allowDuplicates={false}
         busy={false}
         error={null}
@@ -79,13 +81,13 @@ describe("TransferDialog", () => {
       />
     );
 
-    expect(markup).toContain("导入到 <strong>故事片段</strong>");
+    expect(markup).toContain('<option value="target" selected="">故事片段</option>');
     expect(markup).toContain("已导入 1");
     expect(markup).toContain("重复 1");
     expect(markup).toContain("雨.txt");
     expect(markup).toContain("UTF-8");
     expect(markup).toContain("创建/修改时间已保留");
-    expect(markup).toContain("放在目录最外层");
+    expect(markup).toContain("连同子目录");
     expect(markup).toContain("已保留 1 个文件夹");
     expect(markup).toContain("批次 018f0000");
     expect(markup).toContain("总集：2026-08-31 集合 01");
@@ -98,7 +100,9 @@ describe("TransferDialog", () => {
     const markup = renderToStaticMarkup(
       <TransferDialog
         {...handlers}
-        targetFolderName="根目录"
+        destinations={[{ id: "target", name: "根目录", depth: 0 }]}
+        destinationId="target"
+        onDestinationChange={vi.fn()}
         allowDuplicates={false}
         busy={false}
         error={null}
@@ -143,7 +147,9 @@ describe("TransferDialog", () => {
     const markup = renderToStaticMarkup(
       <TransferDialog
         {...handlers}
-        targetFolderName="旧稿"
+        destinations={[{ id: "target", name: "旧稿", depth: 0 }]}
+        destinationId="target"
+        onDestinationChange={vi.fn()}
         allowDuplicates={false}
         busy={false}
         error={null}

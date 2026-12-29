@@ -39,7 +39,7 @@ describe("FlowView empty range", () => {
     );
 
     expect(markup).toContain("「故事」中还没有文档");
-    expect(markup).toContain("共 0 字");
+    expect(markup).toContain("0 字");
     expect(markup).not.toContain("flow-scroll");
     expect(markup).not.toContain("overview-rail");
     expect(markup).not.toContain("flow-header");
@@ -73,7 +73,7 @@ describe("FlowView empty range", () => {
       (total, document) => total + calculateTextStatistics(document.body).nonWhitespaceGraphemes,
       0
     );
-    const titleMarkup = renderToStaticMarkup(<FlowRangeTitle name="#时间错位" position={1} count={2} />);
+    const titleMarkup = renderToStaticMarkup(<FlowRangeTitle name="#时间错位" />);
     const viewMarkup = renderToStaticMarkup(
       <FlowView
         documents={documents}
@@ -87,8 +87,8 @@ describe("FlowView empty range", () => {
     );
 
     expect(titleMarkup).toContain("当前一图流范围：#时间错位");
-    expect(titleMarkup).toContain("1 / 2");
-    expect(viewMarkup).toContain(`共 ${totalWords.toLocaleString()} 字`);
+    expect(titleMarkup).toContain("#时间错位");
+    expect(viewMarkup).toContain(`第 1 篇，共 2 篇 · ${totalWords.toLocaleString()} 字`);
     expect(viewMarkup).not.toContain("flow-header");
   });
 });

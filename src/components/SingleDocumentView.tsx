@@ -37,6 +37,7 @@ interface SingleDocumentViewProps {
   onEditTitle?: (documentId: string) => void;
   onOpenHistory?: () => void;
   onOrganize?: () => void;
+  related?: Parameters<typeof DocumentLabels>[0]["related"];
   titleEditor?: TitleEditorSessionProps;
   revealRequest?: EditorRevealRequest | null;
   imageAssets?: readonly ImageAsset[];
@@ -69,6 +70,7 @@ export function SingleDocumentView({
   onEditTitle,
   onOpenHistory,
   onOrganize,
+  related,
   titleEditor,
   revealRequest,
   imageAssets,
@@ -117,7 +119,7 @@ export function SingleDocumentView({
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
           <DocumentLabels document={document} folderTrail={folderTrail} onLocate={onLocate} labelsHidden={!!sideDraft}
-            onOpenHistory={onOpenHistory} onOrganize={onOrganize} />
+            onOpenHistory={onOpenHistory} onOrganize={onOrganize} related={related} />
         )}
         {showTitle && (
           <div className="document-title-row">
@@ -135,6 +137,7 @@ export function SingleDocumentView({
             />
           </div>
         )}
+        {!quickMode && !sideDraft && <div className="document-properties" data-properties-for={document.id} />}
         <MarkdownEditor
           key={`single-editor-${document.id}`}
           value={document.body}

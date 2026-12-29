@@ -128,6 +128,7 @@ import {
 import {
   deleteVaultEmbeddingIndex,
   getVaultDocument,
+  listVaultDocumentRelations,
   listVaultDocuments,
   clearVaultImagePreviewUrls,
   exportDocumentMarkdown,
@@ -246,7 +247,8 @@ import { organizationPreparationMatchesDocument } from "./utils/organization";
 import { IMAGE_ASSETS_MISSING_EVENT, MissingImageAssetReloader, mergeRecentImageImports, recordImageImport, type RecentImageImports } from "./utils/imageAssetList";
 import { selectedDocumentsInViewOrder, toggleDocumentSelection } from "./utils/selection";
 import { moveDocumentRelative, sortDocuments } from "./utils/sorting";
-import { planSidebarTreeMove } from "./utils/sidebarTree";
+import { relationDisplayLabel } from "./utils/documentRelations";
+import { buildSidebarFolderTree, planSidebarTreeMove } from "./utils/sidebarTree";
 import { planDocumentDrop, prepareDocumentMove, documentMoveShortcutTargets } from "./utils/documentMoves";
 import {
   buildDocumentReorderUndo,
@@ -468,7 +470,7 @@ export function DesktopApp({
   const [imageAssetError, setImageAssetError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(initialSession?.search.query ?? "");
   const [searchFields, setSearchFields] = useState<import("./utils/library").DocumentSearchFields>(initialSession?.search.fields ?? "all");
-  const [searchWholeLibrary, setSearchWholeLibrary] = useState(initialSession?.search.wholeLibrary ?? false);
+  const [searchWholeLibrary, setSearchWholeLibrary] = useState(initialSession?.search.wholeLibrary ?? true);
   const [fuzzySearchOverride, setFuzzySearchOverride] = useState<boolean | null>(initialSession?.search.fuzzy ?? null);
   const [folderColorRevision, setFolderColorRevision] = useState(0);
   const [semanticResult, setSemanticResult] = useState<{ key: string; hits: Array<SemanticSearchHit & { sourceBody: string }> } | null>(null);
@@ -1932,10 +1934,14 @@ export function DesktopApp({
       ? activeFolderId
       : ROOT_FOLDER_ID;
   const importFolderId = transferTargetFolderId ?? defaultImportFolderId;
-  const importFolderName =
-    importFolderId === ROOT_FOLDER_ID
-      ? ROOT_FOLDER_LABEL
-      : folders.find((folder) => folder.id === importFolderId)?.name ?? ROOT_FOLDER_LABEL;
+  const importDestinations = useMemo(() => {
+    const rows = [{ id: ROOT_FOLDER_ID, name: ROOT_FOLDER_LABEL, depth: 0 }];
+    const add = (branches: ReturnType<typeof buildSidebarFolderTree>) => { for (const { folder, depth, children } of branches) {
+      if (folder.id !== ROOT_FOLDER_ID) { rows.push({ id: folder.id, name: folder.name, depth }); add(children); }
+    } };
+    if (transferOpen) add(buildSidebarFolderTree(folders));
+    return rows;
+  }, [folders, transferOpen]);
   const importedAiDocumentIds = useMemo(() => {
     const reports = [importReport, docxImportReport];
     const ids = reports.flatMap((report) => report?.importedDocumentIds ?? []);
@@ -2876,12 +2882,12 @@ export function DesktopApp({
       try {
         await reloadDocuments();
         setFlowReplaceNotice(
-          `已替换 ${matchCount} 处，共更新 ${receipt.documentCount} 篇；原文已写入正文历史。`
+          `已替换 ${matchCount} 处`
         );
       } catch (error) {
         console.warn("批量替换已提交，但当前窗口未能立即刷新", error);
         setFlowReplaceNotice(
-          `已替换 ${matchCount} 处，共更新 ${receipt.documentCount} 篇；当前窗口刷新失败，其他窗口同步或重新打开后可见。`, true
+          `已替换 ${matchCount} 处；这扇窗口没有刷新，重新打开文稿后可见。`, true
         );
       }
       return true;
@@ -2957,6 +2963,15 @@ export function DesktopApp({
     else if (directoryBeforeQuick.current) setSidebarHidden(false);
     setEditorDisplayPreferences(current => ({ ...current, quickIdeaMode: entering }));
   }, [editorDisplayPreferences.quickIdeaMode, sidebarHidden]);
+
+  const enterFocus = async () => {
+    if (viewMode !== "single") await changeViewMode("single");
+    if (!editorDisplayPreferences.quickIdeaMode) toggleQuickIdeaMode();
+  };
+  const captureInFocus = () => {
+    if (!editorDisplayPreferences.quickIdeaMode) directoryBeforeQuick.current = !sidebarHidden;
+    void quickCapture({ mode: "quick", sidebar: "hide" });
+  };
 
   const toggleMultiTabMode = useCallback(async () => {
     if (singleViewPreferenceBusy) return;
@@ -3440,6 +3455,18 @@ export function DesktopApp({
       setRelationsBusy(false);
     }
   }, [relationsBusy, removeDocumentRelation]);
+
+  // What the open draft is tied to, read once it has been on screen for a moment.
+  const [pageRelations, setPageRelations] = useState<{ id: string; list: DocumentRelation[] } | null>(null);
+  const pageRelationId = viewMode === "single" && !relationsTargetId && activeDocument && !activeDocument.isDraft ? activeDocument.id : null;
+  useEffect(() => {
+    if (!pageRelationId) return;
+    let current = true;
+    const timer = window.setTimeout(() => {
+      void listVaultDocumentRelations(pageRelationId).then(list => { if (current) setPageRelations({ id: pageRelationId, list }); }, () => undefined);
+    }, 200);
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [pageRelationId]);
 
   /** Labels and relations of one document, edited in place. */
   const openDocumentInfo = useCallback((documentId: string) => {
@@ -5136,6 +5163,11 @@ export function DesktopApp({
         toggleDirectory();
         return;
       }
+      if (matches("focusMode")) {
+        event.preventDefault();
+        if (quickPage) toggleQuickIdeaMode(); else void enterFocus();
+        return;
+      }
       if (matches("commandPalette")) {
         event.preventDefault();
         setPaletteOpen(true);
@@ -5191,6 +5223,8 @@ export function DesktopApp({
     organizationSuggestionOpen,
     previewGuideHeld, travelDocuments,
     quickCapture,
+    toggleQuickIdeaMode,
+    viewMode,
     requestAiOrganization,
     requestAiTitle,
     requestPolish,
@@ -5282,6 +5316,7 @@ export function DesktopApp({
   ];
   const visibleWarnings = appWarnings.filter(warning => !warningDismissals.isDismissed(warning));
   const aiWarnings = appWarnings.filter(warning => warning.section === "ai");
+  const modelsUnset = aiWarnings.some(warning => onlyModelsUnset(warning.message));
   const activeAiWarnings = visibleWarnings.filter(warning => warning.section === "ai");
   const warningNotices = (warnings: AppWarning[], action?: { label: string; run: () => void }) => <WarningNotices warnings={warnings} action={action}
     isDismissed={warningDismissals.isDismissed} onDismiss={warning => {
@@ -5299,8 +5334,11 @@ export function DesktopApp({
     if (!settingsFitsTwoPanes()) setSettingsSection(null);
     else setSettingsVisit(visit => visit + 1);
   };
-  const openToolbarTransfer = () => { setTransferTargetFolderId(null); setTransferError(null); setTransferOpen(true); };
-  const openToolbarOrganize = () => { if (activeDocument) openDocumentInfo(activeDocument.id); };
+  const openToolbarTransfer = () => { setTransferTargetFolderId(defaultImportFolderId); setTransferError(null); setTransferOpen(true); };
+  const openToolbarOrganize = () => {
+    if (!activeDocument) return;
+    if (organizeTargetId === activeDocument.id) closeDocumentInfo(); else openDocumentInfo(activeDocument.id);
+  };
   const infoAnchor = () => organizeTargetId === activeDocumentId
     && document.querySelector(viewMode === "flow" ? ".flow-card.is-active .flow-card__labels" : ".workspace .document-labels")
     || document.querySelector(`.sidebar [data-reorder-id="${organizeTargetId}"]`) || document.querySelector(".workspace-menu");
@@ -5338,6 +5376,7 @@ export function DesktopApp({
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
     off("view") && { tool: "view", label: "单篇", icon: "page", run: () => void changeViewMode("single") },
     off("view") && { label: "一图流", icon: "stack", run: () => void changeViewMode("flow") },
+    off("view") && !quickPage && { label: "专注", icon: "focus", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void enterFocus() },
     off("ai") && { tool: "ai", label: "AI", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) },
     off("sideDrafts") && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
@@ -5348,7 +5387,8 @@ export function DesktopApp({
   const paletteCommands = (): PaletteCommand[] => [
     { label: "新建想法", icon: "plus", shortcut: shortcutPreferences.newDocument, run: () => void quickCapture() },
     { label: viewMode === "flow" ? "切换到单篇" : "切换到一图流", icon: viewMode === "flow" ? "page" : "stack", run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
-    { label: "快速记录", icon: "quick", words: "返回标准视图 专注", disabled: viewMode !== "single", run: toggleQuickIdeaMode },
+    { label: "快速记录", icon: "quick", words: "新建 记一条", run: captureInFocus },
+    { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => quickPage ? toggleQuickIdeaMode() : void enterFocus() },
     { label: sideDraftsOpen ? "收起侧稿" : "打开侧稿", icon: "panelRight", disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
     ...documentCommands.map(item => item.tool === "organize" ? { ...item, words: "整理 分类 系列 类型 续作" } : item.tool === "transfer" ? { ...item, words: "导出 markdown" } : item),
     { label: "导入…", icon: "import", words: "txt markdown word docx 文件夹", run: openToolbarTransfer },
@@ -5462,6 +5502,7 @@ export function DesktopApp({
         onError={setWindowActionError} documents={documentMap} folders={folders}
         onMove={moveLibraryDocument} reorderBusy={reorderBusy}
         onQuickCapture={() => quickCapture()} excerptShortcut={shortcutPreferences.collectSideExcerpt}
+        onPolish={modelsUnset ? undefined : id => requestToolbarTask("polish", id)}
         sidebarHidden={sidebarHidden} onToggleSidebar={toggleDirectory} onLocate={id => {
         setSidebarHidden(false); setSearchQuery(""); setSearchWholeLibrary(false);
         setSidebarRevealRequest({ kind:"document", space:"library", id, requestId:crypto.randomUUID(), collapseOthers:editorDisplayPreferences.collapseOnLocate });
@@ -5623,6 +5664,12 @@ export function DesktopApp({
             <Icon name="sidebar" size={18} />
           </button>
           {documentNavigation}
+          <div data-toolbar-tool="view" className="view-switch" role="group" aria-label="视图模式" hidden={quickToolbarHidden("view")}>
+            {([["single", "单篇"], ["flow", "一图流"]] as const).map(([mode, label]) =>
+              <button type="button" key={mode} className={viewMode === mode ? "is-active" : ""} aria-pressed={viewMode === mode}
+                title={mode === "single" ? "一次写一篇" : "把文件夹里的稿子连成一页"} onClick={() => void changeViewMode(mode)}>{label}</button>)}
+            <button type="button" aria-pressed={false} disabled={!activeDocument} title={`只留正文（${shortcutPreferences.focusMode}）`} onClick={() => void enterFocus()}>专注</button>
+          </div>
           {sidebarHidden && !quickIdeaMode && <div className="toolbar-shortcuts">
             <button type="button" className="icon-button" aria-label="新建空白想法" title={`新建空白想法（${shortcutPreferences.newDocument}）`}
               onClick={() => void quickCapture()}><Icon name="plus" size={18} /></button>
@@ -5633,8 +5680,6 @@ export function DesktopApp({
             <FlowRangeTitle
               name={searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
                 : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName}
-              position={windowVisibleFlowDocuments.findIndex(doc => doc.id === activeDocumentId) + 1}
-              count={windowVisibleFlowDocuments.length}
               sorting={{ mode: activeSortMode, manualSelectable: manualSortSelectable, manualAvailable: manualSortingAvailable,
                 reordering: reorderModeActive, busy: reorderBusy, onChange: mode => void changeDocumentSortMode(mode),
                 onReorderingChange: active => void changeReorderMode(active) }}
@@ -5655,14 +5700,9 @@ export function DesktopApp({
           {quickPair && viewMode === "flow" && <button data-toolbar-tool="dissolve" type="button" className="text-action"
             onClick={() => void dissolveQuickPair()}>解散组合</button>}
           {quickPage && <button type="button" data-toolbar-tool="mode" className="icon-button single-view-toggle--return"
-            aria-label="返回标准视图" title="返回标准视图" onClick={toggleQuickIdeaMode}><Icon name="exitQuick" size={18} /></button>}
+            aria-label="退出专注" title={`退出专注（${shortcutPreferences.focusMode}）`} onClick={toggleQuickIdeaMode}><Icon name="exitQuick" size={18} /></button>}
           {pinnedCommands.map(item => <button type="button" className="icon-button" key={item.tool} data-toolbar-tool={item.tool}
             aria-label={item.label} title={item.label} disabled={item.disabled} onClick={item.run}><Icon name={item.icon!} size={18} /></button>)}
-          <div data-toolbar-tool="view" className="view-switch" role="group" aria-label="视图模式" hidden={quickToolbarHidden("view")}>
-            {([["single", "单篇", "page"], ["flow", "一图流", "stack"]] as const).map(([mode, label, icon]) =>
-              <button type="button" key={mode} className={viewMode === mode ? "is-active" : ""} aria-pressed={viewMode === mode}
-                aria-label={label} title={label} onClick={() => void changeViewMode(mode)}><Icon name={icon} size={17} /></button>)}
-          </div>
           <AiToolbarMenu
             openRequest={quickAiMenuRequest}
             hideTrigger={quickToolbarHidden("ai")}
@@ -5671,7 +5711,7 @@ export function DesktopApp({
             unreadCount={aiQueueUnreadCount}
             pendingCount={aiQueuePendingCount}
             processing={aiQueue.processing || ai.generating || ai.polishing || ai.organizing}
-            modelsUnset={aiWarnings.some(warning => onlyModelsUnset(warning.message))}
+            modelsUnset={modelsUnset}
             hasFailure={activeAiWarnings.some(warning => !onlyModelsUnset(warning.message))}
             onChooseModel={() => { setSettingsSection("ai"); setSettingsOpen(true); }}
             warningNotices={warningNotices(aiWarnings.filter(warning => !onlyModelsUnset(warning.message)), { label: "去设置", run: () => { setSettingsSection("ai"); setSettingsOpen(true); } })}
@@ -5718,13 +5758,13 @@ export function DesktopApp({
             groups={[
               foldedCommands,
               documentCommands,
-              [viewMode === "single" && { label: "快速记录", icon: "quick", checked: Boolean(quickIdeaMode), run: toggleQuickIdeaMode }, pairCommand, ...sideTransferCommands],
+              [pairCommand, ...sideTransferCommands],
               sidebarHidden ? [
                 { label: "回收站", icon: "trash", run: () => setTrashOpen(true) },
                 { label: "窗口", icon: "windows", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
                 { label: "设置", icon: "settings", run: openSettings }
               ] : [],
-              [closeWindowsCommand, { label: "全部命令", icon: "command", shortcut: shortcutPreferences.commandPalette, run: () => setPaletteOpen(true) }]
+              [!quickToolbarHidden("more") && closeWindowsCommand, { label: "全部命令", icon: "command", shortcut: shortcutPreferences.commandPalette, run: () => setPaletteOpen(true) }]
             ]}
             onTogglePin={id => setEditorDisplayPreferences(current => {
               const hidden = current.quickToolbarHidden ?? [];
@@ -5836,6 +5876,9 @@ export function DesktopApp({
               <SingleDocumentView
                 onOpenHistory={() => void openHistory(activeDocument.id)}
                 onOrganize={openToolbarOrganize}
+                related={pageRelations?.id === activeDocument.id ? pageRelations.list.filter(relation => relation.relatedStatus !== "trashed").map(relation => ({
+                  id: relation.id, label: relationDisplayLabel(relation), title: displayTitle(documentMap.get(relation.relatedDocumentId), relation.relatedTitle),
+                  open: () => void openRelatedDocument(relation.relatedDocumentId) })) : undefined}
                 document={activeDocument}
                 saveStatus={saveFeedbackStatus ?? (activeDocumentId ? statuses[activeDocumentId] : undefined)}
                 persistent
@@ -5845,9 +5888,8 @@ export function DesktopApp({
                 temporaryDraftPath={temporaryDraftPath}
                 folderTrail={documentTrail}
                 onLocate={() => {
-                  setSidebarHidden(false); setSearchQuery("");
-                  setSidebarRevealRequest({ kind: "document", space: "library", id: activeDocument.id,
-                    requestId: crypto.randomUUID(), collapseOthers: editorDisplayPreferences.collapseOnLocate });
+                  setSearchQuery("");
+                  void changeFolder(activeDocument.folderId).then(() => changeViewMode("flow"));
                 }}
                 alwaysShowDocumentPath={editorDisplayPreferences.alwaysShowDocumentPath}
                 aiStatusText={singleViewAiStatusText}
@@ -5882,6 +5924,7 @@ export function DesktopApp({
             onEditTitle={openManualTitle}
             onOpenHistory={id => void openHistory(id)}
             onOrganize={openDocumentInfo}
+            onOpenAlone={quickPair ? undefined : id => { activateFromFlow(id); void changeViewMode("single"); }}
             searchHitDocumentIds={overviewSearchHitDocumentIds}
             viewKey={flowViewKey}
             activeDocumentId={activeDocumentId}
@@ -5954,7 +5997,7 @@ export function DesktopApp({
       </Suspense>}
       {workspaceWindows.opened && <WorkspaceWindows overview={workspaceWindows.overview}
         showDraftTitles={editorDisplayPreferences.showDraftTitles} busy={workspaceWindows.busy}
-        error={workspaceWindows.error} onAction={workspaceWindows.act} onClose={() => workspaceWindows.setOpened(false)} />}
+        error={workspaceWindows.error} onAction={workspaceWindows.act} onCloseAll={closeToolbarWindows} onClose={() => workspaceWindows.setOpened(false)} />}
       {diagnosticMarkOpen && <DiagnosticMarkDialog onClose={() => setDiagnosticMarkOpen(false)} />}
       {librarySwitchOpen && windowLibraryContext && (
         <LibrarySwitchDialog
@@ -5998,6 +6041,7 @@ export function DesktopApp({
               targets={folderMoveTargets} onLibraryChange={syncFromVault} />
           )}
           writing={<WritingSettings preferences={editorDisplayPreferences} onChange={setEditorDisplayPreferences} />}
+          writingMore={<WritingSettings more preferences={editorDisplayPreferences} onChange={setEditorDisplayPreferences} />}
           backup={<BackupDialog
               notice={warningNotices(appWarnings.filter(warning => warning.section === "backup"))}
               libraryId={windowLibraryContext?.libraryId}
@@ -6169,12 +6213,9 @@ export function DesktopApp({
       {transferOpen && !(settingsOpen && manageAiInterface) && (
         <TransferDialog
           modelMenu={modelMenus.menu("import")}
-          targetFolderName={importFolderName}
-          folderImportParentName={
-            transferTargetFolderId && transferTargetFolderId !== ROOT_FOLDER_ID
-              ? importFolderName
-              : null
-          }
+          destinations={importDestinations}
+          destinationId={importFolderId}
+          onDestinationChange={setTransferTargetFolderId}
           allowDuplicates={allowDuplicateImports}
           busy={transferBusy || aiQueue.actionBusy}
           error={transferError}
@@ -6316,6 +6357,7 @@ export function DesktopApp({
       )}
       <AskHost />
       {paletteOpen && <CommandPalette documents={listedDocuments} folders={folders} commands={paletteCommands()}
+        openId={viewMode === "single" ? activeDocumentId : null}
         recentIds={navigationHistory.current.entries.map(entry => entry.documentId).filter(id => id !== activeDocumentId).reverse()}
         showDraftTitles={editorDisplayPreferences.showDraftTitles}
         onOpenDocument={(id, match) => void previewDocument(id, match)}
@@ -6331,6 +6373,8 @@ export function DesktopApp({
           document={documentMap.get(organizeTargetId)!}
           documents={documents}
           anchor={infoAnchor}
+          slot={organizeTargetId === activeDocumentId && viewMode === "single" ? document.querySelector(`[data-properties-for="${CSS.escape(organizeTargetId)}"]`) : null}
+          folderName={id => folders.find(folder => folder.id === id)?.name}
           showTitle={organizeTargetId !== activeDocumentId}
           saving={organizeSaving}
           error={organizeError}

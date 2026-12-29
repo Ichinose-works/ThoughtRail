@@ -26,7 +26,7 @@ function dayName(at: number, now = Date.now()): string {
 export function versionTime(at: number): string { return `${dayName(at)} ${clock.format(at)}`; }
 
 /** Reads an old version in place of the text: versions on the left, the page they produce on the right. */
-export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, modal = false, loading = false, busy = false, error, diff, unchanged = false, children }: {
+export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, modal = false, loading = false, busy = false, error, diff, unchanged = false, name, restoreLabel = "恢复这一版", children }: {
   items: readonly HistoryItem[];
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -39,8 +39,12 @@ export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, m
   error?: ReactNode;
   diff?: HistoryRestoreDiff | null;
   unchanged?: boolean;
+  /** Whose history this is, and what restoring brings back. */
+  name?: string;
+  restoreLabel?: string;
   children?: ReactNode;
 }) {
+  const [plain, setPlain] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLElement>(null);
   const origin = useRef<Element | null>(null);
@@ -68,13 +72,17 @@ export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, m
   return <section ref={root} className="history-view" role="dialog" aria-modal={modal || undefined} aria-label="历史">
     <header className="history-view__bar">
       <button type="button" className="icon-button" aria-label="返回正文" title="返回正文（Esc）" disabled={busy} onClick={onClose}><Icon name="chevronLeft" size={18} /></button>
-      <strong>历史</strong>
+      <strong>{name ? `${name} · 历史` : "历史"}</strong>
       <span className="toolbar-spacer" />
+      {selectedId && !unchanged && <div className="view-switch" role="group" aria-label="显示方式">
+        <button type="button" className={plain ? "" : "is-active"} aria-pressed={!plain} title="红色会删去，绿色会找回" onClick={() => setPlain(false)}>对比现在</button>
+        <button type="button" className={plain ? "is-active" : ""} aria-pressed={plain} onClick={() => setPlain(true)}>当时全文</button>
+      </div>}
       {selectedId && !unchanged && diff && diff.changeCount > 0 && <span className="history-view__counts" title="恢复后删去和找回的字数">
         {diff.deletedCharacterCount > 0 && <del>−{diff.deletedCharacterCount.toLocaleString()}</del>}
         {diff.insertedCharacterCount > 0 && <ins>+{diff.insertedCharacterCount.toLocaleString()}</ins>}</span>}
       {selectedId && (unchanged ? <span className="history-view__same">与当前相同</span>
-        : <button type="button" className="primary-dialog-action" disabled={busy || loading} onClick={onRestore}>{busy ? "正在恢复…" : "恢复"}</button>)}
+        : <button type="button" className="primary-dialog-action" disabled={busy || loading} onClick={onRestore}>{busy ? "正在恢复…" : restoreLabel}</button>)}
     </header>
     {error && <div className="dialog-message is-error" role="alert">{error}</div>}
     {items.length === 0 ? <div className="history-view__empty">{loading ? "正在读取…" : !error && "还没有历史版本"}</div> : <div className="history-view__body">
@@ -96,7 +104,7 @@ export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, m
           </div>;
         })}
       </div>
-      <div className="history-view__page" tabIndex={0} aria-label="这个版本的内容">{children}</div>
+      <div className={`history-view__page${plain ? " is-plain" : ""}`} tabIndex={0} aria-label="这个版本的内容">{children}</div>
     </div>}
   </section>;
 }
@@ -185,7 +193,8 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
     if (restored) { onRestored?.(`已恢复${revision ? "" : oldTitle ? "标题" : "标签"}到 ${versionTime(item.at)}`); onClose(); }
   };
   return <HistoryView modal items={items} selectedId={selectedId} onSelect={setPicked} onClose={onClose} onRestore={() => void restore()}
-    loading={loading} busy={busy} error={error} diff={diff} unchanged={unchanged}>
+    loading={loading} busy={busy} error={error} diff={diff} unchanged={unchanged} name={title}
+    restoreLabel={oldTitle ? "恢复标题" : labels ? "恢复标签" : undefined}>
     {labels ? <article className="history-page"><h1>{title}</h1>
       <p className="history-page__labels">{unchanged ? then : <><del>{now}</del><ins>{then}</ins></>}</p>
       <div className="history-page__text">{body}</div></article>

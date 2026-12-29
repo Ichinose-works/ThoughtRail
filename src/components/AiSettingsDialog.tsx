@@ -189,6 +189,94 @@ export function AiSettingsDialog({
     for (const row of separate ? taskRows.filter(task => task.kind === kind) : taskRows) onGenerationControlsChange(row.kind, controls);
   };
   const visibleModelRows = separate ? taskRows : taskRows.slice(0, 1);
+  const usedProviders = PROVIDERS.filter(provider => visibleModelRows.some(task => task.provider === provider));
+  const otherProviders = PROVIDERS.filter(provider => !usedProviders.includes(provider));
+  const connection = (provider: AiProvider) => {
+    if (provider === "ollama") return <div className="ai-credential-row" key={provider}>
+      <div>
+        <strong>Ollama 地址</strong>
+        <span className={`ai-connection-state is-${connectionState}`}>
+          {checking ? "正在检查…" : connectionState === "connected" ? `已连接 · ${models.length} 个模型`
+            : connectionState === "error" ? "连接失败" : "尚未检查"}
+        </span>
+      </div>
+      <input
+        id="ai-interface-ollama"
+        aria-label="Ollama 服务地址"
+        value={settings.baseUrl}
+        disabled={checking}
+        spellCheck={false}
+        onChange={(event) => onBaseUrlChange(event.target.value)}
+        placeholder="http://127.0.0.1:11434"
+      />
+      <div className="ai-credential-actions">
+        <button type="button" disabled={checking} onClick={onRefresh}>{checking ? "检查中" : "检查连接"}</button>
+      </div>
+    </div>;
+        const busy = cloudBusyProvider === provider;
+        const configured = cloudCredentials[provider];
+        return (
+          <div className="ai-credential-row" key={provider}>
+            <div>
+              <strong title="密钥存进 Windows 凭据管理器">{PROVIDER_LABELS[provider]} 密钥</strong>
+              {(cloudCredentialsLoading || configured) && <span>{cloudCredentialsLoading ? "正在读取…" : "已保存"}</span>}
+            </div>
+            <input
+              id={`ai-interface-${provider}`}
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={credentialDrafts[provider]}
+              disabled={credentialsBusy}
+              aria-label={`${PROVIDER_LABELS[provider]} 新 API 密钥`}
+              placeholder={configured ? "粘贴新密钥可替换" : "粘贴 API 密钥"}
+              onChange={(event) => {
+                const value = event.target.value;
+                setCredentialDrafts((current) => ({ ...current, [provider]: value }));
+              }}
+            />
+            <div className="ai-credential-actions">
+              {(busy || !configured || credentialDrafts[provider].trim()) && <button
+                type="button"
+                disabled={credentialsBusy || !credentialDrafts[provider].trim()}
+                onClick={() => void (async () => {
+                  setCredentialNotice(null);
+                  if (await onSaveCloudCredential(provider, credentialDrafts[provider])) {
+                    setCredentialDrafts((current) => ({ ...current, [provider]: "" }));
+                    setCredentialNotice(`${PROVIDER_LABELS[provider]} 密钥已保存`);
+                  }
+                })()}
+              >
+                {busy ? "处理中…" : configured ? "替换" : "保存"}
+              </button>}
+              {configured && <><button
+                type="button"
+                disabled={credentialsBusy}
+                onClick={() => onRefreshCloudModels(provider)}
+              >
+                刷新模型
+              </button>
+              <button
+                type="button"
+                className="is-danger"
+                disabled={credentialsBusy}
+                onClick={() => void (async () => {
+                  if (!await ask({ title: `移除 ${PROVIDER_LABELS[provider]} 密钥？`, confirm: "移除", danger: true })) return;
+                  setCredentialNotice(null);
+                  if (await onDeleteCloudCredential(provider)) {
+                    setCredentialNotice(`${PROVIDER_LABELS[provider]} 密钥已移除。`);
+                  }
+                })()}
+              >
+                移除
+              </button></>}
+            </div>
+            {cloudErrors[provider] && (
+              <div className="ai-inline-error" role="alert">{cloudErrors[provider]}</div>
+            )}
+          </div>
+        );
+  };
   return (
     <DialogPresentation embedded={embedded} onClose={onClose}>
       <section
@@ -308,6 +396,7 @@ export function AiSettingsDialog({
                   </div>
                 );
               })}
+            {usedProviders.map(connection)}
             <ToggleRow label="每项任务分别选模型" checked={separate} onToggle={() => {
               if (separate) {
                 // Back to one: the first task's choice stands for all.
@@ -315,7 +404,14 @@ export function AiSettingsDialog({
               }
               setSeparateWanted(!separate);
             }} />
+            <details className="ai-task-details ai-other-providers">
+              <summary>其他服务{CLOUD_PROVIDERS.some(provider => otherProviders.includes(provider) && cloudCredentials[provider]) &&
+                <small>{CLOUD_PROVIDERS.filter(provider => otherProviders.includes(provider) && cloudCredentials[provider]).length} 个已保存密钥</small>}</summary>
+              <div>{otherProviders.map(connection)}</div>
+            </details>
             </div>
+            <OperationNotice notice={credentialNotice} className="ai-setting-help" />
+            {usedProviders.some(provider => provider !== "ollama") && <div className="ai-setting-help">运行任务时，正文会发送给所选的服务商。</div>}
           </section>
           <SettingsGroup title="任务">
             <label className="ai-task-strength">
@@ -371,120 +467,6 @@ export function AiSettingsDialog({
               </details>;
             })}
           </SettingsGroup>
-          <section className="settings-group" aria-labelledby="ollama-provider-title">
-            <div className="semantic-index-heading">
-              <div>
-                <h4 id="ollama-provider-title">本机 Ollama</h4>
-              </div>
-              <span className={`ai-connection-state is-${connectionState}`}>
-                {checking
-                  ? "正在检查…"
-                  : connectionState === "connected"
-                    ? `已连接 · ${models.length} 个模型`
-                    : connectionState === "error"
-                      ? "连接失败"
-                      : "尚未检查"}
-              </span>
-            </div>
-            <div className="ai-provider-section">
-            <label className="ai-setting-field">
-              <span>服务地址</span>
-              <input
-                id="ai-interface-ollama"
-                value={settings.baseUrl}
-                disabled={checking}
-                spellCheck={false}
-                onChange={(event) => onBaseUrlChange(event.target.value)}
-                placeholder="http://127.0.0.1:11434"
-              />
-            </label>
-            <div className="ai-connection-row">
-              <button type="button" disabled={checking} onClick={onRefresh}>
-                {checking ? "检查中" : "检查连接"}
-              </button>
-            </div>
-            </div>
-          </section>
-          <section className="settings-group" aria-labelledby="cloud-credentials-title">
-            <div className="semantic-index-heading">
-              <div>
-                <h4 id="cloud-credentials-title" title="密钥存进 Windows 凭据管理器">云端密钥</h4>
-              </div>
-            </div>
-            <div className="ai-provider-section">
-            <div className="ai-credential-list">
-              {CLOUD_PROVIDERS.map((provider) => {
-                const busy = cloudBusyProvider === provider;
-                const configured = cloudCredentials[provider];
-                return (
-                  <div className="ai-credential-row" key={provider}>
-                    <div>
-                      <strong>{PROVIDER_LABELS[provider]}</strong>
-                      {(cloudCredentialsLoading || configured) && <span>{cloudCredentialsLoading ? "正在读取…" : "已保存"}</span>}
-                    </div>
-                    <input
-                      id={`ai-interface-${provider}`}
-                      type="password"
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={credentialDrafts[provider]}
-                      disabled={credentialsBusy}
-                      aria-label={`${PROVIDER_LABELS[provider]} 新 API 密钥`}
-                      placeholder={configured ? "粘贴新密钥可替换" : "粘贴 API 密钥"}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setCredentialDrafts((current) => ({ ...current, [provider]: value }));
-                      }}
-                    />
-                    <div className="ai-credential-actions">
-                      {(busy || !configured || credentialDrafts[provider].trim()) && <button
-                        type="button"
-                        disabled={credentialsBusy || !credentialDrafts[provider].trim()}
-                        onClick={() => void (async () => {
-                          setCredentialNotice(null);
-                          if (await onSaveCloudCredential(provider, credentialDrafts[provider])) {
-                            setCredentialDrafts((current) => ({ ...current, [provider]: "" }));
-                            setCredentialNotice(`${PROVIDER_LABELS[provider]} 密钥已保存`);
-                          }
-                        })()}
-                      >
-                        {busy ? "处理中…" : configured ? "替换" : "保存"}
-                      </button>}
-                      {configured && <><button
-                        type="button"
-                        disabled={credentialsBusy}
-                        onClick={() => onRefreshCloudModels(provider)}
-                      >
-                        刷新模型
-                      </button>
-                      <button
-                        type="button"
-                        className="is-danger"
-                        disabled={credentialsBusy}
-                        onClick={() => void (async () => {
-                          if (!await ask({ title: `移除 ${PROVIDER_LABELS[provider]} 密钥？`, confirm: "移除", danger: true })) return;
-                          setCredentialNotice(null);
-                          if (await onDeleteCloudCredential(provider)) {
-                            setCredentialNotice(`${PROVIDER_LABELS[provider]} 密钥已移除。`);
-                          }
-                        })()}
-                      >
-                        移除
-                      </button></>}
-                    </div>
-                    {cloudErrors[provider] && (
-                      <div className="ai-inline-error" role="alert">{cloudErrors[provider]}</div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            <OperationNotice notice={credentialNotice} className="ai-setting-help" />
-            <div className="ai-setting-help">
-              用云端模型运行任务时，正文会发送给对应的服务商。
-            </div>
-            </div>
-          </section>
           <section className="settings-group" aria-labelledby="semantic-index-title">
             <div className="semantic-index-heading">
               <div>

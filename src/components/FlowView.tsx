@@ -61,6 +61,7 @@ interface FlowViewProps {
   onEditTitle?: (documentId: string) => void;
   onOpenHistory?: (documentId: string) => void;
   onOrganize?: (documentId: string) => void;
+  onOpenAlone?: (documentId: string) => void;
   searchHitDocumentIds?: readonly string[];
   persistent?: boolean;
   saveStatus?: DocumentSaveStatus;
@@ -119,7 +120,7 @@ export interface FlowSorting {
 }
 
 /** Names what the flow shows; its order is set where the name is. */
-export function FlowRangeTitle({ name, position = 0, count = 0, sorting }: { name: string; position?: number; count?: number; sorting?: FlowSorting }) {
+export function FlowRangeTitle({ name, sorting }: { name: string; sorting?: FlowSorting }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
@@ -129,7 +130,6 @@ export function FlowRangeTitle({ name, position = 0, count = 0, sorting }: { nam
           const bounds = trigger.current!.getBoundingClientRect();
           setMenu({ x: bounds.left, y: bounds.bottom + 4 });
         }}><strong>{name}</strong><Icon name="chevronDown" size={12} /></button> : <strong title={name}>{name}</strong>}
-      {count > 0 && <span>{position > 0 ? `${position} / ${count}` : `${count} 篇`}</span>}
       {sorting?.reordering && <button type="button" className="flow-range-title__done" onClick={() => sorting.onReorderingChange(false)}>完成排序</button>}
       {menu && sorting && createPortal(<ContextActionMenu label="一图流排序方式" position={menu} onClose={() => setMenu(null)} actions={[
         ...(Object.keys(FLOW_SORT_LABELS) as DocumentSortMode[]).map(mode => command(FLOW_SORT_LABELS[mode], () => sorting.onChange(mode),
@@ -157,6 +157,7 @@ export function FlowView({
   onEditTitle,
   onOpenHistory,
   onOrganize,
+  onOpenAlone,
   searchHitDocumentIds = [],
   imageAssets,
   imagePreviewHeightPercent,
@@ -779,7 +780,8 @@ export function FlowView({
                         </div>
                         <DocumentLabels className="flow-card__meta" document={document}
                           wordCount={wordCountVisible ? documentWordCounts.get(document.id) ?? 0 : undefined}
-                          onOpenHistory={onOpenHistory && (() => onOpenHistory(document.id))} onOrganize={onOrganize && (() => onOrganize(document.id))} />
+                          onOpenHistory={onOpenHistory && (() => onOpenHistory(document.id))} onOrganize={onOrganize && (() => onOrganize(document.id))}
+                          onOpenAlone={onOpenAlone && (() => onOpenAlone(document.id))} />
                       </header>
                       <MarkdownEditor
                         value={document.body}
@@ -878,7 +880,7 @@ export function FlowView({
         {persistent && <SaveStatusIndicator status={saveStatus} />}
         {(alwaysShowDocumentPath || temporaryDraftIndicator) && temporaryDraftPath && <span className="temporary-draft-path" title={temporaryDraftPath}>{temporaryDraftPath}</span>}
         {sortError && <span className="flow-statusbar__note is-error" role="alert">{sortError}</span>}
-        {wordCountVisible && <span className="flow-statusbar__summary editor-word-count">共 {totalWords.toLocaleString()} 字</span>}
+        {wordCountVisible && <span className="flow-statusbar__summary editor-word-count">{documents.length > 1 && `${activeDocumentIndex >= 0 ? `第 ${activeDocumentIndex + 1} 篇，` : ""}共 ${documents.length} 篇 · `}{totalWords.toLocaleString()} 字</span>}
       </footer>
     </main>
   );

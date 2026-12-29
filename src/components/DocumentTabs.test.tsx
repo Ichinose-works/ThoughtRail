@@ -33,7 +33,7 @@ it("keeps a background preview without activating or closing it", async () => {
   try {
     await act(async () => root.render(<DocumentTabs documentMap={new Map(docs)} activeId="原稿"
       pinnedIds={["原稿"]} previewId="地图" onPinPreview={keep} onActivate={activate} onClosePinned={close} />));
-    const pin = host.querySelector<HTMLButtonElement>('[aria-label="固定标签 地图"]')!;
+    const pin = host.querySelector<HTMLButtonElement>('[aria-label="固定页签 地图"]')!;
     const mouseDown = () => new MouseEvent("mousedown", { bubbles: true, cancelable: true });
     expect(pin.dispatchEvent(mouseDown())).toBe(false);
     pin.click();

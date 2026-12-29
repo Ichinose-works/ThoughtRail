@@ -102,7 +102,7 @@ export function EditorTabs({ label, tabs, activeId, previewId, hidden, onActivat
             </button>
             <span className="tab__tools">
             {preview && onPinPreview && <button type="button" className="tab__pin"
-              aria-label={`固定标签 ${title}`} title="固定标签"
+              aria-label={`固定页签 ${title}`} title="固定页签"
               onMouseDown={event => event.preventDefault()}
               onClick={event => {
                 if (event.detail === 0) event.currentTarget.closest(".tab")?.querySelector<HTMLElement>('[role="tab"]')?.focus();

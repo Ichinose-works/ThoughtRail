@@ -11,6 +11,7 @@ export type ShortcutActionId =
   | "toggleSidebar"
   | "focusSearch"
   | "commandPalette"
+  | "focusMode"
   | "switchLibrary"
   | "markDiagnosticMoment"
   | "previewGuide"
@@ -81,16 +82,17 @@ export const SHORTCUT_STORAGE_KEY = "thoughtrail.shortcuts.v1";
 export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "navigateBack", label: "返回上一文档", description: "恢复本窗口上次阅读位置", group: "导航与窗口" },
   { id: "navigateForward", label: "前进到下一文档", description: "沿本窗口导航记录前进", group: "导航与窗口" },
-  { id: "newDocument", label: "新建空白想法", description: "多标签关闭时在新的完整窗口中创建", group: "导航与窗口" },
+  { id: "newDocument", label: "新建空白想法", description: "多页签关闭时在新的完整窗口中创建", group: "导航与窗口" },
   { id: "retainDocument", label: "保留当前文档", description: "保存后永久退出首次草稿自动删除资格", group: "导航与窗口" },
   { id: "completeDocument", label: "完成当前文档", description: "移入当前文件夹下的已解决，继续显示当前文档", group: "导航与窗口" },
   { id: "trashDocument", label: "删除当前文档", description: "移入回收站，可以撤销", group: "导航与窗口" },
-  { id: "closeDocumentTab", label: "关闭当前标签", description: "仅多标签单篇窗口，保存后关闭当前标签", group: "导航与窗口" },
-  { id: "nextDocumentTab", label: "下一个标签", description: "按标签栏顺序循环切换，不关闭文档", group: "导航与窗口" },
-  { id: "previousDocumentTab", label: "上一个标签", description: "按标签栏顺序反向循环切换", group: "导航与窗口" },
+  { id: "closeDocumentTab", label: "关闭当前页签", description: "仅多页签单篇窗口，保存后关闭", group: "导航与窗口" },
+  { id: "nextDocumentTab", label: "下一个页签", description: "按页签栏顺序循环切换，不关闭文档", group: "导航与窗口" },
+  { id: "previousDocumentTab", label: "上一个页签", description: "按页签栏顺序反向循环切换", group: "导航与窗口" },
   { id: "toggleSidebar", label: "显示/隐藏目录", description: "切换左侧目录", group: "导航与窗口" },
   { id: "focusSearch", label: "聚焦搜索", description: "把焦点移到左侧搜索框", group: "导航与窗口" },
   { id: "commandPalette", label: "前往或执行", description: "搜索文稿、文件夹和命令", group: "导航与窗口" },
+  { id: "focusMode", label: "专注", description: "只留正文，再按一次退出", group: "导航与窗口" },
   { id: "switchLibrary", label: "切换想法库", description: "打开库选择器，不循环切换", group: "导航与窗口" },
   { id: "markDiagnosticMoment", label: "记下刚才的问题", description: "标记诊断时刻，保存前后 2 分钟的记录，可附一句说明", group: "导航与窗口" },
   { id: "previewGuide", label: "悬停预览引导键", description: "按住立即预览鼠标下的目录文档，松开恢复", group: "导航与窗口", allowModifierOnly: true },
@@ -136,6 +138,7 @@ export const DEFAULT_SHORTCUT_PREFERENCES: ShortcutPreferences = {
   toggleSidebar: "Ctrl+\\",
   focusSearch: "Ctrl+Shift+F",
   commandPalette: "Ctrl+K",
+  focusMode: "Ctrl+Shift+E",
   switchLibrary: "Ctrl+Shift+P",
   markDiagnosticMoment: "Ctrl+Alt+Shift+D",
   previewGuide: "Alt",
@@ -355,7 +358,7 @@ export function loadShortcutPreferences(
     // A new command must not invalidate a user's already saved custom binding.
     for (const id of ["nameByNumber", "nameByDate", "toggleDraftTitles", "insertFold", "pasteTxt", "pasteMarkdown", "navigateBack", "navigateForward", "completeDocument", "underline", "strike", "moveLineUp", "moveLineDown", "closeDocumentTab", "nextDocumentTab",
       "previousDocumentTab", "moveWordLeft", "moveWordRight", "selectWordLeft", "selectWordRight", "addTitleFragment",
-      "paragraphNote", "collectSideExcerpt", "markDiagnosticMoment", "commandPalette"] as const) {
+      "paragraphNote", "collectSideExcerpt", "markDiagnosticMoment", "commandPalette", "focusMode"] as const) {
       if (parsed?.[id] !== undefined) continue;
       const occupied = new Set(SHORTCUT_DEFINITIONS.filter(item => item.id !== id).map(item => merged[item.id]));
       for (const preset of merged.linePrefixes ?? []) occupied.add(preset.shortcut);

@@ -91,7 +91,7 @@ export function BackupDialog({
               </button>
               <button type="button" className="secondary-dialog-action" onClick={onOpenDirectory}>打开位置</button>
             </div>
-            {backups.length > 0 && <div className="backup-list">
+            {backups.length > 0 && <details className="ai-task-details"><summary>全部备份<small>{backups.length} 份</small></summary><div className="backup-list">
               {!loading && backups.map((backup) => (
                 <article className="backup-row" key={backup.id}>
                   <div className="backup-row__kind">{kindLabel(backup.kind)}</div>
@@ -117,7 +117,7 @@ export function BackupDialog({
                   </button>
                 </article>
               ))}
-            </div>}
+            </div></details>}
           </SettingsGroup>
           {(warning || error) && (
             <div className="backup-alert" role="status">

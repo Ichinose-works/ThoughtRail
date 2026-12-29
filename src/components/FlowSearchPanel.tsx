@@ -166,6 +166,22 @@ export function FlowSearchPanel({
     onReveal(next);
   }
 
+  // One at a time: swap the match in view, then go on to the next once the text has caught up.
+  const advance = useRef(false);
+  useEffect(() => { if (advance.current) { advance.current = false; revealRelativeMatch(1); } }, [preview.matches]);
+  async function replaceCurrent() {
+    const match = preview.matches[currentMatchIndex], doc = match && documents.find(item => item.id === match.documentId);
+    if (busy || !preview.matches.length) return;
+    if (!match || !doc) { revealRelativeMatch(1); return; }
+    const newBody = doc.body.slice(0, match.anchor) + replacement + doc.body.slice(match.head);
+    if (newBody === doc.body) { revealRelativeMatch(1); return; }
+    if (scope === "text") expectSelectionSearchReplacement(doc.id, doc.body, newBody, [{ from: match.anchor, to: match.head, insert: replacement }]);
+    advance.current = true;
+    let done: void | boolean = false;
+    try { done = await onReplaceAll([{ documentId: doc.id, expectedBody: doc.body, newBody, matchCount: 1 }], 1); } catch { /* The panel shows why. */ }
+    if (done === false) { advance.current = false; clearExpectedSearchReplacement(doc.id); }
+  }
+
   async function requestReplaceAll() {
     if (preview.replacements.length === 0 || busy) return;
     const replacementCount = preview.replacements.reduce((total, item) => total + item.matchCount, 0);
@@ -240,6 +256,7 @@ export function FlowSearchPanel({
             placeholder="替换为"
             onChange={(event) => setReplacement(event.target.value)}
           />
+          <button type="button" disabled={preview.replacements.length === 0 || busy} onClick={() => void replaceCurrent()}>替换</button>
           <button
             type="button"
             disabled={preview.replacements.length === 0 || busy}

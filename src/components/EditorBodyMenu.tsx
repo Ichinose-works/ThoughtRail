@@ -37,7 +37,7 @@ async function pasteInto(view: EditorView) {
   }
 }
 
-export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, reorderBusy, onQuickCapture, sidebarHidden, onToggleSidebar, excerptShortcut }: {
+export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, reorderBusy, onQuickCapture, sidebarHidden, onToggleSidebar, excerptShortcut, onPolish }: {
   onLocate: (id: string) => void;
   onError: (error: string) => void;
   documents: ReadonlyMap<string, ThoughtDocument>;
@@ -48,6 +48,8 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
   sidebarHidden: boolean;
   onToggleSidebar: () => void;
   excerptShortcut?: string;
+  /** Absent until a model has been chosen. */
+  onPolish?: (id: string) => unknown;
 }) {
   const [menu, setMenu] = useState<BodyTarget | null>(null);
   useEffect(() => {
@@ -105,8 +107,9 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
       main && !main.isDraft && hasExcerpt && command("复制到侧稿", excerpt(false)),
       hasPassage && command("在侧稿中备注", run(v => runParagraphMenuAction("annotate", v))),
       main && hasSelection && command("加入标题", run(addSelectionToTitle)),
-      main && command("在目录中定位", () => onLocate(id), { divider: true }),
-      main && !main.isDraft && main.status !== "trashed" && folderMoveMenu(folders, main.folderId,
+      main && !main.isDraft && hasPassage && onPolish && command("润色", run(() => onPolish(id))),
+      main && !hasSelection && command("在目录中定位", () => onLocate(id), { divider: true }),
+      main && !hasSelection && !main.isDraft && main.status !== "trashed" && folderMoveMenu(folders, main.folderId,
         folderId => onMove(id, folderId), true, reorderBusy),
       branch("更多", [
         command("撤销", run(undo), { disabled: !undoDepth(view.state) }),
