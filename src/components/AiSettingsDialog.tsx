@@ -164,7 +164,8 @@ export function AiSettingsDialog({
       : connectionState === "error" ? ["is-error", "不可用"] : ["", "尚未检查"]
     : cloudCredentialsLoading ? ["", "正在读取…"] : cloudBusyProvider === provider ? ["", "处理中…"] : cloudErrors[provider] ? ["is-error", "有问题"]
       : !cloudCredentials[provider] ? ["", "未配置"]
-      : ["is-connected", cloudModels[provider].length ? `已保存密钥 · ${cloudModels[provider].length} 个模型` : "已保存密钥"];
+      // A saved key says nothing yet about whether the service accepts it.
+      : cloudModels[provider].length ? ["is-connected", `已保存密钥 · ${cloudModels[provider].length} 个模型`] : ["", "已保存密钥"];
   // From a service straight to its models, where one choice is enough.
   const pickFrom = (provider: AiProvider) => onPickModel && !separate && <button type="button"
     onClick={event => onPickModel(taskRows[0].kind, event.currentTarget, true, provider)}>选它的模型…</button>;
@@ -221,7 +222,7 @@ export function AiSettingsDialog({
               >
                 {busy ? "处理中…" : configured ? "替换" : "保存"}
               </button>}
-              {configured && <>{pickFrom(provider)}<button
+              {configured && <>{!cloudErrors[provider] && pickFrom(provider)}<button
                 type="button"
                 disabled={credentialsBusy}
                 onClick={() => onRefreshCloudModels(provider)}
@@ -320,7 +321,10 @@ export function AiSettingsDialog({
             <div className="settings-rows">
               {PROVIDERS.map(provider => {
                 const [tone, state] = serviceState(provider);
-                return <details className="ai-task-details" key={provider}>
+                return <details className="ai-task-details" key={provider} onToggle={event => {
+                  // Opening a service shows whether its key works, as looking at it in the picker does.
+                  if (event.currentTarget.open && provider !== "ollama" && cloudCredentials[provider] && !cloudModels[provider].length && !cloudErrors[provider] && !credentialsBusy) onRefreshCloudModels(provider);
+                }}>
                   <summary>{PROVIDER_LABELS[provider]}<small className={`ai-connection-state ${tone}`}>{state}</small></summary>
                   <div>{connection(provider)}</div>
                 </details>;

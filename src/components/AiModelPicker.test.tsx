@@ -159,14 +159,14 @@ it("says whom a default will reach before it is chosen, and starts with every ta
   await render(); await openTask("生成标题");
   expect(effect()).toBe("用完这一次，仍回到默认的 local-title。");
   await scope("全部任务默认");
-  expect(effect()).toBe("以后三项任务都用它，会换掉润色的 local-polish、整理标签的 local-tags。");
+  expect(effect()).toBe("生成标题、润色、整理标签以后都用它，换掉现在的 local-title（生成标题）、local-polish（润色）、local-tags（整理标签）。");
   await escapePicker();
   expect(settings()).toMatchObject({ titleModel: "local-title", polishModel: "local-polish", organizationModel: "local-tags" });
 
   await act(async () => root.unmount()); root = createRoot(host);
   localStorage.setItem(storageKey, JSON.stringify({ ...DEFAULT_OLLAMA_SETTINGS }));
   await render(); await openTask("润色");
-  expect(effect()).toBe("以后三项任务都用它。");
+  expect(effect()).toBe("生成标题、润色、整理标签以后都用它。");
   await fill(manual(), "first"); await click(button("用这个 ID"));
   expect(settings()).toMatchObject({ titleModel: "first", polishModel: "first", organizationModel: "first" });
   expect(jobs).toHaveLength(0);

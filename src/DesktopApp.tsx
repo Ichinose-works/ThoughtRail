@@ -5185,7 +5185,8 @@ export function DesktopApp({
   const flowName = searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
     : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName;
   // The button names the place it leads to: the folder of the draft in front, which need not be that of any flow already open.
-  const flowHint = flowOpen ? "单独打开正在读的这一篇" : `把「${flowName}」的 ${folderDocuments.length} 篇连成一页`;
+  const flowLabel = flowOpen ? "单独打开" : "一图流", flowTarget = flowOpen ? activeDocument ? displayTitle(activeDocument) : "" : `${flowName} · ${folderDocuments.length} 篇`;
+  const flowHint = flowOpen ? activeDocument ? `离开一图流，只看正在读的《${flowTarget}》` : "离开一图流" : `把「${flowName}」的 ${folderDocuments.length} 篇连成一页`;
   useCloseTabShortcut({
     enabled: flowOpen || editorDisplayPreferences.multiTabEnabled && viewMode === "single",
     activeTabId: flowOpen ? flowTabId(activeFolderId) : activeDocumentId && (pinnedIds.includes(activeDocumentId) || previewId === activeDocumentId)
@@ -5579,7 +5580,7 @@ export function DesktopApp({
     !leftToggle && { tool: "sidebar", label: sidebarHidden ? "打开目录" : "收起目录", icon: "sidebar", run: toggleDirectory },
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
-    off("view") && !quickPair && { tool: "view", label: flowOpen ? "回到单篇" : `一图流 · ${flowName}`, hint: flowHint, icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
+    off("view") && !quickPair && { tool: "view", label: [flowLabel, flowTarget].filter(Boolean).join(" · "), hint: flowHint, icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
     off("ai") && { tool: "ai", label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) },
     !rightToggle && !sideShown && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
@@ -5589,7 +5590,7 @@ export function DesktopApp({
   const openSettingsAt = (section: AppSettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
   const paletteCommands = (): PaletteCommand[] => [
     { label: "新建文档", icon: "plus", shortcut: shortcutPreferences.newDocument, run: () => void quickCapture() },
-    { label: viewMode === "flow" ? "回到单篇" : `一图流 · ${flowName}`, icon: viewMode === "flow" ? "page" : "stack", words: "退出一图流 连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
+    { label: quickPair && viewMode === "flow" ? "退出一图流" : [flowLabel, flowTarget].filter(Boolean).join(" · "), icon: viewMode === "flow" ? "page" : "stack", words: "退出一图流 连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
     { label: "新建并专注", icon: "quick", words: "快速记录 记一条", run: captureInFocus },
     { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void (quickPage ? leaveFocus() : enterFocus()) },
     { label: sideShown ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
@@ -5896,7 +5897,7 @@ export function DesktopApp({
           </div>}
           {!quickPair && <button type="button" data-toolbar-tool="view" className="toolbar-flow" hidden={quickToolbarHidden("view")}
             title={`${flowHint}（${shortcutPreferences.openFlow}）`} onClick={() => void changeViewMode(flowOpen ? "single" : "flow")}>
-            <Icon name={flowOpen ? "page" : "stack"} size={17} /><span>{flowOpen ? "回到单篇" : "一图流"}</span>{!flowOpen && <small>{flowName} · {folderDocuments.length} 篇</small>}
+            <Icon name={flowOpen ? "page" : "stack"} size={17} /><span>{flowLabel}</span>{flowTarget && <small>{flowTarget}</small>}
           </button>}
           <div className="toolbar-tabs">
             {!quickPair && <DocumentTabs
@@ -6201,7 +6202,7 @@ export function DesktopApp({
       </section>
       {(rightToggle || sideShown) && <PanelToggle side="right" name="侧稿" open={sideShown} shortcut={shortcutPreferences.toggleSideDraft}
         // A history or the trash covers the manuscript the column belongs to.
-        hidden={textCovered && !sideShown} disabled={textCovered || !activeDocument || activeDocument.isDraft || !documentLeases.ready} onToggle={toggleSideDrafts} />}
+        hidden={textCovered && !sideShown} disabled={textCovered || !sideColumn} onToggle={toggleSideDrafts} />}
       {sideVisible && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH}
         width={sideLayout.width} minWidth={sideLayout.minWidth} maxWidth={sideLayout.maxWidth}
         onChange={sideLayout.setWidth}/>}
@@ -6392,7 +6393,7 @@ export function DesktopApp({
               connectionState={ai.connectionState}
               error={null}
               connectionError={ai.connectionError}
-              taskProblem={kind => ai.taskConfigurationError(kind)}
+              taskProblem={ai.configurationState === "checking" ? undefined : ai.taskConfigurationError}
               embeddingIndexStatus={embeddingIndexStatus}
               embeddingIndexLoading={embeddingIndexLoading}
               embeddingIndexBusy={embeddingIndexBusy}

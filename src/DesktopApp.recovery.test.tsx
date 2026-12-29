@@ -345,7 +345,7 @@ it("keeps the flow on a tab of its own, beside the drafts and behind them", asyn
   expect(flowButton()).toBe("一图流未整理 · 2 篇");
 
   await p.event(host.querySelector('[aria-label="用一图流打开「未整理」"]')!, "click");
-  expect(flowButton()).toBe("回到单篇");
+  expect(flowButton()).toBe("单独打开b");
   expect([flow(), tabNames()]).toEqual(["a,b", ["~b", "a", "未整理"]]);
   expect(tab("未整理").getAttribute("aria-selected")).toBe("true");
   // A draft on the page is only scrolled to; one from elsewhere opens by itself, and the flow waits.

@@ -9,7 +9,7 @@ export function AiBatchTaskOptions({ preferences, onChange, menu, importing = fa
   disabled?: boolean;
 }) {
   const tasks: [AiJobKind, string][] = [
-    ["title", "生成标题"], ["organization", "标签与整理建议"],
+    ["title", "生成标题"], ["organization", "整理标签"],
     ["polish", importing ? "润色（默认关闭，逐篇确认）" : "润色（逐篇确认）"]
   ];
   return <div className="ai-batch-options" role="group" aria-label={importing ? "导入后 AI 操作" : "选择 AI 任务"}>

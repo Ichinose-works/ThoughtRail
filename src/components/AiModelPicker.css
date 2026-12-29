@@ -155,7 +155,7 @@
 
 .toolbar-menu--ai > .toolbar-menu__popover.ai-task-menu {
   box-sizing: border-box;
-  width: 288px;
+  width: 324px;
   max-width: calc(100vw - 12px);
   padding: 5px;
 }
@@ -177,7 +177,7 @@
   color: var(--text-secondary);
   font-size: 12px;
 }
-.ai-task-menu-row .task-model-button { max-width: min(19ch, 46vw); }
+.ai-task-menu-row .task-model-button { max-width: min(25ch, 46vw); }
 .task-model-button span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toolbar-menu--ai .ai-task-menu__queue { gap: 6px; }
 .toolbar-menu--ai .ai-task-menu__queue small { min-width: 0; white-space: normal; }

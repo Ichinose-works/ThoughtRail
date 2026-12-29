@@ -237,16 +237,20 @@ export function AiModelPicker({
   };
 
   const purpose = AI_JOB_KIND_LABELS[kind], unit = batch ? "这一批" : "这一次", nameOf = (task: AiJobKind) => modelDisplayName(defaults[task].model);
-  const replaced = others.filter(task => defaults[task].model && (defaults[task].model !== ownDefault.model || defaults[task].provider !== ownDefault.provider));
+  // Every task that has a model loses it, so each is named with the one it has.
+  const replaced = new Map<string, string[]>();
+  for (const task of AI_TASKS) if (defaults[task].model) replaced.set(nameOf(task), [...replaced.get(nameOf(task)) ?? [], AI_JOB_KIND_LABELS[task]]);
+  const mixed = AI_TASKS.some(task => defaults[task].model !== ownDefault.model || defaults[task].provider !== ownDefault.provider);
   const effect = scope === "once" ? ownDefault.model ? `用完${unit}，仍回到默认的 ${nameOf(kind)}。` : `只用${unit}，不设默认。`
     : scope === "task" ? `以后${purpose}都用它，其他任务不变。`
-    : `以后三项任务都用它${replaced.length ? `，会换掉${replaced.map(task => `${AI_JOB_KIND_LABELS[task]}的 ${nameOf(task)}`).join("、")}` : ""}。`;
+    : `${AI_TASKS.map(task => AI_JOB_KIND_LABELS[task]).join("、")}以后都用它${replaced.size ? `，换掉现在的 ${mixed
+      ? [...replaced].map(([name, tasks]) => `${name}（${tasks.join("、")}）`).join("、") : nameOf(kind)}` : ""}。`;
   const everyTask = fixedScope === "all";
   return <div popover="manual" ref={panel} id="ai-task-model-menu" className="ai-model-picker" data-ai-model-picker
     role="dialog" aria-label={everyTask ? "全部任务的默认模型" : fixedScope ? `${purpose}的默认模型` : `${purpose}用的模型`} onKeyDown={keydown}>
     <div className="ai-model-picker__current">
       <strong>{everyTask ? "全部任务" : purpose}</strong>
-      {everyTask && replaced.length > 0 ? <span>现在各用各的</span> : selection.model
+      {everyTask && mixed ? <span>现在各用各的</span> : selection.model
         ? <span title={selection.model}>{chosenOnce ? "本次用" : "现在用"} {modelDisplayName(selection.model)}</span> : <span>还没选模型</span>}
       {chosenOnce && <button type="button" onClick={() => { onFollowDefault(); anchor.focus({ preventScroll: true }); }}>改回默认</button>}
     </div>
@@ -287,15 +291,15 @@ export function AiModelPicker({
     {configured && !needle && all.length > curated.length && <div className="ai-model-picker__tools">
       <button type="button" aria-pressed={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? `只看常用的 ${curated.length} 个` : `显示全部 ${all.length} 个`}</button>
     </div>}
-    {provider !== "ollama" && configured && <p>运行任务时才会把正文发给 {AI_PROVIDER_LABELS[provider]}。</p>}
-    <details className="ai-model-picker__manual">
-      <summary>手动填写模型 ID</summary>
+    {configured && <p>选好后不会马上运行{provider !== "ollama" && `；运行任务时才把正文发给 ${AI_PROVIDER_LABELS[provider]}`}。</p>}
+    {configured && <details className="ai-model-picker__manual">
+      <summary>手动填写 {AI_PROVIDER_LABELS[provider]} 的模型 ID</summary>
       <form onSubmit={event => { event.preventDefault(); if (canApplyManual) choose(manual); }}>
         <input spellCheck={false} autoComplete="off" aria-label="模型 ID" value={drafts[provider] ?? ""}
           onChange={event => setDrafts(old => ({ ...old, [provider]: event.target.value }))} />
         <button type="submit" disabled={!canApplyManual}>用这个 ID</button>
       </form>
       {manual && !canApplyManual && <p role="alert">模型 ID 最多 160 个字符，且不能含控制字符。</p>}
-    </details>
+    </details>}
   </div>;
 }
