@@ -1054,6 +1054,109 @@ mod tests {
         .is_empty());
     }
     #[test]
+    fn batch_release_keeps_unselected_snapshot_and_document_history() {
+        fn contents(db: &Connection) -> Vec<(String, String, String, String)> {
+            db.prepare(
+                "SELECT 'doc', id, title, body FROM documents
+                 UNION ALL SELECT document_id, id, title, body FROM revisions
+                 UNION ALL SELECT 'file', id, source_path, relative_path FROM file_snapshots ORDER BY 1, 2",
+            )
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+        }
+
+        let (root, vault, control) = fixture();
+        let selected: Vec<_> = (0..3)
+            .map(|i| {
+                let path = root.path().join(format!("sample-{i}.txt"));
+                fs::write(&path, format!("unchanged original {i}")).unwrap();
+                crate::file_snapshot::import_at(&vault, &path).unwrap()
+            })
+            .collect();
+        let doc = create_document_at(&vault, "earlier text").unwrap();
+        save_document_at(
+            &vault,
+            &serde_json::from_value(serde_json::json!({"id":doc.id,"body":"later text"})).unwrap(),
+        )
+        .unwrap();
+        let before = contents(&open_database(&vault).unwrap());
+        assert!(before.iter().any(|row| row.0 == doc.id));
+        let backup =
+            crate::backup::create_backup_at(&vault, crate::backup::BackupKind::Manual, 1).unwrap();
+        let backup = serde_json::to_value(backup).unwrap();
+        let assets = vault
+            .join("backups")
+            .join(backup["assetDirectory"].as_str().unwrap());
+        let archived_file =
+            |path: &str| assets.join(Path::new(path).strip_prefix("assets").unwrap());
+        for file in &selected {
+            assert!(archived_file(&file.relative_path).is_file());
+        }
+        let ids: Vec<_> = selected.iter().map(|s| s.id.clone()).collect();
+        let report = cleanup_at(
+            &vault,
+            &ResourceCleanupInput {
+                ids: ids.clone(),
+                release_snapshots: true,
+                include_backups: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(report.processed, ids);
+        for (i, s) in selected.iter().enumerate() {
+            assert!(!vault.join(&s.relative_path).try_exists().unwrap());
+            assert!(!archived_file(&s.relative_path).try_exists().unwrap());
+            assert_eq!(
+                fs::read_to_string(&s.source_path).unwrap(),
+                format!("unchanged original {i}")
+            );
+        }
+        let original = fs::read(&control.source_path).unwrap();
+        assert_eq!(
+            fs::read(vault.join(&control.relative_path)).unwrap(),
+            original
+        );
+        assert_eq!(
+            fs::read(archived_file(&control.relative_path)).unwrap(),
+            original
+        );
+        let archived = Connection::open_with_flags(
+            vault
+                .join("backups")
+                .join(backup["fileName"].as_str().unwrap()),
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )
+        .unwrap();
+        let working = open_database(&vault).unwrap();
+        for db in [&*working, &archived] {
+            assert_eq!(contents(db), before);
+            for s in &selected {
+                assert_eq!(
+                    crate::file_snapshot::content_state(db, &s.id).unwrap(),
+                    "released"
+                );
+            }
+            assert_eq!(
+                crate::file_snapshot::content_state(db, &control.id).unwrap(),
+                "snapshot"
+            );
+        }
+        drop(archived);
+        drop(working);
+        let drill = serde_json::to_value(
+            crate::backup::run_restore_drill_at(&vault, backup["id"].as_str().unwrap()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(drill["valid"], true);
+        assert_eq!(drill["complete"], true);
+    }
+
+    #[test]
     fn failed_release_transaction_keeps_payload_and_does_not_change_backups() {
         let (_root, vault, snapshot) = fixture();
         let backup = serde_json::to_value(
