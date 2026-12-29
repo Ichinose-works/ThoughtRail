@@ -9,7 +9,7 @@ import { useLibraryTitleRun } from "./hooks/useLibraryTitleRun";
 import { LibraryTitleRunPanel } from "./components/LibraryTitleRunPanel";
 import { EditorBodyMenu } from "./components/EditorBodyMenu";
 import type { UndoDocumentTitleInput } from "./types";
-import { flushLabelEdits, mergeTagEdit } from "./services/labelEdits";
+import { flushLabelEdits } from "./services/labelEdits";
 import { workspaceContentPainted } from "./services/windowSessions";
 import { DocumentNavigationHistory, type DocumentVisit } from "./utils/documentNavigation";
 import { useWarningDismissals, type AppWarning } from "./hooks/useWarningDismissals";
@@ -73,7 +73,7 @@ import { canPairDocument, type QuickDocumentPair } from "./utils/quickDocumentPa
 import { FlowSearchPanel } from "./components/FlowSearchPanel";
 import { DocumentHistory } from "./components/HistoryView";
 import { LibrarySwitchDialog } from "./components/LibrarySwitchDialog";
-import { DOCUMENT_TYPES, DocumentInfoPanel } from "./components/DocumentInfoPanel";
+import { DocumentInfoPanel, organizationOf } from "./components/DocumentInfoPanel";
 import { editTagsInPlace } from "./components/DocumentLabels";
 import { useKnownTags } from "./components/TagField";
 import { CommandPalette, type PaletteCommand } from "./components/CommandPalette";
@@ -1804,11 +1804,12 @@ export function DesktopApp({
   const resumeFlowRef = useRef(false);
   const flowFromTopRef = useRef(false);
   // The flow keeps a tab of its own: open until closed, whichever draft is in front.
-  const [flowPlaces, setFlowPlaces] = useState<string[]>(initialSession?.flowPlaces ?? []);
+  const [flowPlaces, setFlowPlaces] = useState<string[]>(initialWorkspace?.flowPlaces ?? []);
   const flowOpen = viewMode === "flow" && !quickPair;
   useEffect(() => {
-    if (flowOpen) setFlowPlaces(current => current.includes(activeFolderId) ? current : [...current, activeFolderId]);
-  }, [flowOpen, activeFolderId]);
+    // Until the library is read, a tag has nowhere to lead and stands for another place.
+    if (flowOpen && !loading) setFlowPlaces(current => current.includes(activeFolderId) ? current : [...current, activeFolderId]);
+  }, [flowOpen, loading, activeFolderId]);
   if (!restoredFlowAnchorAppliedRef.current && !loading) {
     restoredFlowAnchorAppliedRef.current = true;
     const restored = initialWorkspace?.flowAnchor;
@@ -1853,6 +1854,7 @@ export function DesktopApp({
     activeFolderId: safePair?.origin.folderId ?? originFolderId,
     lastOrdinaryFolderId,
     pinnedIds: pinnedIds.filter(id => documentMap.has(id)),
+    flowPlaces: loading ? flowPlaces : flowPlaces.filter(place => placeName(place) !== null),
     documentViews: [...windowDocumentViewStates.values()].filter(view =>
       view.documentId === activeDocumentId || pinnedIds.includes(view.documentId) ||
         quickPair?.ids.includes(view.documentId) || quickPair?.origin.activeId === view.documentId),
@@ -1867,7 +1869,6 @@ export function DesktopApp({
       activeFolderId: originFolderId,
       flowAnchor: anchor ? { key: flowViewKey, anchor } : null } } : sidebar,
     rangeTitle,
-    flowPlaces: flowPlaces.filter(place => placeName(place) !== null),
     bodies: recoveryBodies(),
     quickPair: safePair,
     temporaryIds: openDocumentIdsRef.current.filter(id => documentMap.get(id)?.temporaryDraft),
@@ -2508,7 +2509,7 @@ export function DesktopApp({
     await navigateDocumentSafely(documentId, () => setActiveDocumentId(documentId));
   }, [activeDocumentId, navigateDocumentSafely]);
 
-  const commitDocumentPreview = useCallback((documentId: string, searchMatch?: DocumentSearchMatch, folderId?: string) => {
+  const commitDocumentPreview = useCallback((documentId: string, searchMatch?: DocumentSearchMatch, folderId?: string, alone = false) => {
     const current = searchDocumentMap.current.get(documentId);
     if (searchMatch && (!current || current.draftVisible === false || current.status === "trashed")) return;
     const onStale = () => setFolderActionNotice("正文已更改，请重新选择要定位的命中。");
@@ -2520,7 +2521,7 @@ export function DesktopApp({
       reveal = { documentId, ...range, sourceBody: current.body, requestId: ++editorRevealRequestIdRef.current, onStale };
     }
     setSidebarRevealRequest(null);
-    const inFlow = viewMode === "flow" && (folderDocuments.some(doc => doc.id === documentId) || visibleFlowDocuments.some(doc => doc.id === documentId));
+    const inFlow = !alone && viewMode === "flow" && (folderDocuments.some(doc => doc.id === documentId) || visibleFlowDocuments.some(doc => doc.id === documentId));
     if (inFlow) {
       if (!visibleFlowDocuments.some(doc => doc.id === documentId)) setSelectedFlowOnly(false);
       setFlowNavigation({ documentId, requestId: crypto.randomUUID() });
@@ -3013,11 +3014,12 @@ export function DesktopApp({
     setSearchQuery("");
     flowFromTopRef.current = asPlace;
     if (asPlace) resumeFlowRef.current = true;
-    if (viewMode === "flow") { await changeFolder(viewId); resumeFlowRef.current = false; return; }
+    if (viewMode === "flow") { await changeFolder(viewId); resumeFlowRef.current = false; return true; }
     flowTargetRef.current = viewId;
-    await changeViewMode("flow");
+    const opened = await changeViewMode("flow");
     flowTargetRef.current = null;
     if (asPlace) resumeFlowRef.current = false;
+    return opened;
   };
 
   /** From a flow to one draft on its own; the flow waits on its tab. */
@@ -3055,20 +3057,23 @@ export function DesktopApp({
   }, [editorDisplayPreferences.quickIdeaMode, sidebarHidden]);
 
   // Focus hides the workspace around a draft; leaving gives back whatever was there, a flow included.
-  const focusFromFlow = useRef<string | null>(null);
+  const focusFromFlow = useRef<{ place: string; query: string; selected: string[] | null } | null>(null);
   const enterFocus = async () => {
-    const place = flowOpen ? activeFolderId : null;
+    const origin = flowOpen ? { place: activeFolderId, query: searchQuery, selected: selectedFlowOnly ? selectedDocumentIds : null } : null;
     if (viewMode !== "single" && !(await changeViewMode("single"))) return;
-    focusFromFlow.current = place;
+    focusFromFlow.current = origin;
     if (!editorDisplayPreferences.quickIdeaMode) toggleQuickIdeaMode();
   };
   const leaveFocus = async () => {
-    toggleQuickIdeaMode();
-    const place = focusFromFlow.current;
+    const origin = focusFromFlow.current;
+    if (origin && placeName(origin.place) !== null) {
+      resumeFlowRef.current = true;
+      try { if (!(await openFlow(origin.place))) return; } finally { resumeFlowRef.current = false; }
+      setSearchQuery(origin.query);
+      if (origin.selected) { setSelectedDocumentIds(origin.selected); setSelectedFlowOnly(true); }
+    }
     focusFromFlow.current = null;
-    if (place === null || placeName(place) === null) return;
-    resumeFlowRef.current = true;
-    try { await (place === activeFolderId ? changeViewMode("flow") : openFlow(place)); } finally { resumeFlowRef.current = false; }
+    toggleQuickIdeaMode();
   };
   const captureInFocus = () => {
     if (!editorDisplayPreferences.quickIdeaMode) directoryBeforeQuick.current = !sidebarHidden;
@@ -3436,7 +3441,7 @@ export function DesktopApp({
   const historyDocument = historyDocumentId
     ? documentMap.get(historyDocumentId) ?? null
     : null;
-  const closeHistory = useCallback(() => { setHistoryOpen(false); setHistoryDocumentId(null); }, []);
+  const closeHistory = useCallback(() => { ++historyRequestRef.current; setHistoryLoading(false); setHistoryOpen(false); setHistoryDocumentId(null); }, []);
   const historyVisible = historyOpen && historyDocument !== null;
   // Going somewhere from the directory leaves the trash, as it leaves a history.
   const trashPlace = `${activeDocumentId}/${activeFolderId}/${viewMode}`;
@@ -3445,9 +3450,9 @@ export function DesktopApp({
     if (!trashOpen) { trashOpenedAt.current = trashPlace; return; }
     if (trashOpenedAt.current !== trashPlace) setTrashOpen(false);
   }, [trashOpen, trashPlace]);
-  // History replaces the page of the document it belongs to; opening another one leaves it.
+  // History replaces the page of the document it belongs to; opening another one leaves it, even while it is being read.
   useEffect(() => {
-    if (historyOpen && historyDocumentId && activeDocumentId !== historyDocumentId) closeHistory();
+    if (historyDocumentId && activeDocumentId !== historyDocumentId) closeHistory();
   }, [activeDocumentId]);
 
   const openHistory = useCallback(async (documentId: string | null | undefined) => {
@@ -3520,6 +3525,9 @@ export function DesktopApp({
     incoming = false
   ): Promise<boolean> => {
     if (!relationsTargetId || relationsBusy) return false;
+    // By the time this comes back another document's relations may be on screen.
+    const request = relationsRequestRef.current, fail = (message: string) =>
+      (relationsRequestRef.current === request ? setRelationsError : setWindowActionError)(message);
     setRelationsBusy(true);
     setRelationsError(null);
     try {
@@ -3527,15 +3535,15 @@ export function DesktopApp({
         ? createDocumentRelation(targetDocumentId, relationsTargetId, relationType)
         : createDocumentRelation(relationsTargetId, targetDocumentId, relationType));
       if (!created) {
-        setRelationsError("正文尚未安全保存，关系没有建立。");
+        fail("正文尚未安全保存，关系没有建立。");
         return false;
       }
       // The receipt describes the relation from its own start; read it again from this side.
       const relations = incoming ? await loadDocumentRelations(relationsTargetId) : null;
-      setDocumentRelations((current) => relations ?? [...current, created]);
+      if (relationsRequestRef.current === request) setDocumentRelations((current) => relations ?? [...current, created]);
       return true;
     } catch (error) {
-      setRelationsError(String(error));
+      fail(String(error));
       return false;
     } finally {
       setRelationsBusy(false);
@@ -3551,18 +3559,20 @@ export function DesktopApp({
     relationId: string
   ): Promise<boolean> => {
     if (relationsBusy) return false;
+    const request = relationsRequestRef.current, fail = (message: string) =>
+      (relationsRequestRef.current === request ? setRelationsError : setWindowActionError)(message);
     setRelationsBusy(true);
     setRelationsError(null);
     try {
       const removed = await removeDocumentRelation(relationId);
       if (!removed) {
-        setRelationsError("正文尚未安全保存，关系没有移除。");
+        fail("正文尚未安全保存，关系没有移除。");
         return false;
       }
       setDocumentRelations((current) => current.filter((relation) => relation.id !== relationId));
       return true;
     } catch (error) {
-      setRelationsError(String(error));
+      fail(String(error));
       return false;
     } finally {
       setRelationsBusy(false);
@@ -3608,15 +3618,11 @@ export function DesktopApp({
     setRelationsTargetId(null);
     setDocumentRelations([]);
     setRelationsError(null);
-    setSearchQuery("");
-    setActiveFolderId(document.folderId);
-    setDocumentSelectionMode(false);
-    setSelectedDocumentIds([]);
-    setSelectedFlowOnly(false);
-    setReorderModeActive(false);
-    setViewMode("single");
-    await previewDocument(document.id);
-  }, [documentMap, previewDocument]);
+    await navigateDocumentSafely(document.id, () => {
+      commitDocumentPreview(document.id, undefined, document.folderId, true);
+      setSearchQuery("");
+    });
+  }, [documentMap, navigateDocumentSafely, commitDocumentPreview]);
 
   const openRelatedDocumentInTrash = useCallback(() => {
     relationsRequestRef.current += 1;
@@ -3975,9 +3981,8 @@ export function DesktopApp({
         if (importedDocument) await navigateDocumentSafely(importedDocument.id, () => {
           if (visibility !== transferVisibility.current) return;
           commitDocumentPreview(importedDocument.id, undefined,
-            source === "folder" && report.rootFolderId ? report.rootFolderId : importFolderId);
+            source === "folder" && report.rootFolderId ? report.rootFolderId : importFolderId, true);
           setSearchQuery("");
-          setViewMode("single");
         });
       } catch (error) {
         if (visibility === transferVisibility.current) setTransferError(String(error));
@@ -4013,9 +4018,8 @@ export function DesktopApp({
         : null;
       if (importedDocument) await navigateDocumentSafely(importedDocument.id, () => {
         if (visibility !== transferVisibility.current) return;
-        commitDocumentPreview(importedDocument.id, undefined, importFolderId);
+        commitDocumentPreview(importedDocument.id, undefined, importFolderId, true);
         setSearchQuery("");
-        setViewMode("single");
       });
     } catch (error) {
       if (visibility === transferVisibility.current) setTransferError(String(error));
@@ -4396,9 +4400,8 @@ export function DesktopApp({
       if (viewState?.documentId === documentId) {
         setWindowDocumentViewStates(current => new Map(current).set(documentId, { ...viewState, updatedAt: Date.now() }));
       }
-      commitDocumentPreview(documentId, undefined, document.folderId);
+      commitDocumentPreview(documentId, undefined, document.folderId, true);
       setSearchQuery("");
-      setViewMode("single");
     });
   }, [documentMap, navigateDocumentSafely, commitDocumentPreview]);
 
@@ -4744,12 +4747,12 @@ export function DesktopApp({
   );
 
   const saveManualOrganization = useCallback(
-    async (input: ManualOrganizationInput): Promise<boolean> => {
+    async (input: ManualOrganizationInput, base: ManualOrganizationInput): Promise<boolean> => {
       if (organizeSaving) return false;
       setOrganizeSaving(true);
       setOrganizeError(null);
       try {
-        const updated = await updateManualOrganization(input);
+        const updated = await updateManualOrganization(input, base);
         if (!updated) {
           setOrganizeError("没有保存：正文还有未保存的内容。");
           return false;
@@ -4765,15 +4768,11 @@ export function DesktopApp({
     [organizeSaving, updateManualOrganization]
   );
 
-  const saveDocumentTags = async (documentId: string, edited: string[], base: readonly string[]) => {
+  const saveDocumentTags = async (documentId: string, tags: string[], base: readonly string[]) => {
+    const target = documentMap.get(documentId);
+    if (!target) return false;
     try {
-      const flushed = await flushDocument(documentId);
-      // Another window may have changed the labels since this edit began.
-      const target = searchDocumentMap.current.get(documentId);
-      if (!target) return false;
-      const tags = mergeTagEdit(target.tags, base, edited);
-      const saved = flushed && await updateManualOrganization({ documentId, documentType: DOCUMENT_TYPES.find(type => type === target.kind) ?? "未分类", typeLocked: target.typeLocked ?? false,
-        seriesName: target.seriesName ?? "", seriesLocked: target.seriesLocked ?? false, tags });
+      const saved = await updateManualOrganization({ ...organizationOf(target), tags }, { ...organizationOf(target), tags: [...base] });
       if (!saved) setWindowActionError("标签没有保存：正文还有未保存的内容。");
       return !!saved;
     } catch (error) { setWindowActionError(`标签没有保存：${String(error)}`); return false; }
@@ -5620,7 +5619,7 @@ export function DesktopApp({
       {windowLibraryContext && <PrivateVaultPanel
         key={windowLibraryContext.libraryId + ":" + windowLibraryContext.bindingGeneration}
         libraryId={windowLibraryContext.libraryId}
-        activeId={activeDocumentId}
+        activeId={activeDocument?.id ?? null}
         prepare={async id => (await settlePrivateEditor(id)) &&
           (await settlePrivateOwnerDrafts({ libraryId: windowLibraryContext.libraryId, documentId: id })) &&
           (await flushLabelEdits()) && (await waitForFileReferenceOperations()) &&
@@ -5633,6 +5632,7 @@ export function DesktopApp({
             clearVaultImagePreviewUrls(); recentImageImportsRef.current.clear(); setImageAssets([]); void reloadImageAssets();
             setSemanticResult(null); ++semanticSearchRequestRef.current;
             ++relationsRequestRef.current; setDocumentRelations([]); setRelationsTargetId(null);
+            if (organizeTargetId === id) setOrganizeTargetId(null); else if (organizeTargetId) void openDocumentRelations(organizeTargetId);
             setPageRelations(current => !current || current.id === id ? null
               : { ...current, list: current.list.filter(relation => relation.relatedDocumentId !== id) });
             if (historyDocumentId === id) {

@@ -36,7 +36,11 @@ fn scrub_tag_scopes(db: &Connection, payload: &mut Value) -> Result<(), String> 
             views.insert(view.to_string());
         }
     }
-    for path in ["/sidebar/tags", "/sidebar/documentGroups"] {
+    for path in [
+        "/sidebar/tags",
+        "/sidebar/documentGroups",
+        "/sidebar/workspace/flowPlaces",
+    ] {
         views.extend(
             payload
                 .pointer(path)
@@ -78,7 +82,11 @@ fn scrub_tag_scopes(db: &Connection, payload: &mut Value) -> Result<(), String> 
             payload["rangeTitle"] = Value::Null;
         }
     }
-    for path in ["/sidebar/tags", "/sidebar/documentGroups"] {
+    for path in [
+        "/sidebar/tags",
+        "/sidebar/documentGroups",
+        "/sidebar/workspace/flowPlaces",
+    ] {
         if let Some(values) = payload.pointer_mut(path).and_then(Value::as_array_mut) {
             values.retain(|v| !v.as_str().is_some_and(|id| hidden.contains(id)));
         }

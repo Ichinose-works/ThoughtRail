@@ -24,7 +24,7 @@ export function SideDraftHistoryDialog(props: Props) {
 function HistoryPanel({ scope, sideId, onClose, onRestored }: Props) {
   const [revision, select] = useState<number | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const [history, setHistory] = useState<SideDraftHistory | null>(null);
+  const [history, setHistory] = useState<SideDraftHistory & { shown: number | null } | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const active = useRef(false);
@@ -37,18 +37,19 @@ function HistoryPanel({ scope, sideId, onClose, onRestored }: Props) {
     setError("");
     void readSideDraftHistory({ libraryId, documentId }, sideId, revision).then(data => {
       if (cancelled) return;
-      setHistory(data);
+      setHistory({ ...data, shown: revision });
       // The list opens on its newest version instead of on an empty page.
       if (revision === null && data.items.length) select(data.items[0].revision);
     }).catch(e => { if (!cancelled) setError(String(e)); });
     return () => { cancelled = true; };
   }, [libraryId, documentId, sideId, revision, refresh]);
 
-  const selected = history?.items.find(item => item.revision === revision);
+  // What is on the page, and so what can be restored: the last version chosen may still be on its way.
+  const selected = history?.items.find(item => item.revision === history.shown), ready = history?.shown === revision;
   const diff = useMemo(() => history && history.selectedBody !== null
     ? buildHistoryRestoreDiff(history.current.body, history.selectedBody) : null, [history]);
   async function restore() {
-    if (!history || !selected || restoring.current || error) return;
+    if (!history || !selected || !ready || restoring.current || error) return;
     restoring.current = true;
     setSaving(true);
     try {
@@ -64,9 +65,9 @@ function HistoryPanel({ scope, sideId, onClose, onRestored }: Props) {
   return <HistoryView selectedId={revision === null ? null : String(revision)} onSelect={id => select(Number(id))}
     items={(history?.items ?? []).map(item => ({ id: String(item.revision), at: item.createdAt, reason: reasons[item.reason],
       label: item.name === history!.current.name ? item.excerpt || "空白" : `《${item.name}》` }))}
-    onClose={onClose} onRestore={() => void restore()} loading={!history || !diff} busy={saving} diff={diff}
+    onClose={onClose} onRestore={() => void restore()} loading={!history || !diff || !ready} busy={saving} diff={diff}
     unchanged={!!selected && !!diff && !diff.changeCount && selected.name === history!.current.name}
     error={error && <>{error} <button type="button" onClick={() => setRefresh(n => n + 1)}>重新读取</button></>}>
-    {selected && diff && <HistoryPage title={selected.name} currentTitle={history!.current.name} diff={diff} />}
+    {selected && diff && !error && <HistoryPage title={selected.name} currentTitle={history!.current.name} diff={diff} />}
   </HistoryView>;
 }

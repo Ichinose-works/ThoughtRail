@@ -7,7 +7,7 @@ const library = "11111111-1111-4111-8111-111111111111";
 const childId = "22222222-2222-4222-8222-222222222222";
 const state: WorkspaceRecovery = {
   sidebarHidden: true, sidebarWidth: 330, sidebarScrollTop: 700, display: { ...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickIdeaMode: true, fontScale: 1.25, lineHeightScale: 1.3, letterSpacing: 0.07 },
-  viewMode: "flow", activeDocumentId: "doc", activeFolderId: "recent", pinnedIds: ["doc"],
+  viewMode: "flow", activeDocumentId: "doc", activeFolderId: "recent", pinnedIds: ["doc"], flowPlaces: ["recent", "tag:夜班"],
   documentViews: [{ documentId: "doc", anchor: 3, head: 5, scrollTop: 72, updatedAt: 1 }],
   flowAnchor: { key: "recent:updated::all", anchor: { documentId: "doc", anchorOffset: 30 } }
 };
@@ -16,7 +16,7 @@ it("explicit document windows inherit presentation but discard unrelated tabs an
   const parent = { ...state, display: { ...state.display, multiTabEnabled: true } };
   const child = workspaceForTargetDocument(parent, "target")!;
   expect(child).toMatchObject({ sidebarHidden: true, sidebarWidth: 330, activeDocumentId: "target",
-    viewMode: "single", pinnedIds: ["target"], documentViews: [], flowAnchor: null });
+    viewMode: "single", pinnedIds: ["target"], documentViews: [], flowPlaces: [], flowAnchor: null });
   expect(child.display).toEqual(parent.display);
   expect(parent.pinnedIds).toEqual(["doc"]);
   expect(workspaceForTargetDocument(parent, null)).toBe(parent);
@@ -65,6 +65,8 @@ it("restores the last successful close, rolls back a rejected close and isolates
 it("rejects malformed recovery data without requiring document or preference changes", () => {
   expect(parseWorkspaceRecovery({ ...state, documentViews: [{ anchor: NaN }] })).toBeUndefined();
   expect(parseWorkspaceRecovery({ ...state, viewMode: "unknown" })).toBeUndefined();
+  expect(parseWorkspaceRecovery(state)?.flowPlaces).toEqual(["recent", "tag:夜班"]);
+  expect(parseWorkspaceRecovery({ ...state, flowPlaces: [1] })).toMatchObject({ pinnedIds: ["doc"] });
 });
 
 it("retains content anchors through the existing per-library close record and drops only malformed anchors", async () => {

@@ -92,8 +92,10 @@ export function buildFlowSearchPreview(
       edits.push({ from: stored(anchor), to: stored(head), insert: options.regexp ? expand(match, replacement, found) : replacement });
     }
     if (!edits.length) continue;
-    preview.edits.push(...edits);
-    const newBody = edits.reduceRight(applyFlowEdit, body);
+    let from = 0;
+    const parts: string[] = [];
+    for (const edit of edits) { preview.edits.push(edit); parts.push(body.slice(from, edit.from), edit.insert); from = edit.to; }
+    const newBody = parts.join("") + body.slice(from);
     if (newBody !== body) preview.replacements.push({ documentId: document.id, expectedBody: body, newBody, matchCount: edits.length });
   }
   preview.matchCount = preview.matches.length;

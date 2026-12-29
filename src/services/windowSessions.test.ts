@@ -39,8 +39,6 @@ describe("window session persistence",()=>{
     expect(parseWindowSessionPayload(payload())?.search.fields).toBe("body");
     expect(parseWindowSessionPayload({...payload(),bodies:[{}]})).toBeNull();
     expect(parseWindowSessionPayload({...payload(),version:9})).toBeNull();
-    expect(parseWindowSessionPayload({...payload(),flowPlaces:["inbox","tag:夜班"]})?.flowPlaces).toEqual(["inbox","tag:夜班"]);
-    expect(parseWindowSessionPayload({...payload(),flowPlaces:[1]})).toMatchObject({ version:1, flowPlaces:undefined });
   });
   it("serializes snapshots, freezes input, retries failed writes and skips unchanged snapshots",async()=>{
     let release!:()=>void; const values:string[]=[];

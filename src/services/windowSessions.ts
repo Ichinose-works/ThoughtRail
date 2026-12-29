@@ -17,8 +17,6 @@ export interface RecoveryPanels {
 export interface WindowSessionPayload {
   version: 1;
   rangeTitle?: string;
-  /** Places whose flow has a tab. Absent in sessions saved by earlier versions. */
-  flowPlaces?: string[];
   /** Added to the native restore receipt for an explicit organizer action. */
   workspaceRestore?: boolean;
   quickPair?: QuickDocumentPair;
@@ -58,7 +56,7 @@ export function parseWindowSessionPayload(value: unknown): WindowSessionPayload 
   if (item.panels && (![item.panels.historyId,item.panels.relationsId,item.panels.organizeId,item.panels.aggregateMergeId,item.panels.transferFolderId].every(id => id === null || typeof id === "string") ||
     ![item.panels.trash,item.panels.tagManager,item.panels.switchLibrary].every(value => typeof value === "boolean") ||
     (item.panels.settingsSection !== null && !["editor","shortcuts","ai","backup","other","about"].includes(item.panels.settingsSection)))) return null;
-  return { ...item, flowPlaces: ids(item.flowPlaces) ? item.flowPlaces : undefined, quickPair: parseQuickDocumentPair(item.quickPair), sidebar: parseSidebarExpansion(item.sidebar),
+  return { ...item, quickPair: parseQuickDocumentPair(item.quickPair), sidebar: parseSidebarExpansion(item.sidebar),
     placement: isRememberableWindowPlacement(item.placement) ? item.placement : null };
 }
 

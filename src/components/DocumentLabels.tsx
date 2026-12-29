@@ -45,7 +45,9 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
   const type = !labelsHidden && document.kind !== "未分类" && document.kind, series = !labelsHidden && document.seriesName;
   const kind = !!type || !!series, kindText = <>{type}{series && <>{type && " "}系列 <span>{series}</span></>}</>;
   const tags = labelsHidden ? [] : document.tags;
-  return <div className={`${className}${kind || tags.length ? " has-labels" : ""}${editing ? " is-editing" : ""}`}>
+  // Pressing one of these is not opening the card it is on: that would swallow the click.
+  return <div className={`${className}${kind || tags.length ? " has-labels" : ""}${editing ? " is-editing" : ""}`}
+    onMouseDown={event => { if ((event.target as Element).closest("button")) event.stopPropagation(); }}>
     {folderTrail?.length ? <span className="document-place">
       {onOpenFolder && <button type="button" className="document-flow" aria-label={`用一图流打开「${folderTrail.at(-1)}」`} title={`一图流：把「${folderTrail.at(-1)}」连成一页`} onClick={onOpenFolder}><Icon name="stack" size={15} /></button>}
       <button type="button" className="document-location" title={`${folderTrail.join(" › ")}\n在目录里找到它`} onClick={onLocate}>{folderTrail.at(-1)}</button></span> : null}
@@ -53,7 +55,7 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
     {onOpenHistory && !document.isDraft ? <button type="button" className="document-time" aria-label="历史" title="看历史" onClick={onOpenHistory}><DocumentModifiedTime document={document} /></button>
       : <DocumentModifiedTime document={document} />}
     {kind && (onOrganize ? <button type="button" className="document-labels" title="系列、类型与关系" onClick={onOrganize}>{kindText}</button> : <span>{kindText}</span>)}
-    {editing && onSaveTags ? <TagEditor tags={tags} known={knownTags} onSave={onSaveTags} onClose={() => setEditing(false)} onMore={onOrganize} />
+    {editing && onSaveTags ? <TagEditor documentId={document.id} tags={tags} known={knownTags} onSave={onSaveTags} onClose={() => setEditing(false)} onMore={onOrganize} />
       : editable && !tags.length ? <button type="button" aria-label="添加标签" title="添加标签" onClick={() => setEditing(true)}><Icon name="tag" size={15} /></button>
       : editable ? <span className="document-tags">{tags.map(tag => <button type="button" key={tag} title={`看「${tag}」的文档`} onClick={() => onOpenTag?.(tag)}>#{tag}</button>)}
       </span>
@@ -61,13 +63,13 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
     {!editing && related?.slice(0, 2).map(item => <button type="button" key={item.id} className="document-relation" title={`打开《${item.title}》`} onClick={item.open}>
       {item.label} <span>{item.title}</span></button>)}
     {editable && !editing && tags.length > 0 && <button type="button" className="document-tags__edit" aria-label="编辑标签" title="编辑标签" onClick={() => setEditing(true)}><Icon name="plus" size={13} /></button>}
-    {onOpenAlone && <button type="button" aria-label="单独打开" title="单独打开" onMouseDown={event => event.stopPropagation()} onClick={onOpenAlone}><Icon name="page" size={13} /></button>}
+    {onOpenAlone && <button type="button" aria-label="单独打开" title="单独打开" onClick={onOpenAlone}><Icon name="page" size={13} /></button>}
   </div>;
 }
 
 /** Saves when the writer leaves it, however they leave; until it is saved, or if it cannot be, it stays. */
-function TagEditor({ tags: shown, known, onSave, onClose, onMore }: {
-  tags: readonly string[]; known: readonly string[]; onSave: (tags: string[], base: readonly string[]) => Promise<boolean>; onClose: () => void; onMore?: () => void;
+function TagEditor({ documentId, tags: shown, known, onSave, onClose, onMore }: {
+  documentId: string; tags: readonly string[]; known: readonly string[]; onSave: (tags: string[], base: readonly string[]) => Promise<boolean>; onClose: () => void; onMore?: () => void;
 }) {
   // What the labels were when editing began, or were last saved as: only the difference is saved, onto whatever they are by then.
   const base = useRef<readonly string[]>([...shown]);
@@ -102,11 +104,11 @@ function TagEditor({ tags: shown, known, onSave, onClose, onMore }: {
   });
   const leave = async (then?: () => void) => { if (await commit()) { onClose(); then?.(); } };
   useEscapeKey(root, () => { void leave(() => { if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true }); }); });
-  // Leaving the draft, the view or the window waits for this. A card scrolled out of sight saves on its way.
+  // Leaving the draft, the view or the window waits for this, and a flow keeps the card while it scrolls.
   useEffect(() => {
-    const release = holdLabelEdit(commit);
+    const release = holdLabelEdit({ documentId, commit, show: () => { root.current?.scrollIntoView?.({ block: "nearest" }); input.current?.focus({ preventScroll: true }); } });
     return () => release(commit());
-  }, [commit]);
+  }, [documentId, commit]);
   return <span ref={root} className="document-tag-editor" onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget) && globalThis.document.hasFocus()) void leave();
   }}>

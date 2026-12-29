@@ -40,6 +40,7 @@ import type { TitleDraftController } from "../hooks/useTitleDrafts";
 import type { ShortcutPreferences } from "../utils/shortcutPreferences";
 import { captureEditorScrollAnchor, editorWithin, IMAGE_LAYOUT_EVENT, IMAGE_LAYOUT_START_EVENT, restoreEditorScrollAnchor, type ImageLayoutChange } from "../utils/editorScrollAnchor";
 import { parseThoughtRailImageReferences } from "../utils/images";
+import { labelsInEdit } from "../services/labelEdits";
 import { DEFAULT_FLOW_TEXT_GEOMETRY, estimateFlowLayoutHeight } from "../utils/flowLayout";
 
 export interface FlowNavigationRequest {
@@ -236,11 +237,13 @@ export function FlowView({
     const indices = defaultRangeExtractor(range);
     // Keep only the navigation target mounted until measured scroll positioning settles.
     // Once focused, normal virtualization resumes and the window retains any later draft.
-    for (const index of [...layoutPinnedIndices, pendingTitleIndex, navigationIndex]) {
+    // A card whose labels are being edited stays too: they are kept nowhere else.
+    const editing = labelsInEdit(), edited = editing.size ? documents.flatMap(({ id }, index) => editing.has(id) ? [index] : []) : [];
+    for (const index of [...layoutPinnedIndices, pendingTitleIndex, navigationIndex, ...edited]) {
       if (index >= 0 && index < range.count && !indices.includes(index)) indices.push(index);
     }
     return indices.sort((a, b) => a - b);
-  }, [pendingTitleIndex, layoutPinnedIndices, navigationIndex]);
+  }, [documents, pendingTitleIndex, layoutPinnedIndices, navigationIndex]);
 
   // Cards keep the same air above them at the top of the page and after a jump.
   const cardMargin = quickPair ? 0 : FLOW_CARD_GAP;
@@ -424,6 +427,8 @@ export function FlowView({
       if (index >= 0) setLayoutPinnedIndices(indices => indices.includes(index) ? indices : [...indices, index]);
     };
     const interrupt = () => {
+      // Taking over before the page has settled is arriving too: from here on scrolling says which draft is read.
+      if (restoringAnchorRef.current) keepActiveOnEntry();
       abandonSearchJump();
       cancelAnimationFrame(navigationFrame.current); explicitTargetRef.current = null; setNavigationIndex(-1);
       cancelAnimationFrame(imageRestoreFrame.current); restoringAnchorRef.current = false; setLayoutPinnedIndices([]);

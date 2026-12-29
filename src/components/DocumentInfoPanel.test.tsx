@@ -52,7 +52,8 @@ it("keeps every edit when the panel is dismissed, including a tag still being ty
   await act(async () => button("锁定系列").click());
   await act(async () => { host.querySelector(".info-backdrop")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
   expect(props.onSave).toHaveBeenCalledExactlyOnceWith({ documentId: "a", documentType: "未分类", typeLocked: true,
-    seriesName: "午夜车站", seriesLocked: true, tags: ["列车", "悬疑", "渡口"] });
+    seriesName: "午夜车站", seriesLocked: true, tags: ["列车", "悬疑", "渡口"] }, { documentId: "a", documentType: "未分类", typeLocked: true,
+    seriesName: "午夜车站", seriesLocked: false, tags: ["列车"] });
   expect(props.onClose).toHaveBeenCalledOnce();
 });
 
@@ -63,7 +64,7 @@ it("writes nothing for an unchanged document and stays open when saving fails", 
   const failing = await mount({ onSave: vi.fn(async () => false) });
   await press(tagInput(), "Backspace");
   await press(tagInput(), "Escape");
-  expect(failing.onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tags: [] }));
+  expect(failing.onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tags: [] }), expect.objectContaining({ tags: ["列车"] }));
   expect(failing.onClose).not.toHaveBeenCalled();
 });
 
@@ -74,7 +75,7 @@ it("saves only what was changed here onto what another window has saved meanwhil
   await mount({ onSave, document: { ...current, tags: ["列车", "夜班"], seriesName: "末班车次", kind: "资料" } });
   await press(tagInput(), "Escape");
   expect(onSave).toHaveBeenCalledExactlyOnceWith({ documentId: "a", documentType: "资料", typeLocked: true,
-    seriesName: "末班车次", seriesLocked: false, tags: ["列车", "夜班", "悬疑"] });
+    seriesName: "末班车次", seriesLocked: false, tags: ["列车", "夜班", "悬疑"] }, expect.objectContaining({ documentType: "资料", tags: ["列车", "夜班"] }));
 });
 
 it("leaves the input method alone while it is composing", async () => {
