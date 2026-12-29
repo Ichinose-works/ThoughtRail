@@ -110,6 +110,8 @@ export function SideDraftPanel(props: Props) {
   const [selection, setSelection] = useState<{id:string; anchor:number; head:number} | null>(null);
   useSyncExternalStore(observeSideWrites, sideWriteVersion);
   const state = loaded && loaded.key === key ? loaded.state : null;
+  const draftsRef = useRef<readonly SideDraftEntry[]>([]);
+  draftsRef.current = state?.drafts ?? [];
   const raw = state?.drafts.find(d => d.id === selected);
   const side = raw && scope ? displaySide(scope,raw) : null;
   const saveError = scope && raw && sideSaveError(scope,raw.id);
@@ -447,6 +449,13 @@ export function SideDraftPanel(props: Props) {
         sideId:tabBook.last(sideScopeKey({libraryId:lib,documentId:detail.documentId})) ?? undefined
       }));
     }
+    // Menus name the draft an excerpt will land in, when it is known here.
+    function nameTarget(event: Event) {
+      const detail = (event as CustomEvent<{ documentId: string; name?: string }>).detail, lib = current.current.libraryId;
+      if (!lib || current.current.owner?.id !== detail.documentId) return;
+      const last = tabBook.last(sideScopeKey({libraryId:lib,documentId:detail.documentId}));
+      detail.name = draftsRef.current.find(draft => draft.id === last)?.name;
+    }
     function receiveExcerpt(event: Event) { excerpt((event as CustomEvent<Excerpt>).detail); }
     function transfer(event: Event) {
       const target = (event as CustomEvent<SideScope & {undo: boolean}>).detail;
@@ -508,6 +517,7 @@ export function SideDraftPanel(props: Props) {
     window.addEventListener("thoughtrail:open-side-draft",requestSide);
     window.addEventListener("thoughtrail:side-transfer",transfer);
     window.addEventListener("thoughtrail:side-excerpt",receiveExcerpt);
+    window.addEventListener("thoughtrail:side-target",nameTarget);
     window.addEventListener("thoughtrail:privacy-changed",privacy);
     window.addEventListener("thoughtrail:editor-history-step",historyStep);
     window.addEventListener("keydown",shortcut,true);
@@ -515,6 +525,7 @@ export function SideDraftPanel(props: Props) {
       window.removeEventListener("thoughtrail:open-side-draft",requestSide);
       window.removeEventListener("thoughtrail:side-transfer",transfer);
       window.removeEventListener("thoughtrail:side-excerpt",receiveExcerpt);
+      window.removeEventListener("thoughtrail:side-target",nameTarget);
       window.removeEventListener("thoughtrail:privacy-changed",privacy);
       window.removeEventListener("thoughtrail:editor-history-step",historyStep);
       window.removeEventListener("keydown",shortcut,true);

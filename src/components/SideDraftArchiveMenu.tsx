@@ -27,7 +27,7 @@ export function SideDraftArchiveMenu({ archived, ready, current, onCloseCurrent,
       disabled={!ready} aria-expanded={!!point}
       onPointerDown={event => { if (point) event.stopPropagation(); }}
       onKeyDown={event => { if (event.key === "ArrowDown") { event.preventDefault(); openAt(event.currentTarget); } }}
-      onClick={event => point ? dismiss() : openAt(event.currentTarget)}><Icon name="archive" size={17} /></button>
+      onClick={event => point ? dismiss() : openAt(event.currentTarget)}><Icon name="folder" size={17} /></button>
     {point && <FileReferenceMenu label="侧稿归档" position={point} className="context-action-menu" busy={false} onClose={dismiss} closeOnBlur>
       <button type="button" role="menuitem" disabled={!current} onClick={() => {
         dismiss(); if (current) onCloseCurrent(current.id);

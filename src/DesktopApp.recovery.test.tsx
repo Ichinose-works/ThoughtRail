@@ -125,14 +125,14 @@ async function navigationFixture(options: { initialDocumentId?: string; initialF
 it("opens only the explicit target as a fixed tab and never leases inherited documents", async () => {
   await navigationFixture({ initialDocumentId: "b" });
   expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("b");
-  expect([...host.querySelectorAll('[role=tab]')].map(tab => tab.textContent)).toEqual(["b"]);
+  expect([...host.querySelectorAll('.tabs [role=tab]')].map(tab => tab.textContent)).toEqual(["b"]);
   expect(fixture.seenLeases.every(ids => ids.every(id => id === "b"))).toBe(true);
 });
 
 it("opens an explicit folder without restoring tabs or automatically opening its first document", async () => {
   const p = await navigationFixture({ initialFolderId: "inbox" });
   expect(host.querySelector("[data-document]")).toBeNull();
-  expect(host.querySelectorAll('[role=tab]')).toHaveLength(0);
+  expect(host.querySelectorAll('.tabs [role=tab]')).toHaveLength(0);
   expect(fixture.seenLeases.every(ids => ids.length === 0)).toBe(true);
   await p.render();
   expect(host.querySelector("[data-document]")).toBeNull();
@@ -291,7 +291,7 @@ it("leases an Alt preview temporarily and releases it without a formal document 
 });
 
 /** Tab names in order; the replaceable preview tab reads as "~name". */
-const tabNames = () => [...host.querySelectorAll('[role=tab]')].map(tab => (tab.closest(".tab--preview") ? "~" : "") + tab.textContent);
+const tabNames = () => [...host.querySelectorAll('.tabs [role=tab]')].map(tab => (tab.closest(".tab--preview") ? "~" : "") + tab.textContent);
 
 it("pins an existing document before other fixed tabs while an already fixed tab is only activated", async () => {
   const p = await navigationFixture({ singleClick: true });
@@ -311,7 +311,7 @@ it("appends ten concurrent creations in request order without replacing the prev
   await p.render();
   await act(async () => {
     for (let index = 0; index < 10; index++)
-      host.querySelector<HTMLButtonElement>('[aria-label="新建空白想法"]')!.click();
+      host.querySelector<HTMLButtonElement>('[aria-label="新建文档"]')!.click();
   });
   expect(pending).toHaveLength(10);
   for (let index = 9; index >= 0; index--) {
@@ -366,14 +366,14 @@ it("creates from the formal scope even while another folder's document is tempor
   Object.assign(p.values, { createDraft: create });
   await p.render();
   // The recent list exposes documents from both ordinary folders.
-  const recent = [...host.querySelectorAll("button")].find(button => button.textContent?.startsWith("最近修改"))!;
+  const recent = [...host.querySelectorAll("button")].find(button => button.textContent?.startsWith("最近 7 天"))!;
   await p.event(recent, "click");
   await p.key("Alt", { altKey: true });
   await p.event(p.row("b"), "mouseover", { altKey: true });
-  await p.event(host.querySelector('[aria-label="新建空白想法"]')!, "click");
+  await p.event(host.querySelector('[aria-label="新建文档"]')!, "click");
   expect(create).toHaveBeenCalledExactlyOnceWith("inbox");
   expect(host.querySelector("[data-document]")?.getAttribute("data-document")).toBe("new");
-  expect([...host.querySelectorAll('[role=tab]')].at(-1)?.textContent).toContain("无标题 4");
+  expect([...host.querySelectorAll('.tabs [role=tab]')].at(-1)?.textContent).toContain("无标题 4");
 });
 
 it("initializes explicit flow/sidebar before showing the editor and retains them after refresh", async () => {

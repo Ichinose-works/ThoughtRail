@@ -124,7 +124,7 @@ export function CommandPalette({ documents, folders, recentIds, openId, commands
   return <div className="palette-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={root} className="palette" role="dialog" aria-modal="true" aria-label="前往或执行">
       <label className="palette__field"><Icon name="search" size={18} />
-        <input autoFocus value={query} placeholder="文稿、文件夹或命令" aria-label="前往或执行" autoComplete="off" spellCheck={false}
+        <input autoFocus value={query} placeholder="文档、文件夹或命令" aria-label="前往或执行" autoComplete="off" spellCheck={false}
           role="combobox" aria-expanded="true" aria-controls="palette-list" aria-activedescendant={entries[index] && `palette-${index}`}
           onChange={event => { setQuery(event.target.value); setSelected(0); }}
           onKeyDown={event => {

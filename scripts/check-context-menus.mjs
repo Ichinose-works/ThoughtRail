@@ -203,8 +203,13 @@ try {
     assert.ok(["auto", "default"].includes(hit.cursor), JSON.stringify(hit));
     return hit;
   }
+  await page.getByRole("tab", { name: "总集", exact: true }).click();
   evidence.aggregateGap = (await gapCursor(page.locator('.sidebar-aggregate-tree [data-reorder-id="ag-parent"]'))).cursor;
+  await page.getByRole("tab", { name: "目录", exact: true }).click();
+  await page.waitForTimeout(200);
   await page.locator(".sidebar__scroll-body").evaluate(el => { el.scrollTop = 0; });
+  await child.waitFor();
+  await page.waitForTimeout(200);
   await child.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
   const ordinaryGap = await gapCursor(child);
   evidence.ordinaryGap = ordinaryGap.cursor;

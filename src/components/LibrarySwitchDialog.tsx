@@ -134,14 +134,14 @@ export function LibrarySwitchDialog({
           {creationTarget?.status === "empty" && (
             <form
               className="library-switch-create"
-              aria-label="确认新建想法库"
+              aria-label="确认新建文档库"
               onSubmit={(event) => {
                 event.preventDefault();
                 onConfirmCreation();
               }}
             >
               <div>
-                <strong>新建想法库</strong>
+                <strong>新建文档库</strong>
                 <small>仅在确认后写入所选空文件夹；当前库会先完成安全保存。</small>
               </div>
               <label>
@@ -250,7 +250,7 @@ export function LibrarySwitchDialog({
             disabled={busy || choosingCreationDirectory}
             onClick={onChooseCreationDirectory}
           >
-            {choosingCreationDirectory ? "正在选择…" : "新建想法库…"}
+            {choosingCreationDirectory ? "正在选择…" : "新建文档库…"}
           </button>
           <span />
           <button type="button" disabled={busy} onClick={close}>取消</button>

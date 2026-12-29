@@ -116,13 +116,13 @@ if(mode==="state"){
  const pages=await Promise.all(all().map(async page=>({page,ctx:await context(page)})));
  const child=pages.find(({page,ctx})=>page!==main&&ctx.libraryId===fixture[0].libraryId).page;
  const other=pages.find(({ctx})=>ctx.libraryId===fixture[1].libraryId).page;
- await child.getByRole("button",{name:"新建空白想法",exact:true}).click();
+ await child.getByRole("button",{name:"新建文档",exact:true}).click();
  await child.locator(".cm-content").waitFor();
  await main.locator(".cm-content").click();
  await main.keyboard.press("Control+End");
  await main.keyboard.press("Shift+ArrowLeft");
- if(!await main.getByRole("textbox",{name:"搜索想法",exact:true}).count()) await main.getByRole("button",{name:"搜索资料库",exact:true}).click();
- await main.getByRole("textbox",{name:"搜索想法",exact:true}).fill("独立");
+ if(!await main.getByRole("textbox",{name:"搜索文档",exact:true}).count()) await main.getByRole("button",{name:"搜索资料库",exact:true}).click();
+ await main.getByRole("textbox",{name:"搜索文档",exact:true}).fill("独立");
  await main.getByRole("combobox",{name:"搜索字段",exact:true}).selectOption("body");
  if(!await other.locator('.app-settings-backdrop').count()) {
   await other.getByRole("button",{name:"一图流",exact:true}).click();

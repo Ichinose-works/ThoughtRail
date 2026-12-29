@@ -31,7 +31,7 @@ interface WorkspaceEmptyStateOptions {
 }
 
 const startWriting = {
-  primaryAction: { kind: "quickCapture", label: "新建想法" },
+  primaryAction: { kind: "quickCapture", label: "新建文档" },
   secondaryAction: { kind: "import", label: "导入…" }
 } as const;
 
@@ -99,7 +99,7 @@ export function resolveWorkspaceEmptyState({
   }
   if (totalDocumentCount === 0) {
     return {
-      title: "还没有想法",
+      title: "还没有文档",
       description: "",
       ...startWriting
     };
@@ -108,7 +108,7 @@ export function resolveWorkspaceEmptyState({
   return {
     title: `「${folderName}」里还没有文档`,
     // Only worth saying when a new idea will not land in the folder on screen.
-    description: creationFolderName && creationFolderName !== folderName ? `新建的想法会放进「${creationFolderName}」。` : "",
+    description: creationFolderName && creationFolderName !== folderName ? `新建的文档会放进「${creationFolderName}」。` : "",
     ...startWriting
   };
 }

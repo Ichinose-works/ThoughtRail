@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DocumentLabels } from "./DocumentLabels";
+
+let host: HTMLDivElement, root: Root;
+beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.body.appendChild(document.createElement("div")); root = createRoot(host); });
+afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+const doc = { updatedLabel: "今天", kind: "未分类", tags: ["列车"], isDraft: false };
+const save = vi.fn(async (_tags: string[]) => true), organize = vi.fn();
+const mount = (extra: Partial<Parameters<typeof DocumentLabels>[0]> = {}) => act(async () => root.render(
+  <DocumentLabels document={doc} onOrganize={organize} onSaveTags={save} knownTags={["夜班", "列车", "夜航"]} {...extra} />));
+const button = (name: string) => [...host.querySelectorAll("button")].find(item => (item.ariaLabel ?? item.textContent) === name)!;
+const input = () => host.querySelector<HTMLInputElement>('[aria-label="添加标签"]:is(input)')!;
+const type = (value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), value);
+  input().dispatchEvent(new Event("input", { bubbles: true }));
+});
+const press = (key: string, init: KeyboardEventInit = {}) => act(async () => {
+  input().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+});
+beforeEach(() => { save.mockClear().mockResolvedValue(true); organize.mockClear(); vi.spyOn(document, "hasFocus").mockReturnValue(true); });
+
+it("edits tags on the line itself and saves once when the writer is done", async () => {
+  await mount();
+  await act(async () => button("编辑标签").click());
+  expect(document.activeElement).toBe(input());
+  await type("夜"); expect(host.querySelector(".info-suggestions")!.textContent).toBe("#夜班#夜航");
+  await act(async () => button("#夜班").click());
+  await type("站台"); await press("Enter", { isComposing: true }); expect(host.querySelectorAll(".info-tag")).toHaveLength(2);
+  await press("Enter"); await act(async () => button("移除标签 列车").click());
+  expect(save).not.toHaveBeenCalled();
+  await press("Enter");
+  expect(save).toHaveBeenCalledExactlyOnceWith(["夜班", "站台"]);
+  expect(host.querySelector(".info-tags")).toBeNull();
+});
+
+it("keeps a half-typed tag when the writer clicks elsewhere or the draft is switched, and stays when saving fails", async () => {
+  await mount(); await act(async () => button("编辑标签").click());
+  await type("渡口"); await act(async () => input().dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  expect(save).toHaveBeenLastCalledWith(["列车", "渡口"]);
+  await act(async () => button("编辑标签").click()); await type("夜航"); await act(async () => root.render(null));
+  expect(save).toHaveBeenLastCalledWith(["列车", "夜航"]);
+  save.mockResolvedValue(false);
+  await mount(); await act(async () => button("编辑标签").click()); await type("失败"); await press("Escape");
+  expect(input()).not.toBeNull();
+});
+
+it("saves the tags before opening series and relations", async () => {
+  await mount(); await act(async () => button("编辑标签").click());
+  await type("渡口"); await act(async () => button("系列与关系…").click());
+  expect(save).toHaveBeenCalledExactlyOnceWith(["列车", "渡口"]); expect(organize).toHaveBeenCalledOnce();
+});

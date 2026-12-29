@@ -18,7 +18,7 @@ describe("workspace empty-state context", () => {
     expect(resolveWorkspaceEmptyState({ ...defaults, noActiveTab: true, loadError: "读取失败" }).description)
       .toBe("读取失败");
     expect(resolveWorkspaceEmptyState({ ...defaults, noActiveTab: true, totalDocumentCount: 0 }).title)
-      .toBe("还没有想法");
+      .toBe("还没有文档");
   });
   it("keeps loading and load failures passive", () => {
     expect(resolveWorkspaceEmptyState({ ...defaults, loading: true })).toMatchObject({
@@ -58,7 +58,7 @@ describe("workspace empty-state context", () => {
     expect(resolveWorkspaceEmptyState({ ...defaults, activeFolderId: "recent" }).title)
       .toBe("最近 7 天没有修改过文档");
     expect(resolveWorkspaceEmptyState({ ...defaults, totalDocumentCount: 0 }).title)
-      .toBe("还没有想法");
+      .toBe("还没有文档");
     expect(resolveWorkspaceEmptyState({ ...defaults, activeFolderId: "inbox" }).title)
       .toBe("「未整理」里还没有文档");
     expect(resolveWorkspaceEmptyState({ ...defaults, creationFolderName: "故事" })).toMatchObject({
@@ -67,6 +67,6 @@ describe("workspace empty-state context", () => {
       secondaryAction: { kind: "import" }
     });
     expect(resolveWorkspaceEmptyState({ ...defaults, creationFolderName: "未整理" }).description)
-      .toBe("新建的想法会放进「未整理」。");
+      .toBe("新建的文档会放进「未整理」。");
   });
 });

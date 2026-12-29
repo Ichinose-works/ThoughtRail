@@ -142,11 +142,11 @@ describe("Sidebar unified library tree", () => {
     expect(markup.match(/sidebar__scroll-body/g)).toHaveLength(1);
     expect(markup).toContain('aria-label="常用操作"');
     expect(markup).toContain('aria-label="搜索资料库"');
-    expect(markup).toContain('aria-label="新建空白想法"');
+    expect(markup).toContain('aria-label="新建文档"');
     expect(markup).toContain('aria-label="打开回收站"');
     expect(markup).toContain('title="搜索资料库（Ctrl+Shift+F）"');
-    expect(markup).toContain('title="新建空白想法（Ctrl+N）"');
-    expect(markup).toContain("最近修改");
+    expect(markup).toContain('title="新建文档（Ctrl+N）"');
+    expect(markup).toContain("最近 7 天");
     expect(markup).toContain("未整理");
     expect(markup).toContain('aria-label="未整理，已展开"');
     expect(markup).toContain("雨夜列车");
@@ -154,7 +154,7 @@ describe("Sidebar unified library tree", () => {
     expect(markup).toContain("#列车");
     expect(markup).not.toContain("sidebar-action-count");
     expect(markup).toMatch(/aria-label="搜索资料库"[^>]*><svg\b.*?<\/svg>搜索<\/button>/s);
-    expect(markup).toMatch(/aria-label="新建空白想法"[^>]*><svg\b/);
+    expect(markup).toMatch(/aria-label="新建文档"[^>]*><svg\b/);
     expect(markup).not.toContain(">回收站</button>");
     expect(markup).not.toContain("全部想法");
     expect(markup).not.toContain(">收件箱<");

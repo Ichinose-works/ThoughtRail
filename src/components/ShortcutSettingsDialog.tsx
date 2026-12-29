@@ -184,7 +184,7 @@ export function ShortcutSettingsDialog({
           </section>
           {libraryId && onSaveFolderMoveBindings && (
             <section className="shortcut-group">
-              <h4 title="在正文里移动当前文稿，在目录里移动选中的文稿">移动到文件夹</h4>
+              <h4 title="在正文里移动当前文档，在目录里移动选中的文档">移动到文件夹</h4>
               <label className="shortcut-folder-search">
                 <input type="search" aria-label="搜索移动目标" value={folderSearch}
                   onChange={event => setFolderSearch(event.target.value)} placeholder="输入文件夹名称或路径" />

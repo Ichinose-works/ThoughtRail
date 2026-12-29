@@ -76,7 +76,7 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
   const close = () => setMenu(null);
   const editor = menu.editor;
   if (!editor) return <ContextActionMenu label="编辑区操作" position={menu} onClose={close} onError={onError}
-    actions={[command("新建想法", onQuickCapture), command(sidebarHidden ? "显示侧栏" : "收起侧栏", onToggleSidebar)]} />;
+    actions={[command("新建文档", onQuickCapture), command(sidebarHidden ? "显示侧栏" : "收起侧栏", onToggleSidebar)]} />;
   const { view, id, doc, selection, side } = editor;
   const main = !side && documents.get(id);
   const hasSelection = selection.ranges.some(range => !range.empty);
@@ -92,6 +92,9 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
     view.focus();
     return operation(view);
   };
+  const target: { documentId: string; name?: string } = { documentId: id };
+  if (hasExcerpt) window.dispatchEvent(new CustomEvent("thoughtrail:side-target", { detail: target }));
+  const destination = target.name ? `《${target.name}》` : "侧稿";
   const excerpt = (move: boolean) => run(() => {
     window.dispatchEvent(new CustomEvent("thoughtrail:side-excerpt", { detail: {
       documentId: id, ranges: passages, body: doc.toString(), move
@@ -103,8 +106,8 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
       command("复制", run(() => document.execCommand("copy")), { disabled: !hasSelection }),
       command("粘贴", run(pasteInto)),
       // Cutting is the default excerpt (M37); copying keeps the passage in the body.
-      main && !main.isDraft && hasExcerpt && command("剪切到侧稿", excerpt(true), { shortcut: excerptShortcut, divider: true }),
-      main && !main.isDraft && hasExcerpt && command("复制到侧稿", excerpt(false)),
+      main && !main.isDraft && hasExcerpt && command(`剪切到${destination}`, excerpt(true), { shortcut: excerptShortcut, divider: true }),
+      main && !main.isDraft && hasExcerpt && command(`复制到${destination}`, excerpt(false)),
       hasPassage && command("在侧稿中备注", run(v => runParagraphMenuAction("annotate", v))),
       main && hasSelection && command("加入标题", run(addSelectionToTitle)),
       main && !main.isDraft && hasPassage && onPolish && command("润色", run(() => onPolish(id))),

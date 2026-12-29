@@ -219,7 +219,7 @@ async function readBack(page, folder, expectedNames = {}) {
 function ui(page) {
   const button = name => page.getByRole('button', { name, exact: true });
   const tree = page.getByRole('region', { name: '想法库文件树' });
-  const search = page.getByRole('textbox', { name: '搜索想法', exact: true });
+  const search = page.getByRole('textbox', { name: '搜索文档', exact: true });
   const field = page.getByRole('combobox', { name: '搜索字段' });
   const whole = page.getByRole('combobox', { name: '搜索范围' });
   const scope = page.locator('.sidebar-search-scope');
@@ -342,7 +342,7 @@ async function searchScopes(page, controls, fixtureFolder) {
   const { button, enterFolder, folder, result, results, row, scope, search, searchBody, whole } = controls;
   await enterFolder('inbox');
   await searchBody();
-  await scope.getByText('未整理', { exact: true }).waitFor();
+  await scope.getByText('未整理', { exact: true }).waitFor({ state: 'attached' });
   await whole.selectOption('here');
   await search.fill(localTerm);
   await row(purchase).getByText(localTerm, { exact: true }).waitFor();

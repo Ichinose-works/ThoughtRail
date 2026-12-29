@@ -75,12 +75,12 @@ export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, m
       <strong>{name ? `${name} · 历史` : "历史"}</strong>
       <span className="toolbar-spacer" />
       {selectedId && !unchanged && <div className="view-switch" role="group" aria-label="显示方式">
-        <button type="button" className={plain ? "" : "is-active"} aria-pressed={!plain} title="红色会删去，绿色会找回" onClick={() => setPlain(false)}>对比现在</button>
+        <button type="button" className={plain ? "" : "is-active"} aria-pressed={!plain} title="红色会删去，绿色会找回" onClick={() => setPlain(false)}>恢复后的变化</button>
         <button type="button" className={plain ? "is-active" : ""} aria-pressed={plain} onClick={() => setPlain(true)}>当时全文</button>
       </div>}
-      {selectedId && !unchanged && diff && diff.changeCount > 0 && <span className="history-view__counts" title="恢复后删去和找回的字数">
-        {diff.deletedCharacterCount > 0 && <del>−{diff.deletedCharacterCount.toLocaleString()}</del>}
-        {diff.insertedCharacterCount > 0 && <ins>+{diff.insertedCharacterCount.toLocaleString()}</ins>}</span>}
+      {selectedId && !unchanged && diff && diff.changeCount > 0 && <span className="history-view__counts" title="恢复这一版会带来的变化">
+        {diff.deletedCharacterCount > 0 && <del>删去 {diff.deletedCharacterCount.toLocaleString()} 字</del>}
+        {diff.insertedCharacterCount > 0 && <ins>找回 {diff.insertedCharacterCount.toLocaleString()} 字</ins>}</span>}
       {selectedId && (unchanged ? <span className="history-view__same">与当前相同</span>
         : <button type="button" className="primary-dialog-action" disabled={busy || loading} onClick={onRestore}>{busy ? "正在恢复…" : restoreLabel}</button>)}
     </header>

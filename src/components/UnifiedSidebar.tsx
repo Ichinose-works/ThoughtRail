@@ -93,6 +93,9 @@ export interface SidebarProps {
   revealRequest?: SidebarRevealRequest | null;
   libraryName?: string;
   flowMode?: boolean;
+  /** Reads a folder, tag or collection as one page. */
+  onOpenFlow?: (viewId: string) => unknown;
+  onOpenPalette?: () => void;
   onCreateDocumentInFolder?: (folderId: string) => void;
   hidden?: boolean;
   expansionSession?: SidebarExpansionSession;
@@ -241,6 +244,11 @@ type ContextMenuTarget =
   | { kind: "aggregate-folder"; folderId: string; x: number; y: number }
   | { kind: "tag"; tagName: string; x: number; y: number }
   | { kind: "region"; region: SidebarRegion; x: number; y: number; creation?: Omit<FolderActionInput, "action"> };
+
+/** What the directory lists; one at a time, so a long library never pushes the others out of reach. */
+const SIDEBAR_SECTIONS = [["library", "目录"], ["recent", "最近"], ["aggregate", "总集"], ["tags", "标签"]] as const;
+type SidebarSection = typeof SIDEBAR_SECTIONS[number][0];
+const SECTION_KEY = "thoughtrail.sidebar-section";
 
 export type SidebarRegion = "all" | "recent" | "library" | "aggregate" | "tags";
 
@@ -467,6 +475,8 @@ export function Sidebar({
   revealRequest: externalRevealRequest,
   libraryName = "想法库",
   flowMode = false,
+  onOpenFlow,
+  onOpenPalette,
   onCreateDocumentInFolder,
   hidden = false,
   expansionSession,
@@ -648,6 +658,19 @@ export function Sidebar({
     for (const region of body.children) observer.observe(region);
     return () => { cancelAnimationFrame(frame); observer.disconnect(); };
   }, [expansionReady, expansionSession, hidden, searching]);
+  const [section, setSection] = useState<SidebarSection>(() => {
+    const saved = sessionStorage.getItem(SECTION_KEY);
+    return SIDEBAR_SECTIONS.find(([id]) => id === saved)?.[0] ?? "library";
+  });
+  const sectionScroll = useRef(new Map<SidebarSection, number>());
+  function showSection(next: SidebarSection) {
+    if (next === section) return;
+    if (sidebarBodyRef.current) sectionScroll.current.set(section, sidebarBodyRef.current.scrollTop);
+    if (next === "recent") setRecentExpanded(true);
+    if (next === "aggregate") setAggregateRootExpanded(true);
+    sessionStorage.setItem(SECTION_KEY, next);
+    setSection(next);
+  }
   const localSearchScrollTopRef = useRef<number | null>(null);
   const previousSearchDisplayRef = useRef<typeof searchDisplay>("tree");
   useLayoutEffect(() => {
@@ -788,6 +811,16 @@ export function Sidebar({
         rightCount - leftCount || leftName.localeCompare(rightName)
     );
   }, [documents]);
+  const sections = SIDEBAR_SECTIONS.filter(([id]) => id === "aggregate" ? !!aggregateSnapshot : id !== "tags" || tagCounts.length > 0 || !!onManageTags);
+  // A search inside one place shows that place's list.
+  const shownSection: SidebarSection = searching && !flatSearch
+    ? activeFolderId === AGGREGATE_ROOT_VIEW_ID || aggregateFolderIdFromViewId(activeFolderId) ? "aggregate"
+      : tagNameFromViewId(activeFolderId) ? "tags" : activeFolderId === RECENT_FOLDER_ID ? "recent" : "library"
+    : sections.some(([id]) => id === section) ? section : "library";
+  useLayoutEffect(() => {
+    const body = sidebarBodyRef.current;
+    if (body && !flatSearch) body.scrollTop = shownSection === "library" ? treeScrollTopRef.current : sectionScroll.current.get(shownSection) ?? 0;
+  }, [shownSection]);
 
   useEffect(() => {
     if (query) setSearchExpanded(true);
@@ -962,6 +995,8 @@ export function Sidebar({
         { disabled: reorderBusy, checked: foldersFirst })
     ];
   }
+  const resultRows = () => [...sidebarBodyRef.current?.querySelectorAll<HTMLElement>(".document-row.has-search-hit .document-row__main") ?? []]
+    .filter(row => !row.closest("[hidden], [inert]"));
   function changeQuery(value: string) {
     setLocalQuery(value);
     onQueryChange?.(value);
@@ -1006,6 +1041,15 @@ export function Sidebar({
     );
   }
 
+  /** While one draft fills the page a click only folds; in a flow the first click reads that place, the next folds it. */
+  function browse(viewId: string, expanded: boolean, toggle: () => void) {
+    if (flowMode ? activeFolderId === viewId : activeDocumentId) { toggle(); return; }
+    void onFolderChange(viewId);
+    if (!expanded || !flowMode) toggle();
+  }
+  const flowButton = (viewId: string, name: string) => onOpenFlow && !selectionMode &&
+    <button type="button" className="folder-row__flow" aria-label={`把「${name}」连成一页`} title="连成一页" onClick={() => void onOpenFlow(viewId)}><Icon name="stack" size={15} /></button>;
+
   function toggleTagView(viewId: string) {
     setExpandedTagViewIds((current) =>
       updateExpandedSidebarGroups(current, viewId, "toggle")
@@ -1013,6 +1057,7 @@ export function Sidebar({
   }
 
   function draftFolder(draft: FolderDraft) {
+    showSection("library");
     if (draft.parentId) setExpandedFolderIds(current => new Set([...current, ...sidebarFolderAncestry(folders, draft.parentId!), draft.parentId!]));
     setFolderDraft(draft);
   }
@@ -1305,6 +1350,7 @@ export function Sidebar({
   useLayoutEffect(() => {
     if (flatSearch || !revealRequest || !expansionReady || preparedRevealRef.current === revealRequest.requestId) return;
     const { id, kind, space } = revealRequest;
+    showSection(space);
     const document = kind === "document" ? documentById.get(id) : null;
     // An untouched initial draft stays hidden until the first real input.
     if (kind === "document" && !document) return;
@@ -1463,7 +1509,7 @@ export function Sidebar({
     // being browsed shows the full highlight, so one place reads as "here".
     const browsingAlias = activeFolderId === RECENT_FOLDER_ID || activeFolderId === AGGREGATE_ROOT_VIEW_ID ||
       Boolean(activeFolderId && (aggregateFolderIdFromViewId(activeFolderId) || tagNameFromViewId(activeFolderId)));
-    const isScopeCopy = !flatSearch && (preservedViewId
+    const isScopeCopy = flowMode && !flatSearch && (preservedViewId
       ? preservedViewId !== activeFolderId && !(aggregateParentId && activeFolderId === AGGREGATE_ROOT_VIEW_ID)
       : browsingAlias);
     const item: TreeReorderItem = {
@@ -1628,13 +1674,15 @@ export function Sidebar({
   function renderFilterResults(
     groupId: string,
     groupDocuments: ThoughtDocument[],
-    preservedViewId: string | null = null
+    preservedViewId: string | null = null,
+    limit?: number
   ) {
     const expanded = expandedDocumentGroups.has(groupId);
     const slice = sliceSidebarDocuments(groupDocuments, {
       expanded,
       sortMode: "updated",
       activeDocumentId,
+      limit,
       preserveInputOrder: true
     });
     return (
@@ -1647,7 +1695,7 @@ export function Sidebar({
           true,
           preservedViewId
         ))}
-        {!expanded && groupDocuments.length > 5 && (
+        {slice.isLimited && (
           <button
             type="button"
             className="sidebar-tree__expand-documents"
@@ -1735,17 +1783,13 @@ export function Sidebar({
             className={`folder-row${activeFolderId === viewId ? " is-active" : ""}`}
             aria-label={`${folder.name}，${expanded ? "已展开" : "已收起"}`}
             aria-expanded={expanded}
-            onClick={() => {
-              toggleAggregateFolder(folder.id);
-              if (activeFolderId !== viewId) {
-                onFolderChange(viewId);
-              }
-            }}
+            onClick={() => browse(viewId, expanded, () => toggleAggregateFolder(folder.id))}
           >
             <span className="folder-row__rail" style={{ background: folderColors.get(folder.id) }} />
             <span>{folder.name}</span>
             <span className="folder-row__count" title="包含子文件夹的有效文档">{aggregateDocumentCounts.get(folder.id) ?? 0}</span>
           </button>}
+          {!nameEditing?.drafts.has(`aggregate:${folder.id}`) && flowButton(viewId, folder.name)}
         </div>
         <SidebarCollapse open={expanded} enabled={expansionReady}>
           <div className="aggregate-folder-contents">
@@ -1801,7 +1845,7 @@ export function Sidebar({
     if (target.kind === "tag") {
       const viewId = tagViewId(target.tagName);
       return menu(`标签 ${target.tagName} 的操作`, `#${target.tagName}`, [
-        command("打开", () => { onFolderChange(viewId); setExpandedTagViewIds(current => new Set([...current, viewId])); }),
+        onOpenFlow && command("连成一页", () => onOpenFlow(viewId)),
         onExportScope && command("导出…", () => onExportScope({ kind: "tag", id: target.tagName }))
       ]);
     }
@@ -1879,7 +1923,8 @@ export function Sidebar({
       ] as const).map(([action, label]) => command(label, () => onFolderDocumentAction(folder.id, action), { danger: action === "empty" }));
       return menu(`${name} 的操作`, name, [
         command(expandedFolderIds.has(folder.id) ? "收起文件夹" : "展开文件夹", () => toggleFolder(folder.id)),
-        onCreateDocumentInFolder && command("新建想法", () => onCreateDocumentInFolder(folder.id)),
+        onOpenFlow && command("连成一页", () => onOpenFlow(folder.id)),
+        onCreateDocumentInFolder && command("新建文档", () => onCreateDocumentInFolder(folder.id)),
         !fixed && onCreateFolder && command("新建文件夹", () => draftSubfolder(folder.id)),
         !fixed && onRenameFolder && command("重命名", () => startNameEditing(`folder:${folder.id}`, folder.name)),
         branch("排序方式", [
@@ -1903,6 +1948,7 @@ export function Sidebar({
     const sortMode = folder?.sortMode ?? aggregateSnapshot.settings.rootSortMode;
     return menu(folder ? `${name} 的总集操作` : "总集的操作", name, [
       command(expanded ? "收起文件夹" : "展开文件夹", () => folder ? toggleAggregateFolder(folder.id) : setAggregateRootExpanded(current => !current)),
+      onOpenFlow && command("连成一页", () => onOpenFlow(folder ? aggregateFolderViewId(folder.id) : AGGREGATE_ROOT_VIEW_ID)),
       !folder && onCreateAggregateFolder && command("新建默认子文件夹", () => onCreateAggregateFolder(null, null)),
       onCreateAggregateFolder && command(folder ? "新建子文件夹…" : "新建并命名…", async () => {
         const next = await askText({ title: folder ? `在「${name}」下新建文件夹` : "新建总集子文件夹", confirm: "新建" });
@@ -1954,20 +2000,26 @@ export function Sidebar({
               onChange={(event) => changeQuery(event.target.value)}
               onFocus={onSearchInputFocus}
               onKeyDown={(event) => {
-                if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+                if (event.nativeEvent.isComposing) return;
+                if (searching && (event.key === "ArrowDown" || event.key === "Enter")) {
+                  const first = resultRows()[0];
+                  if (first) { event.preventDefault(); if (event.key === "Enter") first.click(); else first.focus(); }
+                  return;
+                }
+                if (event.key !== "Escape") return;
                 event.preventDefault();
                 if (query) clearQuery();
                 else setSearchExpanded(false);
               }}
               placeholder="输入要查找的内容…"
-              aria-label="搜索想法"
+              aria-label="搜索文档"
               aria-describedby={searchScopeId}
             />
             {query && <button type="button" className="search-box__clear" aria-label="清除搜索" title="清除搜索（Esc）"
               onMouseDown={(event) => event.preventDefault()} onClick={clearQuery}><Icon name="close" size={14} /></button>}
           </div>
-          <button type="button" className="sidebar-search-row__new" aria-label="新建空白想法"
-            title={`新建空白想法（${shortcutPreferences.newDocument}）`} onClick={onQuickCapture}><Icon name="plus" /></button>
+          <button type="button" className="sidebar-search-row__new" aria-label="新建文档"
+            title={`新建文档（${shortcutPreferences.newDocument}）`} onClick={onQuickCapture}><Icon name="plus" /></button>
           </div>
         ) : (
           <div className="sidebar-primary-actions" aria-label="常用操作">
@@ -1981,9 +2033,11 @@ export function Sidebar({
             >
               <Icon name="search" />搜索
             </button>
+            {onOpenPalette && shortcutPreferences.commandPalette && <button type="button" className="sidebar-primary-actions__palette" aria-label="前往或执行"
+              title="前往文档、文件夹，或执行命令" onClick={onOpenPalette}>{shortcutPreferences.commandPalette}</button>}
             <div className="sidebar-new">
-              <button type="button" className="sidebar-primary-actions__new" aria-label="新建空白想法"
-                title={`新建空白想法（${shortcutPreferences.newDocument}）`} onClick={onQuickCapture}><Icon name="plus" size={18} /></button>
+              <button type="button" className="sidebar-primary-actions__new" aria-label="新建文档"
+                title={`新建文档（${shortcutPreferences.newDocument}）`} onClick={onQuickCapture}><Icon name="plus" size={18} /></button>
               <button type="button" className="sidebar-new__more" aria-label="新建文件夹或导入" title="新建文件夹或导入"
                 aria-haspopup="menu" aria-expanded={!!newMenu} onClick={event => {
                   const bounds = event.currentTarget.parentElement!.getBoundingClientRect();
@@ -1991,7 +2045,7 @@ export function Sidebar({
                 }}><Icon name="chevronDown" size={12} /></button>
             </div>
             {newMenu && createPortal(<ContextActionMenu label="新建" className="is-on-sidebar" position={newMenu} onClose={() => setNewMenu(null)} actions={[
-              command("新建想法", () => onQuickCapture?.()),
+              command("新建文档", () => onQuickCapture?.()),
               onCreateFolder && command("新建文件夹", () => draftSubfolder(activeStoredFolder?.id ?? null)),
               onOpenImport && command("导入…", onOpenImport)
             ]} />, sidebarBodyRef.current?.closest(".app-shell") ?? window.document.body)}
@@ -2005,10 +2059,10 @@ export function Sidebar({
             </select>
             <select aria-label="搜索字段" value={searchFields}
               onChange={event => onSearchFieldsChange?.(event.target.value as DocumentSearchFields)}>
-              <option value="all">标题与正文等</option><option value="title">仅标题</option><option value="body">仅正文</option>
+              <option value="all">全部内容</option><option value="title">标题</option><option value="body">正文</option>
             </select>
-            {onFuzzySearchChange && <label title="本窗口使用本机向量索引补充语义候选，需搜索全部字段">
-              <input type="checkbox" checked={fuzzySearchEnabled} onChange={event => onFuzzySearchChange(event.target.checked)} />模糊</label>}
+            {onFuzzySearchChange && <label title="也找意思相近的，用本机模型">
+              <input type="checkbox" checked={fuzzySearchEnabled} onChange={event => onFuzzySearchChange(event.target.checked)} />按意思</label>}
           </div>
           {fuzzySearchEnabled && fuzzySearchHint && <div className="sidebar-search-index-status" role="status">
             <span>{fuzzySearchHint}</span>
@@ -2034,18 +2088,37 @@ export function Sidebar({
         </>}
       </div>
 
+      {!searchExpanded && <div className="sidebar-sections" role="tablist" aria-label="目录内容">
+        {sections.map(([id, label]) => <button type="button" key={id} role="tab" aria-selected={shownSection === id} onClick={() => showSection(id)}>{label}</button>)}
+      </div>}
+      {pinnedDocuments.length > 0 && shownSection === "library" && !searchExpanded && <section className="sidebar-pinned sidebar-region" aria-label="置顶" title="置顶"
+        onContextMenu={(event) => openRegionContextMenu(event, "recent")}>
+        <div className="sidebar-label"><span>置顶</span></div>
+        <div className="sidebar-filter-results">
+          {pinnedDocuments.map(doc => renderDocumentRow(doc, 1, false, `pinned:${doc.id}`, false, PINNED_LIST_ID))}
+        </div>
+      </section>}
+
       <div ref={sidebarBodyRef} className="sidebar__scroll-body" data-testid="sidebar-scroll-body"
         onWheel={() => { pendingTreeScroll.current = 0; }}
         onPointerDown={() => { pendingTreeScroll.current = 0; }}
         onScroll={event => {
+          if (shownSection !== "library") return;
           if (!searching && !pendingTreeScroll.current) {
             treeScrollTopRef.current = event.currentTarget.scrollTop;
             expansionSession?.rememberScrollTop(treeScrollTopRef.current);
           }
           else if (searching && !flatSearch) localSearchScrollTopRef.current = event.currentTarget.scrollTop;
         }}
-        onContextMenu={(event) => openRegionContextMenu(event,
-          tagCounts.length > 0 || onManageTags ? "tags" : aggregateSnapshot ? "aggregate" : "library")}
+        onContextMenu={(event) => openRegionContextMenu(event, flatSearch ? "all" : shownSection)}
+        onKeyDown={event => {
+          // Results answer to the arrows, and hand back to the field at the top.
+          const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+          const rows = searching && step ? resultRows() : [], index = rows.indexOf(event.target as HTMLElement);
+          if (index < 0) return;
+          event.preventDefault();
+          (rows[index + step] ?? (step < 0 ? searchInputRef.current : null))?.focus();
+        }}
       >
         {flatSearch && <section className="sidebar-search-results" aria-label="全库搜索结果">
           <p className="sidebar-hint" role="status">{searchStatus && searchStatus !== "关键词检索" && `${searchStatus} · `}{searchResults.length} 篇</p>
@@ -2054,59 +2127,32 @@ export function Sidebar({
           {noSearchMatches && <p className="sidebar-hint">整个想法库中没有匹配文档</p>}
         </section>}
         <div hidden={flatSearch}>
-        {pinnedDocuments.length > 0 && <section className="sidebar-pinned sidebar-region" aria-label="置顶"
-          onContextMenu={(event) => openRegionContextMenu(event, "recent")}>
-          <div className="sidebar-label"><span>置顶</span></div>
-          <div className="sidebar-filter-results">
-            {pinnedDocuments.map(doc => renderDocumentRow(doc, 1, false, `pinned:${doc.id}`, false, PINNED_LIST_ID))}
-          </div>
-        </section>}
-        <nav className="sidebar-recent sidebar-region" aria-label="快速访问"
+        <nav className="sidebar-recent sidebar-region" aria-label="快速访问" hidden={shownSection !== "recent"}
           onContextMenu={(event) => openRegionContextMenu(event, "recent")}>
           <button
             type="button"
             className={`folder-row${activeFolderId === RECENT_FOLDER_ID ? " is-active" : ""}`}
             aria-expanded={recentExpanded}
             onContextMenu={event => openRegionContextMenu(event, "recent", true)}
-            onClick={() => {
-              if (activeFolderId !== RECENT_FOLDER_ID) {
-                setRecentExpanded(true);
-                void onFolderChange(RECENT_FOLDER_ID);
-              } else setRecentExpanded((current) => !current);
-            }}
+            onClick={() => browse(RECENT_FOLDER_ID, recentExpanded, () => setRecentExpanded(current => !current))}
           >
             <span className="folder-row__rail" />
-            <span>最近修改</span>
+            <span>最近 7 天</span>
             <span className="folder-row__count">{recentCount}</span>
           </button>
+          {flowButton(RECENT_FOLDER_ID, "最近 7 天")}
           <SidebarCollapse open={recentExpanded} enabled={expansionReady}>
             {renderFilterResults("__recent__", activeFolderId === RECENT_FOLDER_ID
-              ? currentViewDocuments : filterDocumentsForView(documents, RECENT_FOLDER_ID, "", undefined, folders), RECENT_FOLDER_ID)}
+              ? currentViewDocuments : filterDocumentsForView(documents, RECENT_FOLDER_ID, "", undefined, folders), RECENT_FOLDER_ID, 40)}
           </SidebarCollapse>
         </nav>
 
         <section
           className="sidebar-library sidebar-region"
           aria-label="想法库文件树"
+          hidden={shownSection !== "library"}
           onContextMenu={(event) => openRegionContextMenu(event, "library")}
         >
-          <div className="sidebar-label">
-            <span>想法库</span>
-            <div className="sidebar-label__actions">
-              {onCreateFolder && (
-                <button
-                  type="button"
-                  className="sidebar-label__action"
-                  aria-label="新建文件夹"
-                  title={activeStoredFolder ? `在「${activeStoredFolder.name}」下新建子文件夹` : "新建文件夹"}
-                  onClick={() => draftSubfolder(activeStoredFolder?.id ?? null)}
-                >
-                  <Icon name="folderPlus" size={17} />
-                </button>
-              )}
-            </div>
-          </div>
-
           {quickPairRow && !searching && <PairSidebarRow key={quickPairRow.documents.map(doc => doc.id).join(":")}
             {...quickPairRow} showDraftTitles={showDraftTitles} />}
           <div
@@ -2168,15 +2214,13 @@ export function Sidebar({
                       className={`folder-row${activeFolderId === folder.id ? " is-active" : ""}`}
                       aria-label={`${folderName}，${expanded ? "已展开" : "已收起"}`}
                       aria-expanded={expanded}
-                      onClick={() => {
-                        onFolderChange(folder.id);
-                        toggleFolder(folder.id);
-                      }}
+                      onClick={() => browse(folder.id, expanded, () => toggleFolder(folder.id))}
                     >
                       <span className="folder-row__rail" style={{ background: folderColors.get(folder.id) ?? folder.accent }} />
                       <span>{folderName}</span>
                       <span className="folder-row__count" title="包含子文件夹的有效文档">{ordinaryDocumentCounts.get(folder.id) ?? 0}</span>
                     </button>}
+                    {!nameEditing?.drafts.has(`folder:${folder.id}`) && flowButton(folder.id, folderName)}
                     {children.length > 0 && <span className="folder-entry__child-count" aria-hidden="true" />}
                   </div>
                 );
@@ -2210,6 +2254,7 @@ export function Sidebar({
               ref={aggregateTreeRef}
               className="sidebar-aggregate-tree sidebar-region"
               aria-label="总集文件树"
+              hidden={shownSection !== "aggregate"}
               onContextMenu={(event) => openRegionContextMenu(event, "aggregate")}
             >
               <div
@@ -2230,12 +2275,7 @@ export function Sidebar({
                   className={`folder-row${activeFolderId === AGGREGATE_ROOT_VIEW_ID ? " is-active" : ""}`}
                   aria-label={`总集，${aggregateRootExpanded ? "已展开" : "已收起"}`}
                   aria-expanded={aggregateRootExpanded}
-                  onClick={() => {
-                    setAggregateRootExpanded((current) => !current);
-                    if (activeFolderId !== AGGREGATE_ROOT_VIEW_ID) {
-                      onFolderChange(AGGREGATE_ROOT_VIEW_ID);
-                    }
-                  }}
+                  onClick={() => browse(AGGREGATE_ROOT_VIEW_ID, aggregateRootExpanded, () => setAggregateRootExpanded(current => !current))}
                 >
                   <span className="folder-row__rail" />
                   <span>{aggregateSnapshot.rootName}</span>
@@ -2259,15 +2299,11 @@ export function Sidebar({
 
         {(tagCounts.length > 0 || onManageTags) && (
           <nav
-            className={`tag-filter-list sidebar-region${aggregateSnapshot ? " tag-filter-list--after-aggregate" : ""}`}
+            className="tag-filter-list sidebar-region"
             aria-label="标签筛选"
+            hidden={shownSection !== "tags"}
             onContextMenu={(event) => openRegionContextMenu(event, "tags")}
           >
-            {aggregateSnapshot && <div className="sidebar-region-divider" role="separator" aria-label="总集与标签" />}
-            <div className="sidebar-label">
-              <span>标签</span>
-              {onManageTags && <button type="button" className="sidebar-inline-action" onClick={onManageTags}>合并标签</button>}
-            </div>
             {tagCounts.map(([tag, count]) => {
               const viewId = tagViewId(tag);
               const active = activeFolderId === viewId;
@@ -2280,18 +2316,13 @@ export function Sidebar({
                     aria-label={`${tag}，${expanded ? "已展开" : "已收起"}`}
                     aria-expanded={expanded}
                     onContextMenu={(event) => openTagContextMenu(event, tag)}
-                    onClick={() => {
-                      toggleTagView(viewId);
-                      if (!active) {
-                        onFolderChange(viewId);
-                      }
-                    }}
-                    title={`选择标签「${tag}」并${expanded ? "收起" : "展开"}`}
+                    onClick={() => browse(viewId, expanded, () => toggleTagView(viewId))}
                   >
                     <span className="folder-row__rail" />
                     <span>#{tag}</span>
                     <span className="folder-row__count">{count}</span>
                   </button>
+                  {flowButton(viewId, `#${tag}`)}
                   <SidebarCollapse open={expanded} enabled={expansionReady}>
                     {renderFilterResults(viewId, searching ? active ? currentViewDocuments : []
                       : filterDocumentsForView(documents, viewId, "", undefined, folders), viewId)}
@@ -2299,6 +2330,7 @@ export function Sidebar({
                 </div>
               );
             })}
+            {onManageTags && tagCounts.length > 1 && <button type="button" className="sidebar-inline-action" onClick={onManageTags}>合并标签…</button>}
           </nav>
         )}
 

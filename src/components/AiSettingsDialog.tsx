@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { OperationNotice, useOperationNotice } from "./OperationNotice";
 import type {
   AiConnectionState,
@@ -72,6 +72,8 @@ interface AiSettingsDialogProps {
   embedded?: boolean;
   /** Reminders that concern this section. */
   notice?: ReactNode;
+  /** Titles proposed while idle, set up beside the model that writes them. */
+  drafting?: ReactNode;
 }
 
 const PROVIDERS: AiProvider[] = ["ollama", "openai", "gemini", "claude"];
@@ -100,6 +102,7 @@ function indexedTimeLabel(timestamp: number | null): string {
 
 export function AiSettingsDialog({
   onPickModel,
+  drafting,
   settings,
   models,
   cloudModels,
@@ -188,6 +191,7 @@ export function AiSettingsDialog({
   const changeControls = (kind: AiJobKind, controls: AiGenerationControls) => {
     for (const row of separate ? taskRows.filter(task => task.kind === kind) : taskRows) onGenerationControlsChange(row.kind, controls);
   };
+  useEffect(() => { onRefreshEmbeddingIndex(); }, []);
   const visibleModelRows = separate ? taskRows : taskRows.slice(0, 1);
   const usedProviders = PROVIDERS.filter(provider => visibleModelRows.some(task => task.provider === provider));
   const otherProviders = PROVIDERS.filter(provider => !usedProviders.includes(provider));
@@ -350,6 +354,10 @@ export function AiSettingsDialog({
                         ))}
                       </datalist>
                     </div>
+                    {!task.model && availableModels.length > 0 && <div className="ai-found-models" role="group" aria-label="可用的模型">
+                      {availableModels.slice(0, 6).map(model => <button type="button" key={model.name}
+                        onClick={() => { for (const row of separate ? [task] : taskRows) row.onModelChange(model.name); }}>{model.displayName ?? model.name}</button>)}
+                    </div>}
                     {task.provider !== "ollama" && (
                       <details className="ai-generation-controls">
                         <summary>高级控制</summary>
@@ -413,7 +421,7 @@ export function AiSettingsDialog({
             <OperationNotice notice={credentialNotice} className="ai-setting-help" />
             {usedProviders.some(provider => provider !== "ollama") && <div className="ai-setting-help">运行任务时，正文会发送给所选的服务商。</div>}
           </section>
-          <SettingsGroup title="任务">
+          <SettingsGroup title="润色">
             <label className="ai-task-strength">
               <span><strong>润色程度</strong><small>{POLISH_STRENGTH_OPTIONS.find(option => option.value === settings.polishStrength)?.description}</small></span>
               <select
@@ -426,6 +434,10 @@ export function AiSettingsDialog({
                 ))}
               </select>
             </label>
+          </SettingsGroup>
+          {drafting}
+          <details className="settings-more" open={Boolean(protectedTermsError || embeddingIndexError) || undefined}><summary>高级</summary>
+          <SettingsGroup title="指令">
             <details className="ai-task-details" open={Boolean(protectedTermsError) || undefined}>
               <summary>润色时不改的词{protectedTerms.length > 0 && <small>{protectedTerms.length} 个</small>}</summary>
               <label className="ai-setting-field">
@@ -468,20 +480,10 @@ export function AiSettingsDialog({
             })}
           </SettingsGroup>
           <section className="settings-group" aria-labelledby="semantic-index-title">
-            <div className="semantic-index-heading">
-              <div>
-                <h4 id="semantic-index-title">语义搜索</h4>
-              </div>
-              <label className="semantic-index-toggle">
-                <input
-                  type="checkbox"
-                  checked={settings.semanticSearchEnabled}
-                  disabled={embeddingIndexBusy}
-                  onChange={(event) => onSemanticSearchEnabledChange(event.target.checked)}
-                />
-                搜索时默认使用
-              </label>
-            </div>
+            <h4 id="semantic-index-title">语义搜索</h4>
+            <div className="settings-rows">
+            <ToggleRow label="搜索时默认使用" checked={settings.semanticSearchEnabled} disabled={embeddingIndexBusy}
+              onToggle={() => onSemanticSearchEnabledChange(!settings.semanticSearchEnabled)} />
             <div className="ai-provider-section">
             <label className="ai-setting-field">
               <span>向量模型</span>
@@ -494,25 +496,9 @@ export function AiSettingsDialog({
               </datalist>
             </label>
             {!automaticEmbeddingMaintenanceAvailable && <div className="ai-setting-help">这个地址不在本机，正文不会自动发送；需要时手动重建索引。</div>}
-            <div className="semantic-index-status">
-              <div>
-                <span>已建立</span>
-                <strong>
-                  {embeddingIndexLoading
-                    ? "读取中…"
-                    : `${embeddingIndexStatus?.indexedDocumentCount ?? 0} / ${embeddingIndexStatus?.totalDocumentCount ?? 0}`}
-                </strong>
-              </div>
-              <div>
-                <span>片段 / 维度</span>
-                <strong>
-                  {embeddingIndexStatus?.chunkCount ?? 0} / {embeddingIndexStatus?.dimensions ?? "—"}
-                </strong>
-              </div>
-              <div>
-                <span>上次完成</span>
-                <strong>{indexedTimeLabel(embeddingIndexStatus?.lastIndexedAt ?? null)}</strong>
-              </div>
+            <div className="ai-setting-help">
+              {embeddingIndexLoading ? "正在读取索引状态…" : `已建立 ${embeddingIndexStatus?.indexedDocumentCount ?? 0} / ${embeddingIndexStatus?.totalDocumentCount ?? 0} 篇${
+                embeddingIndexStatus?.lastIndexedAt ? ` · 上次完成 ${indexedTimeLabel(embeddingIndexStatus.lastIndexedAt)}` : ""}`}
             </div>
             {Boolean(embeddingIndexStatus?.outdatedDocumentCount) && (
               <div className="ai-setting-help">
@@ -544,9 +530,6 @@ export function AiSettingsDialog({
                 : "自动更新已暂停，修正后手动重建一次即可恢复。"}
             </div>}
             <div className="semantic-index-actions">
-              <button type="button" disabled={embeddingIndexLoading || embeddingIndexBusy} onClick={onRefreshEmbeddingIndex}>
-                刷新状态
-              </button>
               <button
                 type="button"
                 className="is-primary"
@@ -565,7 +548,9 @@ export function AiSettingsDialog({
               </button>
             </div>
             </div>
+            </div>
           </section>
+          </details>
         </div>
       </section>
     </DialogPresentation>

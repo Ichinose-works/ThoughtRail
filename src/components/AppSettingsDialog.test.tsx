@@ -77,7 +77,7 @@ describe("AppSettingsDialog", () => {
     const library = render("library");
     expect(library).toContain("数据库暂时不可读");
     expect(library).toContain("切换…");
-    expect(library).toContain("新建想法库…");
+    expect(library).toContain("新建文档库…");
     expect(library).toContain("改名");
     expect(library).toContain("Ctrl+Shift+P");
 

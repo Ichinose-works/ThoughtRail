@@ -38,6 +38,8 @@ interface SingleDocumentViewProps {
   onOpenHistory?: () => void;
   onOrganize?: () => void;
   related?: Parameters<typeof DocumentLabels>[0]["related"];
+  onSaveTags?: (tags: string[]) => Promise<boolean>;
+  knownTags?: readonly string[];
   titleEditor?: TitleEditorSessionProps;
   revealRequest?: EditorRevealRequest | null;
   imageAssets?: readonly ImageAsset[];
@@ -71,6 +73,8 @@ export function SingleDocumentView({
   onOpenHistory,
   onOrganize,
   related,
+  onSaveTags,
+  knownTags,
   titleEditor,
   revealRequest,
   imageAssets,
@@ -110,7 +114,7 @@ export function SingleDocumentView({
     <Viewport
       ref={mainRef}
       className={`single-view${quickMode ? " single-view--quick" : ""}${sideDraft ? " side-draft-content" : ""}`}
-      aria-label={sideDraft ? (quickMode ? "侧稿快速记录" : "侧稿单篇编辑") : (quickMode ? "快速想法记录" : "单篇编辑")}
+      aria-label={sideDraft ? (quickMode ? "侧稿快速记录" : "侧稿单篇编辑") : (quickMode ? "专注写作" : "单篇编辑")}
       data-side-draft-id={sideDraft?.id}
       data-side-owner-id={sideDraft?.ownerId}
       data-editor-viewport={sideDraft ? "" : undefined}
@@ -119,7 +123,7 @@ export function SingleDocumentView({
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
           <DocumentLabels document={document} folderTrail={folderTrail} onLocate={onLocate} labelsHidden={!!sideDraft}
-            onOpenHistory={onOpenHistory} onOrganize={onOrganize} related={related} />
+            onOpenHistory={onOpenHistory} onOrganize={onOrganize} onSaveTags={onSaveTags} knownTags={knownTags} related={related} />
         )}
         {showTitle && (
           <div className="document-title-row">
@@ -137,7 +141,6 @@ export function SingleDocumentView({
             />
           </div>
         )}
-        {!quickMode && !sideDraft && <div className="document-properties" data-properties-for={document.id} />}
         <MarkdownEditor
           key={`single-editor-${document.id}`}
           value={document.body}

@@ -35,7 +35,7 @@ it("puts text, titles and labels on one timeline and shows exactly what each wou
 
   expect(text(".history-page__text del")).toBe("当前");
   expect(text(".history-page__text ins")).toBe("历史");
-  expect(text(".history-view__counts")).toBe("−2+2");
+  expect(text(".history-view__counts")).toBe("删去 2 字找回 2 字");
 
   await act(async () => options()[2].click());
   expect(text(".history-page h1")).toBe("当前标题 旧标题");

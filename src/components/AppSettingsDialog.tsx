@@ -46,7 +46,6 @@ interface AppSettingsDialogProps {
   onToggleAutoDiscardDrafts?: () => void;
   onToggleTemporaryDraftIndicator?: () => void;
   onToggleSidebarSingleClick?: () => void;
-  onToggleAiTitleOrigin?: () => void;
   onToggleAlwaysDocumentPath?: () => void;
   onToggleMarkdownConversion?: () => void;
   onOpenLibrarySwitcher?: () => void;
@@ -79,7 +78,6 @@ export function AppSettingsDialog({
   onToggleAutoDiscardDrafts,
   onToggleTemporaryDraftIndicator,
   onToggleSidebarSingleClick,
-  onToggleAiTitleOrigin,
   onToggleAlwaysDocumentPath,
   onToggleMarkdownConversion,
   onOpenLibrarySwitcher,
@@ -299,7 +297,7 @@ export function AppSettingsDialog({
                             )}
                             {onCreateLibrary && (
                               <button type="button" disabled={libraryRenameBusy} onClick={onCreateLibrary}>
-                                新建想法库…
+                                新建文档库…
                               </button>
                             )}
                           </div>
@@ -331,7 +329,7 @@ export function AppSettingsDialog({
                     <ToggleRow titleId="window-preferences-title" label="多页签" checked={editorPreferences.multiTabEnabled}
                       tip={multiTabBusy ? "正在保存…" : `关闭后每个窗口只留一篇，${shortcuts.newDocument || "新建"} 会另开窗口`}
                       disabled={multiTabBusy} onToggle={onToggleMultiTab} />
-                    <ToggleRow label="单击目录即打开文稿" checked={editorPreferences.sidebarSingleClickOpens !== false}
+                    <ToggleRow label="单击目录即打开文档" checked={editorPreferences.sidebarSingleClickOpens !== false}
                       tip="关闭后改用双击打开；Ctrl+单击始终用来多选" onToggle={onToggleSidebarSingleClick} />
                     <ToggleRow label="关闭时删除空白新稿" checked={editorPreferences.autoDiscardClearedDrafts}
                       tip="只限没写过、没改名也没整理过的新稿，不进回收站" onToggle={onToggleAutoDiscardDrafts} />
@@ -350,13 +348,6 @@ export function AppSettingsDialog({
                         tip="在页签、窗口标题和底部注明「临时」" onToggle={onToggleTemporaryDraftIndicator} />
                     </SettingsGroup>
                     {writingMore}
-                    <SettingsGroup title="拟题">
-                      <ToggleRow label="空闲时用本机模型给未命名的稿子拟题" checked={!!editorPreferences.autoDraftTitles}
-                        onToggle={() => onPreferenceToggle?.("autoDraftTitles")} />
-                      <ToggleRow label="未命名的稿子显示拟题" checked={!!editorPreferences.showDraftTitles}
-                        onToggle={() => onPreferenceToggle?.("showDraftTitles")} />
-                      <ToggleRow label="标出由 AI 写的标题" checked={editorPreferences.showAiTitleOrigin === true} onToggle={onToggleAiTitleOrigin} />
-                    </SettingsGroup>
                     <SettingsGroup title="导出">
                       <ToggleRow label="转换为通用 Markdown" checked={editorPreferences.convertMarkdownExtensions !== false}
                         tip="下划线、绿色注释、分隔线和折叠块改写成其他软件能识别的写法；只影响导出的副本" onToggle={onToggleMarkdownConversion} />
