@@ -4353,6 +4353,7 @@ kbd {
 .history-view__item time { font-variant-numeric: tabular-nums; }
 .history-view__item span { overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; white-space: nowrap; }
 .history-view__item small { grid-column: 1 / -1; color: var(--text-secondary); font-size: 12px; }
+.history-view__item[aria-selected="true"] > :is(span, small) { color: var(--text-primary); }
 
 .history-view__page { min-width: 0; padding: 36px 40px 60px; overflow-y: auto; outline: 0; }
 .history-page { max-width: 760px; margin: 0 auto; overflow-wrap: anywhere; }
@@ -4404,7 +4405,7 @@ kbd {
 .palette__name small { display: block; overflow: hidden; color: var(--text-secondary); font-size: 13px; text-overflow: ellipsis; }
 .palette__detail { flex: none; max-width: 40%; overflow: hidden; color: var(--text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 :is(.palette, .workspace-menu, .context-action-menu) kbd { flex: none; padding: 0; border: 0; color: var(--text-secondary); background: none; font: inherit; font-size: 12px; }
-.palette mark { border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.palette mark { border-radius: 2px; color: var(--text-primary); background: color-mix(in srgb, var(--accent) 24%, transparent); }
 
 /* Labels and relations, edited next to the title they belong to. */
 .info-backdrop { position: fixed; z-index: 50; inset: 0; }
