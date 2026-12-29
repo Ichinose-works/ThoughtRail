@@ -154,6 +154,7 @@ try {
       await compose(text);
       await frames();
       assert.deepEqual(await state(), selected, `${mode}: preedit ${text} must not replace the selection`);
+      assert.ok(await page.evaluate(() => window.searchProbe.view().composing), `${mode}: side draft actions must see composition`);
       assert.equal(await page.locator(".tr-ime-preedit").innerText(), text);
       assert.equal((await painted()).backgroundLines, 1);
       assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].body), source);

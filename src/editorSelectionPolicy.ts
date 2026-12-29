@@ -92,10 +92,10 @@ export function keepMainSelectionOnly(view: EditorView): false {
 // painted, and CodeMirror, undo and autosave only see the accepted candidate.
 interface SelectionEditContext {
   readonly text: string;
-  oncompositionstart: () => void;
-  oncompositionend: (event: CompositionEvent) => void;
-  ontextupdate: (event: { text: string }) => void;
-  oncharacterboundsupdate: (event: { rangeStart: number; rangeEnd: number }) => void;
+  oncompositionstart: (() => void) | null;
+  oncompositionend: ((event: CompositionEvent) => void) | null;
+  ontextupdate: ((event: { text: string }) => void) | null;
+  oncharacterboundsupdate: ((event: { rangeStart: number; rangeEnd: number }) => void) | null;
   updateControlBounds(rect: DOMRect): void;
   updateSelectionBounds(rect: DOMRect): void;
   updateCharacterBounds(start: number, rects: DOMRect[]): void;
@@ -128,6 +128,7 @@ const selectedTextInput = ViewPlugin.fromClass(class {
       view.dispatch(view.state.replaceSelection(text), { userEvent, scrollIntoView: true });
     };
     context.oncompositionstart = () => {
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { yMargin: 32 }) });
       this.preedit = document.createElement("span");
       this.preedit.className = "tr-ime-preedit";
       view.dom.append(this.preedit);
@@ -140,11 +141,12 @@ const selectedTextInput = ViewPlugin.fromClass(class {
     };
     context.oncharacterboundsupdate = ({ rangeStart, rangeEnd }) => {
       const label = this.preedit;
-      const pos = view.coordsAtPos(view.state.selection.main.head);
+      const { head, anchor } = view.state.selection.main;
+      const pos = view.coordsAtPos(head, head > anchor ? -1 : 1);
       if (!label || !pos) return;
       const editor = view.dom.getBoundingClientRect();
       const top = pos.bottom + label.offsetHeight > innerHeight ? pos.top - label.offsetHeight : pos.bottom;
-      label.style.left = Math.min(pos.left - editor.left, editor.width - label.offsetWidth) + "px";
+      label.style.left = Math.max(0, Math.min(pos.left - editor.left, editor.width - label.offsetWidth)) + "px";
       label.style.top = top - editor.top + "px";
       // Anchor the native candidate window to the preview, outside the selected text.
       const rect = label.getBoundingClientRect();
@@ -153,21 +155,33 @@ const selectedTextInput = ViewPlugin.fromClass(class {
       context.updateCharacterBounds(rangeStart, Array(rangeEnd - rangeStart).fill(rect));
     };
     context.oncompositionend = event => {
-      this.preedit?.remove();
-      this.preedit = null;
-      dom.dispatchEvent(new CompositionEvent("compositionend", { data: event.data, bubbles: true }));
+      this.endComposition(event.data);
       insert(event.data, "input.type.compose.start");
     };
     dom.editContext = context;
   }
-  destroy() {
-    if (!this.context) return;
-    this.context = null;
-    this.preedit?.remove();
+  endComposition(data: string) {
+    if (!this.preedit) return;
+    this.preedit.remove();
     this.preedit = null;
+    this.dom.dispatchEvent(new CompositionEvent("compositionend", { data, bubbles: true }));
+  }
+  destroy() {
+    const context = this.context;
+    if (!context) return;
+    // Detaching can itself fire compositionend with uncommitted text.
+    context.oncompositionstart = context.oncompositionend = context.ontextupdate = context.oncharacterboundsupdate = null;
+    this.context = null;
     this.dom.editContext = null;
+    this.endComposition("");
   }
 });
+
+// CodeMirror's own composing flag requires a DOM edit. Include our external
+// preedit so the same shortcut, side draft and folding guards stay in force.
+export class ThoughtRailEditorView extends EditorView {
+  override get composing() { return super.composing || !!this.plugin(selectedTextInput)?.preedit; }
+}
 
 // Fallback for contenteditable hosts without EditContext. Clearing the last
 // letter leaves a deletion even though the IME committed nothing.
@@ -183,7 +197,7 @@ const preserveCompositionSelection = ViewPlugin.fromClass(class {
   eventHandlers: {
     compositionstart(_event, view) {
       keepMainSelectionOnly(view);
-      this.start = view.state.selection.main.empty ? null : view.state;
+      this.start = view.state.selection.main.empty || view.plugin(selectedTextInput)?.context ? null : view.state;
     },
     compositionend(event, view) {
       if (event.data !== "") this.start = null;
