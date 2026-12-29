@@ -149,11 +149,12 @@ export function FlowSearchPanel({
     resetSearchHit();
   }
 
-  function revealRelativeMatch(direction: -1 | 1) {
+  /** `from` is where the text just put in ends, so that a match inside it is not taken for the next one. */
+  function revealRelativeMatch(direction: -1 | 1, from?: { documentId: string; anchor: number }) {
     const { matches } = preview;
     if (matches.length === 0) return;
-    const base = searchStepBase();
-    let nextIndex = base ? matches.findIndex(match => sameMatch(match, base)) : -1;
+    const visited = from ? null : searchStepBase(), base = from ?? visited;
+    let nextIndex = visited ? matches.findIndex(match => sameMatch(match, visited)) : -1;
     if (nextIndex >= 0) nextIndex += direction;
     else {
       // The match is gone from the results, or none was visited yet: go on from where it was.
@@ -169,11 +170,12 @@ export function FlowSearchPanel({
   }
 
   // One at a time: swap the match in view, then go on to the next once the text has caught up.
-  const advanceFrom = useRef<readonly FlowSearchMatch[] | null>(null);
+  const advanceFrom = useRef<{ matches: readonly FlowSearchMatch[]; documentId: string; anchor: number } | null>(null);
   useEffect(() => {
-    if (busy || !advanceFrom.current || advanceFrom.current === preview.matches) return;
+    if (busy || !advanceFrom.current || advanceFrom.current.matches === preview.matches) return;
+    const from = advanceFrom.current;
     advanceFrom.current = null;
-    revealRelativeMatch(1);
+    revealRelativeMatch(1, from);
   }, [preview.matches, busy]);
   async function replaceCurrent() {
     const match = preview.matches[currentMatchIndex], edit = preview.edits[currentMatchIndex], doc = match && documents.find(item => item.id === match.documentId);
@@ -182,7 +184,7 @@ export function FlowSearchPanel({
     const newBody = applyFlowEdit(doc.body, edit);
     if (newBody === doc.body) { revealRelativeMatch(1); return; }
     if (scope === "text") expectSelectionSearchReplacement(doc.id, doc.body, newBody, [{ from: match.anchor, to: match.head, insert: edit.insert }]);
-    advanceFrom.current = preview.matches;
+    advanceFrom.current = { matches: preview.matches, documentId: doc.id, anchor: match.anchor + edit.insert.replace(/\r\n?/g, "\n").length };
     let done: void | boolean = false;
     try { done = await onReplaceAll([{ documentId: doc.id, expectedBody: doc.body, newBody, matchCount: 1 }], 1); } catch { /* The panel shows why. */ }
     if (done === false) { advanceFrom.current = null; clearExpectedSearchReplacement(doc.id); }

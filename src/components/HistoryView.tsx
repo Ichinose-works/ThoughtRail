@@ -188,8 +188,9 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
     revision && kind !== revision.kind && `类型恢复为「${revision.kind}」`,
     revision && folderId !== revision.folderId && "文件夹恢复到当时的位置"
   ].filter((change): change is string => !!change);
+  // Labels that read the same may still differ in what is locked, so theirs can always be restored.
   const unchanged = revision ? diff.changeCount === 0 && !changes.length && formalTitle === revision.title
-    : oldTitle ? formalTitle === oldTitle.title : now === then;
+    : oldTitle ? formalTitle === oldTitle.title : false;
   const restore = async () => {
     const item = items.find(entry => entry.id === selectedId);
     if (!item || busy) return;
@@ -202,7 +203,7 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
     loading={loading} busy={busy} error={error} diff={diff} unchanged={unchanged} name={title}
     restoreLabel={oldTitle ? "恢复标题" : labels ? "恢复标签" : undefined} plainLabel={revision ? undefined : "恢复后的样子"}>
     {labels ? <article className="history-page"><h1>{title}</h1>
-      <p className="history-page__labels">{unchanged ? then : <><del>{now}</del><ins>{then}</ins></>}</p>
+      <p className="history-page__labels">{now === then ? then : <><del>{now}</del><ins>{then}</ins></>}</p>
       <div className="history-page__text">{body}</div></article>
       : <HistoryPage title={revision?.title ?? oldTitle?.title ?? title} currentTitle={revision || oldTitle ? formalTitle : title} changes={changes} diff={diff} />}
   </HistoryView>;

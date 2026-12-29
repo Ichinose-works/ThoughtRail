@@ -26,6 +26,12 @@ describe("flow search and replace planning", () => {
     expect(second.replacements[0].newBody).toBe("甲\r\n船乙\r\n\r\n丙舟丁");
   });
 
+  it("puts back what was found with the line breaks it was stored with", () => {
+    const body = "头\r\n甲\r\n乙\r\n尾";
+    const found = buildFlowSearchPreview([{ id: "win", body }], null, "甲(\\n)乙", "【$&】$1", { regexp: true });
+    expect(found.replacements[0].newBody).toBe("头\r\n【甲\r\n乙】\r\n\r\n尾");
+  });
+
   it("replaces one match at a time where it stands in the stored text", () => {
     const body = "甲\r\n船乙\r\n\r\n丙船丁";
     const { edits } = buildFlowSearchPreview([{ id: "win", body }], null, "船", "小舟", {});

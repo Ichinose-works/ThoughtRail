@@ -4,6 +4,7 @@ import type { DocumentRelation, DocumentRelationType, DocumentType, ManualOrgani
 import { DOCUMENT_RELATION_OPTIONS, filterRelationCandidates, relationAlreadyExists, relationDisplayLabel } from "../utils/documentRelations";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { Icon } from "./Icon";
+import { holdLabelEdit, mergeTagEdit } from "../services/labelEdits";
 import { addTags, TagField, tagProblem, useKnownTags } from "./TagField";
 
 export const DOCUMENT_TYPES: DocumentType[] = ["未分类", "独立原创故事", "二次创作", "续作", "灵感碎片", "资料"];
@@ -38,12 +39,15 @@ export interface DocumentInfoPanelProps {
 export function DocumentInfoPanel({ document: doc, documents, anchor, folderName, showTitle = false, showTags = true, lockable = true, saving, error, relations, relationsLoading, relationsBusy, relationsError,
   onSave, onCreateRelation, onRemoveRelation, onOpenDocument, onOpenTrash, onClose }: DocumentInfoPanelProps) {
   const displayTitle = useDocumentTitleDisplay();
-  const [tags, setTags] = useState<string[]>(doc.tags);
+  // Only what is changed here is kept here; everything else follows the document, which another window may change meanwhile.
+  const [edit, setEdit] = useState<{ tags?: string[]; base?: readonly string[]; series?: string; seriesLocked?: boolean; type?: DocumentType; typeLocked?: boolean }>({});
+  const change = (next: typeof edit) => setEdit(current => ({ ...current, ...next }));
+  const tags = edit.tags ? mergeTagEdit(doc.tags, edit.base!, edit.tags) : doc.tags;
+  const setTags = (next: string[]) => change({ base: doc.tags, tags: next });
   const [tagText, setTagText] = useState("");
-  const [series, setSeries] = useState(doc.seriesName ?? "");
-  const [seriesLocked, setSeriesLocked] = useState(doc.seriesLocked ?? false);
-  const [type, setType] = useState<DocumentType>(DOCUMENT_TYPES.includes(doc.kind as DocumentType) ? doc.kind as DocumentType : "未分类");
-  const [typeLocked, setTypeLocked] = useState(doc.typeLocked ?? false);
+  const kind = DOCUMENT_TYPES.includes(doc.kind as DocumentType) ? doc.kind as DocumentType : "未分类";
+  const series = edit.series ?? doc.seriesName ?? "", seriesLocked = edit.seriesLocked ?? doc.seriesLocked ?? false;
+  const type = edit.type ?? kind, typeLocked = edit.typeLocked ?? doc.typeLocked ?? false;
   const [adding, setAdding] = useState(false);
   const [relationType, setRelationType] = useState<DocumentRelationType>("sequel_of");
   const [query, setQuery] = useState("");
@@ -75,11 +79,19 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
   const closeAdding = () => { setAdding(false); setQuery(""); requestAnimationFrame(() => addTrigger.current?.focus()); };
   const pending = addTags(tags, tagText), problem = tagProblem(pending);
   const changed = pending.join("\n") !== doc.tags.join("\n") || series.trim() !== (doc.seriesName ?? "") || seriesLocked !== (doc.seriesLocked ?? false) ||
-    type !== doc.kind && !(type === "未分类" && !DOCUMENT_TYPES.includes(doc.kind as DocumentType)) || typeLocked !== (doc.typeLocked ?? false);
-  const commit = async () => {
-    if (saving || problem) return false;
-    return !changed || await onSave({ documentId: doc.id, documentType: type, typeLocked, seriesName: series, seriesLocked, tags: pending });
+    type !== kind || typeLocked !== (doc.typeLocked ?? false);
+  const running = useRef<Promise<boolean> | null>(null);
+  const commit = (): Promise<boolean> => {
+    if (running.current) return running.current;
+    if (problem) return Promise.resolve(false);
+    if (!changed) return Promise.resolve(true);
+    running.current = onSave({ documentId: doc.id, documentType: type, typeLocked, seriesName: series, seriesLocked, tags: pending })
+      .then(done => { if (done) { setEdit({}); setTagText(""); } return done; }).finally(() => { running.current = null; });
+    return running.current;
   };
+  const latest = useRef(commit);
+  latest.current = commit;
+  useEffect(() => { const release = holdLabelEdit(() => latest.current()); return () => release(running.current); }, []);
   const leave = (then: () => void = onClose) => { void commit().then(saved => { if (saved) then(); }); };
 
   useEscapeKey(panel, () => { if (adding) closeAdding(); else leave(); });
@@ -107,15 +119,15 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
       </div>}
       <div className="info-row">
         <label htmlFor="info-series">系列</label>
-        <input id="info-series" value={series} maxLength={80} disabled={saving} placeholder="无" onChange={event => setSeries(event.target.value)} />
-        {lock(seriesLocked, "系列", setSeriesLocked)}
+        <input id="info-series" value={series} maxLength={80} disabled={saving} placeholder="无" onChange={event => change({ series: event.target.value })} />
+        {lock(seriesLocked, "系列", locked => change({ seriesLocked: locked }))}
       </div>
       <div className="info-row">
         <label htmlFor="info-type">类型</label>
-        <select id="info-type" value={type} disabled={saving} onChange={event => setType(event.target.value as DocumentType)}>
+        <select id="info-type" value={type} disabled={saving} onChange={event => change({ type: event.target.value as DocumentType })}>
           {DOCUMENT_TYPES.map(option => <option key={option}>{option}</option>)}
         </select>
-        {lock(typeLocked, "类型", setTypeLocked)}
+        {lock(typeLocked, "类型", locked => change({ typeLocked: locked }))}
       </div>
       <div className="info-row info-row--relations">
         <span id="info-relations">关系</span>

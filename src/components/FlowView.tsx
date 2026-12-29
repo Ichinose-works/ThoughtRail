@@ -62,7 +62,7 @@ interface FlowViewProps {
   onOpenHistory?: (documentId: string) => void;
   onOrganize?: (documentId: string) => void;
   onOpenAlone?: (documentId: string) => void;
-  onSaveTags?: (documentId: string, tags: string[]) => Promise<boolean>;
+  onSaveTags?: (documentId: string, tags: string[], base: readonly string[]) => Promise<boolean>;
   knownTags?: readonly string[];
   onOpenTag?: (tag: string) => void;
   searchHitDocumentIds?: readonly string[];
@@ -817,7 +817,7 @@ export function FlowView({
                         <DocumentLabels className="flow-card__meta" document={document}
                           wordCount={wordCountVisible ? documentWordCounts.get(document.id) ?? 0 : undefined}
                           onOpenHistory={onOpenHistory && (() => onOpenHistory(document.id))} onOrganize={onOrganize && (() => onOrganize(document.id))}
-                          onSaveTags={onSaveTags && (tags => onSaveTags(document.id, tags))} knownTags={knownTags} onOpenTag={onOpenTag}
+                          onSaveTags={onSaveTags && ((tags, base) => onSaveTags(document.id, tags, base))} knownTags={knownTags} onOpenTag={onOpenTag}
                           onOpenAlone={onOpenAlone && (() => onOpenAlone(document.id))} />
                       </header>
                       <MarkdownEditor

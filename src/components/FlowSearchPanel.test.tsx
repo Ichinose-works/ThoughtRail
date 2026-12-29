@@ -123,6 +123,13 @@ describe("FlowSearchPanel in the shared floating shell", () => {
     await rewrite(0, "中文 线 0 needle");
     expect(view.reveal).toHaveBeenLastCalledWith(expect.objectContaining({ documentId: view.documents[0].id, anchor: 7 }));
   });
+  it("does not take what it has just put in for the next match", async () => {
+    const view = await mount(true, true, ["站 站", "无", "无"]); await setScope("all");
+    await type("搜索当前一图流", "站"); await type("替换为", "车站");
+    await click(named("替换")); await click(named("替换"));
+    await rewrite(0, "车站 站");
+    expect(view.reveal).toHaveBeenLastCalledWith(expect.objectContaining({ anchor: 3 }));
+  });
   it("replaces the match in view in a body stored with Windows line breaks", async () => {
     const body = "第一行\r\n第二行 needle 尾";
     const { replaceAll } = await mount(true, true, ["无", body, "无"]);

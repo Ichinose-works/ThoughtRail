@@ -40,7 +40,7 @@ interface SingleDocumentViewProps {
   onOpenHistory?: () => void;
   onOrganize?: () => void;
   related?: Parameters<typeof DocumentLabels>[0]["related"];
-  onSaveTags?: (tags: string[]) => Promise<boolean>;
+  onSaveTags?: (tags: string[], base: readonly string[]) => Promise<boolean>;
   knownTags?: readonly string[];
   titleEditor?: TitleEditorSessionProps;
   revealRequest?: EditorRevealRequest | null;
@@ -132,7 +132,7 @@ export function SingleDocumentView({
     >
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
-          <DocumentLabels document={document} folderTrail={folderTrail} onOpenFolder={onOpenFolder} onLocate={onLocate} onOpenTag={onOpenTag} labelsHidden={!!sideDraft}
+          <DocumentLabels key={document.id} document={document} folderTrail={folderTrail} onOpenFolder={onOpenFolder} onLocate={onLocate} onOpenTag={onOpenTag} labelsHidden={!!sideDraft}
             onOpenHistory={onOpenHistory} onOrganize={onOrganize} onSaveTags={onSaveTags} knownTags={knownTags} related={related} />
         )}
         {showTitle && (

@@ -47,13 +47,13 @@ const wordAfter = (text: string, at: number) => WORD.test(String.fromCodePoint(t
 
 function searchPattern(query: string, { caseSensitive, regexp }: FlowSearchOptions): RegExp | null {
   try {
-    return new RegExp(regexp ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), `gmu${caseSensitive ? "" : "i"}`);
+    return new RegExp(regexp ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), `gmu${caseSensitive ? "" : "i"}${regexp ? "d" : ""}`);
   } catch { return null; }
 }
 
-/** `$1` and `$&` stand for what was found, as in the single draft's own search. */
-const expand = (match: RegExpMatchArray, template: string) => template.replace(/\$(?:([$&])|(\d{1,2}))/gu, (whole, sign, group) =>
-  sign === "$" ? "$" : sign === "&" ? match[0] : Number(group) && Number(group) < match.length ? match[Number(group)] ?? "" : whole);
+/** `$1` and `$&` stand for what was found, as in the single draft's own search. `found` reads it as it is stored. */
+const expand = (match: RegExpMatchArray, template: string, found: (range?: [number, number]) => string) => template.replace(/\$(?:([$&])|(\d{1,2}))/gu, (whole, sign, group) =>
+  sign === "$" ? "$" : sign === "&" ? found(match.indices![0]) : Number(group) && Number(group) < match.length ? found(match.indices![Number(group)]) : whole);
 
 export const applyFlowEdit = (body: string, { from, to, insert }: FlowSearchEdit) => body.slice(0, from) + insert + body.slice(to);
 
@@ -75,18 +75,21 @@ export function buildFlowSearchPreview(
     if (includedDocumentIds && !includedDocumentIds.has(document.id)) continue;
     const { body } = document, text = body.replaceAll("\r\n", "\n"), edits: FlowSearchEdit[] = [];
     // Searched as the editor shows it; each Windows break before a position moves it on by one in the stored text.
-    let passed = 0, extra = 0;
+    const breaks: number[] = [];
+    for (let at = body.indexOf("\r\n"); at >= 0; at = body.indexOf("\r\n", at + 2)) breaks.push(at - breaks.length);
     const stored = (position: number) => {
-      while (passed < position) { if (body.startsWith("\r\n", passed + extra)) extra++; passed++; }
-      return position + extra;
+      let low = 0, high = breaks.length;
+      while (low < high) { const middle = (low + high) >> 1; if (breaks[middle] < position) low = middle + 1; else high = middle; }
+      return position + low;
     };
+    const found = (range?: [number, number]) => range ? body.slice(stored(range[0]), stored(range[1])) : "";
     for (const match of text.matchAll(pattern)) {
       const anchor = match.index, head = anchor + match[0].length;
       if (anchor === head) continue;
       if (options.wholeWord && (wordBefore(text, anchor) && wordAfter(text, anchor) || wordBefore(text, head) && wordAfter(text, head))) continue;
       if (selection && (anchor < selection.from || head > selection.to)) continue;
       preview.matches.push({ documentId: document.id, anchor, head });
-      edits.push({ from: stored(anchor), to: stored(head), insert: options.regexp ? expand(match, replacement) : replacement });
+      edits.push({ from: stored(anchor), to: stored(head), insert: options.regexp ? expand(match, replacement, found) : replacement });
     }
     if (!edits.length) continue;
     preview.edits.push(...edits);

@@ -50,6 +50,14 @@ it("puts text, titles and labels on one timeline and shows exactly what each wou
   expect(calls.onRestore).not.toHaveBeenCalled();
 });
 
+it("can still restore labels that read the same, since what is locked may differ", async () => {
+  const calls = { onClose: vi.fn(), onRestore: vi.fn(async () => true), onRestoreTitle: vi.fn(async () => true), onRestoreOrganization: vi.fn(async () => true) };
+  await act(async () => root.render(<DocumentHistory {...base} {...calls} kind="未分类" seriesName="午夜列车" tags={["列车"]} revisions={[]} titleRevisions={[]} />));
+  expect(text(".history-page__labels")).toBe("午夜列车  #列车");
+  await act(async () => button("恢复标签")!.click());
+  expect(calls.onRestoreOrganization).toHaveBeenCalledExactlyOnceWith("labels");
+});
+
 it("passes the text it compared against, stays open on failure, and offers nothing for an identical version", async () => {
   const calls = { onClose: vi.fn(), onRestore: vi.fn(async () => false), onRestoreTitle: vi.fn(async () => true), onRestoreOrganization: vi.fn(async () => true) };
   await act(async () => root.render(<DocumentHistory {...base} {...calls} revisions={[base.revisions[0], revision("same", "当前正文", at - 120_000)]} titleRevisions={[]} organizationRevisions={[]} />));

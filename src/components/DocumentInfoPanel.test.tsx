@@ -67,6 +67,16 @@ it("writes nothing for an unchanged document and stays open when saving fails", 
   expect(failing.onClose).not.toHaveBeenCalled();
 });
 
+it("saves only what was changed here onto what another window has saved meanwhile", async () => {
+  const onSave = vi.fn(async () => true);
+  await mount({ onSave });
+  await type(tagInput(), "悬疑"); await press(tagInput(), "Enter");
+  await mount({ onSave, document: { ...current, tags: ["列车", "夜班"], seriesName: "末班车次", kind: "资料" } });
+  await press(tagInput(), "Escape");
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ documentId: "a", documentType: "资料", typeLocked: true,
+    seriesName: "末班车次", seriesLocked: false, tags: ["列车", "夜班", "悬疑"] });
+});
+
 it("leaves the input method alone while it is composing", async () => {
   const props = await mount();
   await type(tagInput(), "ye");

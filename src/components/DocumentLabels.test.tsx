@@ -2,13 +2,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { flushLabelEdits } from "../services/labelEdits";
 import { DocumentLabels, editTagsInPlace } from "./DocumentLabels";
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.body.appendChild(document.createElement("div")); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); document.body.replaceChildren(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const doc = { id: "a", updatedLabel: "今天", kind: "未分类", tags: ["列车"], isDraft: false };
-const save = vi.fn(async (_tags: string[]) => true), organize = vi.fn();
+const save = vi.fn(async (_tags: string[], _base: readonly string[]) => true), organize = vi.fn();
 const mount = (extra: Partial<Parameters<typeof DocumentLabels>[0]> = {}) => act(async () => root.render(
   <DocumentLabels document={doc} onOrganize={organize} onSaveTags={save} knownTags={["夜班", "列车", "夜航"]} {...extra} />));
 const button = (name: string) => [...host.querySelectorAll("button")].find(item => (item.ariaLabel ?? item.textContent) === name)!;
@@ -32,16 +33,16 @@ it("edits tags on the line itself and saves once when the writer is done", async
   await press("Enter"); await act(async () => button("移除标签 列车").click());
   expect(save).not.toHaveBeenCalled();
   await press("Enter");
-  expect(save).toHaveBeenCalledExactlyOnceWith(["夜班", "站台"]);
+  expect(save).toHaveBeenCalledExactlyOnceWith(["夜班", "站台"], ["列车"]);
   expect(host.querySelector(".info-tags")).toBeNull();
 });
 
 it("keeps a half-typed tag when the writer clicks elsewhere or the draft is switched, and stays when saving fails", async () => {
   await mount(); await act(async () => button("编辑标签").click());
   await type("渡口"); await act(async () => input().dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-  expect(save).toHaveBeenLastCalledWith(["列车", "渡口"]);
+  expect(save).toHaveBeenLastCalledWith(["列车", "渡口"], ["列车"]);
   await act(async () => button("编辑标签").click()); await type("夜航"); await act(async () => root.render(null));
-  expect(save).toHaveBeenLastCalledWith(["列车", "夜航"]);
+  expect(save).toHaveBeenLastCalledWith(["列车", "夜航"], ["列车"]);
   save.mockResolvedValue(false);
   await mount(); await act(async () => button("编辑标签").click()); await type("失败"); await press("Enter"); await press("Enter");
   expect(input()).not.toBeNull();
@@ -69,7 +70,7 @@ it("completes a tag from the ones in use, and Escape first drops what is half ty
   await type("夜半"); await press("Escape");
   expect([input().value, save.mock.calls.length]).toEqual(["", 0]);
   await press("Escape");
-  expect(save).toHaveBeenCalledExactlyOnceWith(["列车", "夜航", "夜班"]);
+  expect(save).toHaveBeenCalledExactlyOnceWith(["列车", "夜航", "夜班"], ["列车"]);
 });
 
 it("opens for a command elsewhere, but only for the draft it shows", async () => {
@@ -84,5 +85,22 @@ it("opens for a command elsewhere, but only for the draft it shows", async () =>
 it("saves the tags before opening series and relations", async () => {
   await mount(); await act(async () => button("编辑标签").click());
   await type("渡口"); await act(async () => button("系列与关系…").click());
-  expect(save).toHaveBeenCalledExactlyOnceWith(["列车", "渡口"]); expect(organize).toHaveBeenCalledOnce();
+  expect(save).toHaveBeenCalledExactlyOnceWith(["列车", "渡口"], ["列车"]); expect(organize).toHaveBeenCalledOnce();
+});
+
+it("holds whoever wants to leave until the tags are saved, and keeps them when they cannot be", async () => {
+  let finish!: (done: boolean) => void;
+  save.mockImplementation(() => new Promise<boolean>(resolve => { finish = resolve; }));
+  await mount(); await act(async () => button("编辑标签").click()); await type("渡口");
+  let left: boolean | undefined;
+  await act(async () => { void flushLabelEdits().then(done => { left = done; }); });
+  expect([left, input().disabled]).toEqual([undefined, true]);
+  await act(async () => finish(false));
+  expect([left, input().disabled, input().value]).toEqual([false, false, "渡口"]);
+  // Taken off the page while it is saving: the next one to leave still waits.
+  await act(async () => { void flushLabelEdits(); }); await act(async () => root.render(null));
+  await act(async () => { void flushLabelEdits().then(done => { left = done; }); });
+  expect(save).toHaveBeenCalledTimes(2);
+  await act(async () => finish(true));
+  expect(left).toBe(true); expect(await flushLabelEdits()).toBe(true); expect(save).toHaveBeenCalledTimes(2);
 });

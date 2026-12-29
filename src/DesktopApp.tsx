@@ -9,6 +9,7 @@ import { useLibraryTitleRun } from "./hooks/useLibraryTitleRun";
 import { LibraryTitleRunPanel } from "./components/LibraryTitleRunPanel";
 import { EditorBodyMenu } from "./components/EditorBodyMenu";
 import type { UndoDocumentTitleInput } from "./types";
+import { flushLabelEdits, mergeTagEdit } from "./services/labelEdits";
 import { workspaceContentPainted } from "./services/windowSessions";
 import { DocumentNavigationHistory, type DocumentVisit } from "./utils/documentNavigation";
 import { useWarningDismissals, type AppWarning } from "./hooks/useWarningDismissals";
@@ -663,9 +664,10 @@ export function DesktopApp({
   ]);
 
   useEffect(() => {
-    if (editorDisplayPreferences.multiTabEnabled || !activeDocumentId || peekOriginRef.current) return;
+    // Reading on in a flow leaves the draft's own tab alone.
+    if (editorDisplayPreferences.multiTabEnabled || viewMode === "flow" || !activeDocumentId || peekOriginRef.current) return;
     setPreviewId(activeDocumentId);
-  }, [activeDocumentId, editorDisplayPreferences.multiTabEnabled]);
+  }, [activeDocumentId, viewMode, editorDisplayPreferences.multiTabEnabled]);
 
   const replaceDocumentId = useCallback((previousId: string, nextId: string) => {
     setPreviewId((current) => (current === previousId ? nextId : current));
@@ -866,7 +868,7 @@ export function DesktopApp({
     : !value.trim() ? "名称不能为空。" : [...value.trim()].length > 80 ? "名称不能超过 80 个字符。"
     : /[\r\n]/.test(value) ? "名称必须是单行文字。" : null, initialSession?.sidebarNameDrafts);
   const flushTitleDrafts = useCallback(async () =>
-    (await waitForFileReferenceOperations()) && (await titleDrafts.flush()) && sidebarNameDrafts.flush(),
+    (await flushLabelEdits()) && (await waitForFileReferenceOperations()) && (await titleDrafts.flush()) && sidebarNameDrafts.flush(),
     [titleDrafts.flush, sidebarNameDrafts.flush]);
   const captureSessionRef = useRef<(() => WindowSessionPayload | null) | null>(null);
   const windowSession = useWindowSession(captureSessionRef, windowLibraryContext?.bindingGeneration,
@@ -1483,8 +1485,8 @@ export function DesktopApp({
             );
             return;
           }
-          if (!(await settlePrivateEditor()) || !(await (groupId ? waitForFileReferenceOperations() : flushTitleDrafts()))) {
-            setWindowActionError("窗口保持打开：仍有标题或文件操作未完成，请处理当前提示后重试。");
+          if (!(await settlePrivateEditor()) || !(await (groupId ? flushLabelEdits().then(done => done && waitForFileReferenceOperations()) : flushTitleDrafts()))) {
+            setWindowActionError("窗口保持打开：仍有标题、标签或文件操作未完成，请处理当前提示后重试。");
             return;
           }
           if (!(await settleSideDrafts())) { setWindowActionError("侧稿仍有待保存文字，请打开侧稿处理保存提示"); return; }
@@ -1802,7 +1804,7 @@ export function DesktopApp({
   const resumeFlowRef = useRef(false);
   const flowFromTopRef = useRef(false);
   // The flow keeps a tab of its own: open until closed, whichever draft is in front.
-  const [flowPlaces, setFlowPlaces] = useState<string[]>([]);
+  const [flowPlaces, setFlowPlaces] = useState<string[]>(initialSession?.flowPlaces ?? []);
   const flowOpen = viewMode === "flow" && !quickPair;
   useEffect(() => {
     if (flowOpen) setFlowPlaces(current => current.includes(activeFolderId) ? current : [...current, activeFolderId]);
@@ -1825,18 +1827,19 @@ export function DesktopApp({
     if (from !== left && folderDocuments.some(document => document.id === from)) sessionFlowAnchorsRef.current.delete(flowViewKey);
   }
   const initialFlowAnchor = sessionFlowAnchorsRef.current.get(flowViewKey) ?? null;
-  /** Null once the place is gone. */
+  const knownTags = useKnownTags(documents);
+  /** Null once the place is gone; a tag is gone when no draft here carries it. */
   const placeName = (viewId: string): string | null => {
     if (viewId === ROOT_FOLDER_ID) return ROOT_FOLDER_LABEL;
     if (viewId === RECENT_FOLDER_ID) return "最近修改";
     if (viewId === AGGREGATE_ROOT_VIEW_ID) return aggregateSnapshot?.rootName ?? "总集";
     const tag = tagNameFromViewId(viewId);
-    if (tag) return `#${tag}`;
+    if (tag) return knownTags.some(name => name.toLocaleLowerCase() === tag.toLocaleLowerCase()) ? `#${tag}` : null;
     const aggregateId = aggregateFolderIdFromViewId(viewId);
     return (aggregateId ? aggregateSnapshot?.folders : folders)?.find(folder => folder.id === (aggregateId ?? viewId))?.name ?? null;
   };
   const activeFolderName = activeStoredCollection
-    ? `${activeStoredCollection.name}${activeStoredCollection.sourceAvailable ? "" : " · 来源已失效"}` : placeName(activeFolderId) ?? "当前文件夹";
+    ? `${activeStoredCollection.name}${activeStoredCollection.sourceAvailable ? "" : " · 来源已失效"}` : placeName(activeFolderId) ?? (tagNameFromViewId(activeFolderId) ? "标签" : "当前文件夹");
   const stableMode = peekOriginRef.current?.viewMode ?? viewMode;
   const stableDocumentId = peekOriginRef.current ? peekOriginRef.current.documentId : activeDocumentId;
   const stableDocument = stableDocumentId ? documentMap.get(stableDocumentId) : null;
@@ -1864,6 +1867,7 @@ export function DesktopApp({
       activeFolderId: originFolderId,
       flowAnchor: anchor ? { key: flowViewKey, anchor } : null } } : sidebar,
     rangeTitle,
+    flowPlaces: flowPlaces.filter(place => placeName(place) !== null),
     bodies: recoveryBodies(),
     quickPair: safePair,
     temporaryIds: openDocumentIdsRef.current.filter(id => documentMap.get(id)?.temporaryDraft),
@@ -1889,7 +1893,8 @@ export function DesktopApp({
     activeAggregateView
   ) && !searchQuery && !selectedFlowOnly && !quickPair;
   const folderTree = useMemo(() => flattenFolderTree(folders), [folders]);
-  const activeDocumentSource = activeDocumentId
+  // A flow with nothing in it has no draft in hand; the one it was opened from only marks the way back.
+  const activeDocumentSource = activeDocumentId && !(flowOpen && !visibleFlowDocuments.length)
     ? documentMap.get(activeDocumentId) ?? null
     : null;
   const activeDocument = activeDocumentSource
@@ -2904,7 +2909,7 @@ export function DesktopApp({
         setFlowReplaceError("仍有正文未能安全保存，因此没有执行批量替换。");
         return false;
       }
-      const receipt = await replaceVaultDocumentsAtomically(
+      await replaceVaultDocumentsAtomically(
         replacements.map(({ documentId, expectedBody, newBody }) => ({
           documentId,
           expectedBody,
@@ -2948,8 +2953,9 @@ export function DesktopApp({
   );
 
   const changeViewMode = useCallback(
-    async (mode: ViewMode) => {
-      if ((mode === viewMode && !quickPair) || windowTransitionRef.current) return;
+    async (mode: ViewMode): Promise<boolean> => {
+      if (windowTransitionRef.current) return false;
+      if (mode === viewMode && !quickPair) return true;
       windowTransitionRef.current = true;
       setWindowClosing(true);
       const showMode = () => {
@@ -2968,8 +2974,8 @@ export function DesktopApp({
         setViewMode(mode);
       };
       try {
-        if (!(await Promise.all([flushActiveDocument(), flushFolderFlowViewStates()])).every(Boolean)) return;
-        if (quickPair && !(await flushAll())) return;
+        if (!(await Promise.all([flushActiveDocument(), flushFolderFlowViewStates()])).every(Boolean)) return false;
+        if (quickPair && !(await flushAll())) return false;
         if (mode === "flow" && !quickPair && !editorDisplayPreferences.multiTabEnabled && !peekOriginRef.current &&
             editorDisplayPreferences.autoDiscardClearedDrafts && activeDocument?.temporaryDraft && !activeDocument.body.trim()) {
           await registerWindowDocuments(openDocumentIdsRef.current, temporaryPreviewIdsRef.current);
@@ -2987,8 +2993,10 @@ export function DesktopApp({
           if (receipt.warnings.length) setWindowActionError(receipt.warnings.join("；"));
         }
         showMode();
+        return true;
       } catch (error) {
         setWindowActionError(`切换一图流未完成：${String(error)}`);
+        return false;
       } finally {
         windowTransitionRef.current = false;
         setWindowClosing(false);
@@ -3021,6 +3029,7 @@ export function DesktopApp({
       setSearchQuery("");
       setSelectedFlowOnly(false);
       setViewMode("single");
+      setPreviewId(documentId);
       setActiveDocumentId(documentId);
     });
   };
@@ -3046,15 +3055,20 @@ export function DesktopApp({
   }, [editorDisplayPreferences.quickIdeaMode, sidebarHidden]);
 
   // Focus hides the workspace around a draft; leaving gives back whatever was there, a flow included.
-  const focusFromFlow = useRef(false);
+  const focusFromFlow = useRef<string | null>(null);
   const enterFocus = async () => {
-    focusFromFlow.current = viewMode === "flow";
-    if (viewMode !== "single") await changeViewMode("single");
+    const place = flowOpen ? activeFolderId : null;
+    if (viewMode !== "single" && !(await changeViewMode("single"))) return;
+    focusFromFlow.current = place;
     if (!editorDisplayPreferences.quickIdeaMode) toggleQuickIdeaMode();
   };
   const leaveFocus = async () => {
     toggleQuickIdeaMode();
-    if (focusFromFlow.current) { focusFromFlow.current = false; await changeViewMode("flow"); }
+    const place = focusFromFlow.current;
+    focusFromFlow.current = null;
+    if (place === null || placeName(place) === null) return;
+    resumeFlowRef.current = true;
+    try { await (place === activeFolderId ? changeViewMode("flow") : openFlow(place)); } finally { resumeFlowRef.current = false; }
   };
   const captureInFocus = () => {
     if (!editorDisplayPreferences.quickIdeaMode) directoryBeforeQuick.current = !sidebarHidden;
@@ -3446,6 +3460,8 @@ export function DesktopApp({
     const request = ++historyRequestRef.current;
     setHistoryLoading(true);
     setHistoryError(null);
+    // Versions of the draft looked at before must not stand under this one's name, not even when reading fails.
+    setRevisions([]); setTitleRevisions([]); setOrganizationRevisions([]);
     try {
       const [bodyHistory, titleHistory, organizationHistory] = await Promise.all([
         loadRevisions(document.id),
@@ -4719,7 +4735,7 @@ export function DesktopApp({
         setReorderModeActive(false);
       }
       setEditorRevealRequest(null);
-      setPreviewId(document.id);
+      if (viewMode !== "flow") setPreviewId(document.id);
       setActiveDocumentId(document.id);
       titleDrafts.start(document.id, displayTitle(document));
       });
@@ -4749,12 +4765,14 @@ export function DesktopApp({
     [organizeSaving, updateManualOrganization]
   );
 
-  const knownTags = useKnownTags(documents);
-  const saveDocumentTags = async (documentId: string, tags: string[]) => {
-    const target = documentMap.get(documentId);
-    if (!target) return false;
+  const saveDocumentTags = async (documentId: string, edited: string[], base: readonly string[]) => {
     try {
-      const saved = await updateManualOrganization({ documentId, documentType: DOCUMENT_TYPES.find(type => type === target.kind) ?? "未分类", typeLocked: target.typeLocked ?? false,
+      const flushed = await flushDocument(documentId);
+      // Another window may have changed the labels since this edit began.
+      const target = searchDocumentMap.current.get(documentId);
+      if (!target) return false;
+      const tags = mergeTagEdit(target.tags, base, edited);
+      const saved = flushed && await updateManualOrganization({ documentId, documentType: DOCUMENT_TYPES.find(type => type === target.kind) ?? "未分类", typeLocked: target.typeLocked ?? false,
         seriesName: target.seriesName ?? "", seriesLocked: target.seriesLocked ?? false, tags });
       if (!saved) setWindowActionError("标签没有保存：正文还有未保存的内容。");
       return !!saved;
@@ -5179,7 +5197,7 @@ export function DesktopApp({
       const target = event.target as HTMLElement | null;
       if (target?.closest('input,textarea,select,[role="menu"],.floating-search-panel,.side-draft-panel') ||
         (target?.isContentEditable && !target.closest('.cm-editor'))) return;
-      const id = target?.closest<HTMLElement>('[data-reorder-document-id]')?.dataset.reorderDocumentId ?? activeDocumentId;
+      const id = target?.closest<HTMLElement>('[data-reorder-document-id]')?.dataset.reorderDocumentId ?? activeDocument?.id;
       if (!id || !documentMap.has(id)) return;
       if (shortcutMatchesEvent(shortcutPreferences.retainDocument, event)) {
         event.preventDefault(); event.stopPropagation();
@@ -5197,7 +5215,7 @@ export function DesktopApp({
     };
     window.addEventListener("keydown", handleDocumentCommand, true);
     return () => window.removeEventListener("keydown", handleDocumentCommand, true);
-  }, [activeDocumentId, documentMap, flushTitleDrafts, retainDocument, completeDocument, trashOpenDocument, shortcutPreferences, displayTitle]);
+  }, [activeDocument?.id, documentMap, flushTitleDrafts, retainDocument, completeDocument, trashOpenDocument, shortcutPreferences, displayTitle]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -5350,7 +5368,7 @@ export function DesktopApp({
     previewGuideHeld, travelDocuments,
     quickCapture,
     toggleQuickIdeaMode, quickPage,
-    viewMode, changeViewMode, quickPair, activeDocument, documentLeases.ready,
+    viewMode, activeFolderId, knownTags, changeViewMode, quickPair, activeDocument, documentLeases.ready,
     requestAiOrganization,
     requestAiTitle,
     requestPolish,
@@ -5605,7 +5623,7 @@ export function DesktopApp({
         activeId={activeDocumentId}
         prepare={async id => (await settlePrivateEditor(id)) &&
           (await settlePrivateOwnerDrafts({ libraryId: windowLibraryContext.libraryId, documentId: id })) &&
-          (await waitForFileReferenceOperations()) &&
+          (await flushLabelEdits()) && (await waitForFileReferenceOperations()) &&
           (titleDrafts.drafts.get(id)?.location === "selection-preview" || await titleDrafts.commit(id)) &&
           (await sidebarNameDrafts.commit("document:" + id)) && (!documentMap.has(id) || await flushDocument(id))}
         visibility={({ documentId: id, hidden }) => {
@@ -5615,6 +5633,8 @@ export function DesktopApp({
             clearVaultImagePreviewUrls(); recentImageImportsRef.current.clear(); setImageAssets([]); void reloadImageAssets();
             setSemanticResult(null); ++semanticSearchRequestRef.current;
             ++relationsRequestRef.current; setDocumentRelations([]); setRelationsTargetId(null);
+            setPageRelations(current => !current || current.id === id ? null
+              : { ...current, list: current.list.filter(relation => relation.relatedDocumentId !== id) });
             if (historyDocumentId === id) {
               ++historyRequestRef.current;
               setHistoryOpen(false); setHistoryDocumentId(null); setRevisions([]); setTitleRevisions([]); setOrganizationRevisions([]);
@@ -6035,9 +6055,9 @@ export function DesktopApp({
               <SingleDocumentView
                 onOpenHistory={() => void openHistory(activeDocument.id)}
                 onOrganize={() => openDocumentInfo(activeDocument.id)}
-                onSaveTags={tags => saveDocumentTags(activeDocument.id, tags)}
+                onSaveTags={(tags, base) => saveDocumentTags(activeDocument.id, tags, base)}
                 knownTags={knownTags}
-                related={pageRelations?.id === activeDocument.id ? pageRelations.list.filter(relation => relation.relatedStatus !== "trashed").map(relation => ({
+                related={pageRelations?.id === activeDocument.id ? pageRelations.list.filter(relation => relation.relatedStatus !== "trashed" && documentMap.has(relation.relatedDocumentId)).map(relation => ({
                   id: relation.id, label: relationDisplayLabel(relation), title: displayTitle(documentMap.get(relation.relatedDocumentId), relation.relatedTitle),
                   open: () => void openRelatedDocument(relation.relatedDocumentId) })) : undefined}
                 document={activeDocument}
@@ -6090,7 +6110,7 @@ export function DesktopApp({
             startAtTop={flowFromTopRef.current}
             head={quickPair ? undefined : { name: flowName, sorting: { mode: activeSortMode, manualSelectable: manualSortSelectable, manualAvailable: manualSortingAvailable,
               reordering: reorderModeActive, busy: reorderBusy, onChange: mode => void changeDocumentSortMode(mode), onReorderingChange: active => void changeReorderMode(active) } }}
-            onOpenAlone={quickPair ? undefined : id => void activateFromFlow(id).then(() => changeViewMode("single"))}
+            onOpenAlone={quickPair ? undefined : id => void leaveFlowTo(id)}
             searchHitDocumentIds={overviewSearchHitDocumentIds}
             viewKey={flowViewKey}
             activeDocumentId={activeDocumentId}

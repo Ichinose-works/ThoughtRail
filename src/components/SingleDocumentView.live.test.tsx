@@ -23,3 +23,17 @@ it("opens a draft after an empty page and counts only a selection made in it", a
   await show(doc("b")); await show(doc("a", 1, 3)); expect(count()).toBe("6 字");
   await act(async () => root.unmount()); vi.unstubAllGlobals();
 });
+
+it("saves tags still being edited to the draft they were typed for when another one takes its place", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div")), root = createRoot(host), saved = vi.fn(async (..._args: unknown[]) => true);
+  const show = (shown: ThoughtDocument) => act(async () => root.render(<SingleDocumentView document={shown} onChange={vi.fn()} onOrganize={vi.fn()}
+    knownTags={[]} onSaveTags={(tags, base) => saved(shown.id, tags, base)} />));
+  await show({ ...doc("a"), tags: ["渡口"] });
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="编辑标签"]')!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="移除标签 渡口"]')!.click());
+  await show({ ...doc("b"), tags: ["夜班"] });
+  expect(saved).toHaveBeenCalledExactlyOnceWith("a", [], ["渡口"]);
+  expect(host.querySelector('input[aria-label="添加标签"]')).toBeNull();
+  await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals();
+});

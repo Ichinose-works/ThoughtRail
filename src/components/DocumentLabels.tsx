@@ -3,6 +3,7 @@ import { useEscapeKey } from "../hooks/useEscapeKey";
 import type { ThoughtDocument } from "../types";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { Icon } from "./Icon";
+import { holdLabelEdit } from "../services/labelEdits";
 import { addTags, TagField, tagProblem } from "./TagField";
 
 const EDIT_TAGS = "thoughtrail:edit-tags";
@@ -24,7 +25,8 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
   /** Series, type and relations. */
   onOrganize?: () => void;
   onOpenAlone?: () => void;
-  onSaveTags?: (tags: string[]) => Promise<boolean>;
+  /** `base` is what the tags were when editing began. */
+  onSaveTags?: (tags: string[], base: readonly string[]) => Promise<boolean>;
   knownTags?: readonly string[];
   /** Drafts this one is tied to, one click away. */
   related?: readonly { id: string; label: string; title: string; open: () => void }[];
@@ -63,35 +65,52 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
   </div>;
 }
 
-/** Saves when the writer leaves it, however they leave. */
-function TagEditor({ tags: saved, known, onSave, onClose, onMore }: {
-  tags: readonly string[]; known: readonly string[]; onSave: (tags: string[]) => Promise<boolean>; onClose: () => void; onMore?: () => void;
+/** Saves when the writer leaves it, however they leave; until it is saved, or if it cannot be, it stays. */
+function TagEditor({ tags: shown, known, onSave, onClose, onMore }: {
+  tags: readonly string[]; known: readonly string[]; onSave: (tags: string[], base: readonly string[]) => Promise<boolean>; onClose: () => void; onMore?: () => void;
 }) {
-  const [tags, setTags] = useState([...saved]);
+  // What the labels were when editing began, or were last saved as: only the difference is saved, onto whatever they are by then.
+  const base = useRef<readonly string[]>([...shown]);
+  const [tags, setTags] = useState([...shown]);
   const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const leaving = useRef(false);
   const pending = addTags(tags, text), problem = tagProblem(pending);
-  const latest = useRef(pending);
-  latest.current = pending;
+  const latest = useRef({ pending, onSave });
+  latest.current = { pending, onSave };
   const [origin] = useState(() => globalThis.document.activeElement);
-  useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
-  const commit = async () => latest.current.join("\n") === saved.join("\n") || await onSave(latest.current);
-  const leave = async (then?: () => void) => {
-    if (leaving.current || problem) return;
-    leaving.current = true;
-    if (await commit()) { onClose(); then?.(); } else leaving.current = false;
-  };
+  const refocus = useRef(true);
+  useEffect(() => {
+    if (saving || !refocus.current) return;
+    refocus.current = false;
+    input.current?.focus({ preventScroll: true });
+  }, [saving]);
+  const running = useRef<Promise<boolean> | null>(null);
+  const [commit] = useState(() => (): Promise<boolean> => {
+    const { pending, onSave } = latest.current;
+    if (running.current) return running.current;
+    if (pending.join("\n") === base.current.join("\n")) return Promise.resolve(true);
+    if (tagProblem(pending)) return Promise.resolve(false);
+    setSaving(true);
+    running.current = onSave(pending, base.current).catch(() => false).then(done => {
+      if (done) base.current = pending; else refocus.current = globalThis.document.activeElement === globalThis.document.body;
+      running.current = null; setSaving(false);
+      return done;
+    });
+    return running.current;
+  });
+  const leave = async (then?: () => void) => { if (await commit()) { onClose(); then?.(); } };
   useEscapeKey(root, () => { void leave(() => { if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true }); }); });
-  // Switching drafts takes the field away without a blur; what was typed still counts.
-  const unsaved = useRef(commit);
-  unsaved.current = commit;
-  useEffect(() => () => { if (!leaving.current && !tagProblem(latest.current)) void unsaved.current(); }, []);
+  // Leaving the draft, the view or the window waits for this. A card scrolled out of sight saves on its way.
+  useEffect(() => {
+    const release = holdLabelEdit(commit);
+    return () => release(commit());
+  }, [commit]);
   return <span ref={root} className="document-tag-editor" onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget) && globalThis.document.hasFocus()) void leave();
   }}>
-    <TagField tags={tags} text={text} known={known} onTags={setTags} onText={setText} onEmptyEnter={() => void leave()} inputRef={input} />
+    <TagField tags={tags} text={text} known={known} disabled={saving} onTags={setTags} onText={setText} onEmptyEnter={() => void leave()} inputRef={input} />
     {problem && <span className="document-tag-editor__problem" role="alert">{problem}</span>}
     {onMore && <button type="button" className="document-tag-editor__more" onClick={() => void leave(onMore)}>系列与关系…</button>}
   </span>;
