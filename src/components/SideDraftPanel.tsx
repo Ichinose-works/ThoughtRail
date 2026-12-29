@@ -299,7 +299,7 @@ export function SideDraftPanel(props: Props) {
         if (action.kind === "excerpt") {
           const last = tabBook.last(targetKey);
           if (!last || last === initialExcerptTarget || last === affected.id) tabBook.remember(targetKey,affected.id);
-          current.current.notice(`${action.ranges.length > 1 ? `${action.ranges.length} 段` : ""}选中文字已${action.moveText ? "剪切到" : "复制到"}《${affected.name}》`);
+          current.current.notice(`${action.ranges.length > 1 ? `${action.ranges.length} 段` : ""}选中文字已${action.moveText ? "移到" : "复制到"}《${affected.name}》`);
         } else if (action.kind === "rename") {
           if (tabBook.get(targetKey).active === affected.id) tabBook.remember(targetKey,affected.id);
         }
@@ -416,13 +416,13 @@ export function SideDraftPanel(props: Props) {
       rememberRevisions(targetKey,receipt.state);
       tabBook.reconcile(targetKey,receipt.state);
       if (isHere(target)) { requestEpoch.current++; setLoaded({key:targetKey,state:receipt.state}); }
-      current.current.notice(withdrawing ? `已撤回剪切，${named(receipt.state)}里的这段也已移除` : `已重新剪切到${named(receipt.state)}`);
+      current.current.notice(withdrawing ? `已放回正文，${named(receipt.state)}里的这段也已移除` : `已重新移到${named(receipt.state)}`);
     } catch (e) {
       const reason = String(e);
       const name = await latestName();
       if (current.current.libraryId !== target.libraryId) return;
       current.current.notice(!withdrawing ? `没能把文字放回${name}：${reason}。按 Ctrl+Z 可以把它恢复到正文`
-        : reason.includes("SIDE_EXCERPT_CHANGED") ? `${name}在剪切后有改动，只恢复了正文；剪切的文字仍留在侧稿`
+        : reason.includes("SIDE_EXCERPT_CHANGED") ? `${name}后来有改动，只恢复了正文；移过去的文字仍留在侧稿`
         : reason.includes("SIDE_EXCERPT_MISSING") ? `只恢复了正文：${name}已关闭或删除，没有从中撤回这段`
         : `只恢复了正文，没能从${name}撤回这段：${reason}`);
     }

@@ -5284,6 +5284,16 @@ export function DesktopApp({
         void (quickPage ? leaveFocus() : enterFocus());
         return;
       }
+      if (matches("openFlow")) {
+        event.preventDefault();
+        if (!quickPair) void changeViewMode(viewMode === "flow" ? "single" : "flow");
+        return;
+      }
+      if (matches("toggleSideDraft")) {
+        event.preventDefault();
+        if (activeDocument && !activeDocument.isDraft && documentLeases.ready) toggleSideDrafts();
+        return;
+      }
       if (matches("commandPalette")) {
         event.preventDefault();
         setPaletteOpen(true);
@@ -5340,7 +5350,7 @@ export function DesktopApp({
     previewGuideHeld, travelDocuments,
     quickCapture,
     toggleQuickIdeaMode, quickPage,
-    viewMode,
+    viewMode, changeViewMode, quickPair, activeDocument, documentLeases.ready,
     requestAiOrganization,
     requestAiTitle,
     requestPolish,
@@ -5503,7 +5513,7 @@ export function DesktopApp({
     off("sidebar") && { tool: "sidebar", label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", run: toggleDirectory },
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
-    off("view") && !quickPair && { tool: "view", label: flowOpen ? "退出一图流" : "一图流（连续阅读）", icon: "stack", run: () => void changeViewMode(flowOpen ? "single" : "flow") },
+    off("view") && !quickPair && { tool: "view", label: flowOpen ? "退出一图流" : "一图流（连续阅读）", icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
     off("ai") && !aiIdle && aiCommand,
     off("sideDrafts") && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
@@ -5513,10 +5523,10 @@ export function DesktopApp({
   const openSettingsAt = (section: AppSettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
   const paletteCommands = (): PaletteCommand[] => [
     { label: "新建文档", icon: "plus", shortcut: shortcutPreferences.newDocument, run: () => void quickCapture() },
-    { label: viewMode === "flow" ? "退出一图流" : "一图流（连续阅读）", icon: viewMode === "flow" ? "page" : "stack", words: "连成一页 单篇 连续阅读", run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
+    { label: viewMode === "flow" ? "退出一图流" : "一图流（连续阅读）", icon: viewMode === "flow" ? "page" : "stack", words: "连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
     { label: "新建并专注", icon: "quick", words: "快速记录 记一条", run: captureInFocus },
     { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void (quickPage ? leaveFocus() : enterFocus()) },
-    { label: sideDraftsOpen ? "收起侧稿" : "打开侧稿", icon: "panelRight", disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
+    { label: sideDraftsOpen ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
     ...documentCommands.map(item => item.tool === "organize" ? { ...item, words: "整理 分类 系列 类型 续作" } : item.tool === "transfer" ? { ...item, words: "导出 markdown" } : item),
     { label: "导入…", icon: "import", words: "txt markdown word docx 文件夹", run: openToolbarTransfer },
     { label: "插入文件引用…", icon: "link", words: "附件", disabled: documentActionsDisabled, run: insertReference },
@@ -5900,7 +5910,7 @@ export function DesktopApp({
             onClick={() => setAiQueueOpen(true)}>AI 新通知 {aiQueueUnreadCount}</button>}
           <button type="button" data-toolbar-tool="sideDrafts" className="icon-button" hidden={quickToolbarHidden("sideDrafts") || sideVisible}
             aria-pressed={sideDraftsOpen} disabled={!activeDocument || activeDocument.isDraft || !documentLeases.ready}
-            aria-label="侧稿" title="侧稿" onClick={toggleSideDrafts}><Icon name="panelRight" size={18} /></button>
+            aria-label="侧稿" title={`侧稿：在旁边写草稿（${shortcutPreferences.toggleSideDraft}）`} onClick={toggleSideDrafts}><Icon name="panelRight" size={18} /></button>
           {!quickPair && <button type="button" data-toolbar-tool="mode" className="icon-button" aria-pressed={quickPage} aria-label="专注"
             title={`${quickPage ? "退出专注" : "专注：只留正文"}（${shortcutPreferences.focusMode}）`} disabled={!activeDocument && !quickPage}
             onClick={() => void (quickPage ? leaveFocus() : enterFocus())}><Icon name="focus" size={18} /></button>}

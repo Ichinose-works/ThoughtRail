@@ -438,7 +438,7 @@ async function searchFlow(page, controls) {
   await row(purchase).click();
   await hitInViewport(page, localTerm, purchase);
   await search.fill('');
-  await page.locator('.document-location').click();
+  await page.locator('.document-flow').click();
   const flow = page.getByRole('main', { name: '一图流编辑', exact: true });
   await flow.waitFor();
   await search.fill(ending);

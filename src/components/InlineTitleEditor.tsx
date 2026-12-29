@@ -53,6 +53,7 @@ export function InlineTitleEditor({
   const commitInFlightRef = useRef(false);
   const wasEditingRef = useRef(false);
   const rangeRef = useRef<[number, number] | null>(null);
+  const pressedAt = useRef(0);
   const focusHandledRef = useRef(onFocusHandled);
   focusHandledRef.current = onFocusHandled;
 
@@ -101,10 +102,10 @@ export function InlineTitleEditor({
 
   if (!editing) {
     return (
-      <Heading title="修改标题" onClick={event => {
+      <Heading title="修改标题" onMouseDown={event => { pressedAt.current = event.clientX; }} onClick={event => {
         // Writing starts where the click landed, or over what was dragged across. A name nobody gave is replaced whole.
         const selection = window.getSelection(), heading = event.currentTarget;
-        const dragged = selection && !selection.isCollapsed && heading.contains(selection.anchorNode) && heading.contains(selection.focusNode);
+        const dragged = selection && !selection.isCollapsed && Math.abs(event.clientX - pressedAt.current) > 3 && heading.contains(selection.anchorNode) && heading.contains(selection.focusNode);
         const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
         rangeRef.current = UNNAMED.test(currentTitle) ? null : dragged ? [selection.anchorOffset, selection.focusOffset].sort((a, b) => a - b) as [number, number]
           : at && heading.contains(at.offsetNode) ? [at.offset, at.offset] : null;

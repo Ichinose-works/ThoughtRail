@@ -29,7 +29,7 @@ export function versionTime(at: number): string { return `${dayName(at)} ${clock
 let plainByChoice = true;
 
 /** Reads an old version in place of the text: versions on the left, the page they produce on the right. */
-export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, modal = false, loading = false, busy = false, error, diff, unchanged = false, name, restoreLabel = "恢复这一版", children }: {
+export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, modal = false, loading = false, busy = false, error, diff, unchanged = false, name, restoreLabel = "恢复这一版", plainLabel = "当时全文", children }: {
   items: readonly HistoryItem[];
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -45,6 +45,8 @@ export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, m
   /** Whose history this is, and what restoring brings back. */
   name?: string;
   restoreLabel?: string;
+  /** What the page shows without the comparison. Only a version of the text can show the text of its time. */
+  plainLabel?: string;
   children?: ReactNode;
 }) {
   const [plain, setPlain] = useState(plainByChoice);
@@ -79,7 +81,7 @@ export function HistoryView({ items, selectedId, onSelect, onClose, onRestore, m
       <strong>{name ? `${name} · 历史` : "历史"}</strong>
       <span className="toolbar-spacer" />
       {selectedId && !unchanged && <div className="view-switch" role="group" aria-label="显示方式">
-        <button type="button" className={plain ? "is-active" : ""} aria-pressed={plain} onClick={() => show(true)}>当时全文</button>
+        <button type="button" className={plain ? "is-active" : ""} aria-pressed={plain} onClick={() => show(true)}>{plainLabel}</button>
         <button type="button" className={plain ? "" : "is-active"} aria-pressed={!plain} title="恢复这一版时，红色会删去，绿色会找回" onClick={() => show(false)}>与现在对比</button>
       </div>}
       {selectedId && !unchanged && diff && diff.changeCount > 0 && <span className="history-view__counts" title="恢复这一版会带来的变化">
@@ -198,7 +200,7 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
   };
   return <HistoryView modal items={items} selectedId={selectedId} onSelect={setPicked} onClose={onClose} onRestore={() => void restore()}
     loading={loading} busy={busy} error={error} diff={diff} unchanged={unchanged} name={title}
-    restoreLabel={oldTitle ? "恢复标题" : labels ? "恢复标签" : undefined}>
+    restoreLabel={oldTitle ? "恢复标题" : labels ? "恢复标签" : undefined} plainLabel={revision ? undefined : "恢复后的样子"}>
     {labels ? <article className="history-page"><h1>{title}</h1>
       <p className="history-page__labels">{unchanged ? then : <><del>{now}</del><ins>{then}</ins></>}</p>
       <div className="history-page__text">{body}</div></article>

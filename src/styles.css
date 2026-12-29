@@ -7041,3 +7041,5 @@ body.is-document-reordering * {
 .flow-head button:is(:hover:not(:disabled), [aria-expanded="true"]) { color: var(--text-primary); background: var(--hover-background); }
 .flow-head .flow-head__done { margin-inline-start: 0; color: var(--accent-fill-contrast); background: var(--accent-fill); }
 .flow-head .flow-head__done:hover { color: var(--accent-fill-contrast); background: color-mix(in srgb, var(--accent-fill) 88%, #000); }
+/* The whole line answers to a click or a drag, past the end of a short name too. */
+.document-title-row > h1 { flex: 1 1 auto; cursor: text; }

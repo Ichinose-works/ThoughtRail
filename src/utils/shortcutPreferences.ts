@@ -12,6 +12,8 @@ export type ShortcutActionId =
   | "focusSearch"
   | "commandPalette"
   | "focusMode"
+  | "openFlow"
+  | "toggleSideDraft"
   | "switchLibrary"
   | "markDiagnosticMoment"
   | "previewGuide"
@@ -93,6 +95,8 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "focusSearch", label: "在左栏搜索", description: "逐条列出全部结果，可限定范围", group: "导航与窗口" },
   { id: "commandPalette", label: "搜索", description: "文档、文件夹和命令", group: "导航与窗口" },
   { id: "focusMode", label: "专注", description: "只留正文，再按一次退出", group: "导航与窗口" },
+  { id: "openFlow", label: "一图流（连续阅读）", description: "把当前文档所在的文件夹连成一页，再按一次回到这一篇", group: "导航与窗口" },
+  { id: "toggleSideDraft", label: "打开或收起侧稿", description: "在正文旁边写草稿", group: "导航与窗口" },
   { id: "switchLibrary", label: "切换想法库", description: "打开库选择器，不循环切换", group: "导航与窗口" },
   { id: "markDiagnosticMoment", label: "记下刚才的问题", description: "标记诊断时刻，保存前后 2 分钟的记录，可附一句说明", group: "导航与窗口" },
   { id: "previewGuide", label: "悬停预览引导键", description: "按住立即预览鼠标下的目录文档，松开恢复", group: "导航与窗口", allowModifierOnly: true },
@@ -102,7 +106,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "nameByDate", label: "用文件夹名和日期命名", description: "使用文档创建日写入正式标题", group: "标题与 AI" },
   { id: "toggleDraftTitles", label: "显示或隐藏拟定标题", description: "切换文档显示名，编辑拟题后保存即可正式命名", group: "标题与 AI" },
   { id: "insertFold", label: "插入折叠块", description: "包裹选区或插入空块", group: "编辑器", editorOnly: true },
-  { id: "collectSideExcerpt", label: "剪切选区到侧稿", description: "将选中文字移到本篇最近使用的侧稿末尾，并从正文删除", group: "编辑器", editorOnly: true },
+  { id: "collectSideExcerpt", label: "把选区移到侧稿", description: "将选中文字移到本篇最近使用的侧稿末尾，并从正文删除", group: "编辑器", editorOnly: true },
   { id: "pasteTxt", label: "粘贴为 TXT 附件", description: "将剪贴板文本保存至当前库", group: "编辑器", editorOnly: true },
   { id: "pasteMarkdown", label: "粘贴为 Markdown 附件", description: "将剪贴板文本保存至当前库", group: "编辑器", editorOnly: true },
   { id: "generateTitle", label: "生成标题", description: "为当前文档生成标题建议", group: "标题与 AI" },
@@ -139,6 +143,8 @@ export const DEFAULT_SHORTCUT_PREFERENCES: ShortcutPreferences = {
   focusSearch: "Ctrl+Shift+F",
   commandPalette: "Ctrl+K",
   focusMode: "Ctrl+Shift+E",
+  openFlow: "Ctrl+Alt+R",
+  toggleSideDraft: "Ctrl+Shift+\\",
   switchLibrary: "Ctrl+Shift+P",
   markDiagnosticMoment: "Ctrl+Alt+Shift+D",
   previewGuide: "Alt",

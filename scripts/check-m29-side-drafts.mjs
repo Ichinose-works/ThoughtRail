@@ -144,8 +144,8 @@ try {
     const items=await primary.getByRole("menuitem").allTextContents();
     // Once there is a side draft the menu names the one it will land in.
     const names=await primary.evaluate(()=>window.sideFixture.data().state.drafts.map(draft=>`《${draft.name}》`));
-    const commands=items.filter(name=>/^(剪切|复制)到/.test(name)), target=commands[0]?.slice(3);
-    assert.deepEqual(commands,[`剪切到${target}`,`复制到${target}`]);
+    const commands=items.filter(name=>/^(移|复制)到/.test(name)), target=commands[0]?.replace(/^移到/,"");
+    assert.deepEqual(commands,[`移到${target}`,`复制到${target}`]);
     assert.ok(names.length?names.includes(target):target==="侧稿",`${target} / ${names}`);
     await primary.getByRole("menuitem",{name:/^复制到/}).click();
   };
@@ -209,15 +209,15 @@ try {
   await primary.evaluate(()=>window.sideFixture.range(0,2));
   await primary.keyboard.press("Control+Alt+j");
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头" && window.sideFixture.status("main").text.startsWith("\n"));
-  await primary.getByText("选中文字已剪切到《晚班提纲》").first().waitFor();
+  await primary.getByText("选中文字已移到《晚班提纲》").first().waitFor();
   await primary.keyboard.press("Control+z");
   await primary.waitForFunction(text=>window.sideFixture.status("main").text===text,beforeCut);
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头" && window.sideFixture.status("side").text==="开头");
-  await primary.getByText("已撤回剪切，《晚班提纲》里的这段也已移除").first().waitFor();
+  await primary.getByText("已放回正文，《晚班提纲》里的这段也已移除").first().waitFor();
   await primary.keyboard.press("Control+y");
   await primary.waitForFunction(()=>window.sideFixture.status("main").text.startsWith("\n"));
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头" && window.sideFixture.status("side").text==="开头\n开头");
-  await primary.getByText("已重新剪切到《晚班提纲》").first().waitFor();
+  await primary.getByText("已重新移到《晚班提纲》").first().waitFor();
   // Once the side draft was written in after the cut, Ctrl+Z restores only the body and says so.
   await primary.locator(".side-draft-content .cm-content").click();
   await primary.keyboard.press("Control+End");
@@ -226,7 +226,7 @@ try {
   await primary.evaluate(()=>window.sideFixture.range(0,0));
   await primary.keyboard.press("Control+z");
   await primary.waitForFunction(text=>window.sideFixture.status("main").text===text,beforeCut);
-  await primary.getByText("《晚班提纲》在剪切后有改动，只恢复了正文；剪切的文字仍留在侧稿").first().waitFor();
+  await primary.getByText("《晚班提纲》后来有改动，只恢复了正文；移过去的文字仍留在侧稿").first().waitFor();
   assert.equal(await primary.evaluate(()=>window.sideFixture.data().state.drafts[1].body),"开头\n开头。");
   // Redo cuts the body again without adding the text a second time.
   await primary.keyboard.press("Control+y");
@@ -251,10 +251,10 @@ try {
   // Several passages move together in document order, the later one selected first (M36).
   assert.equal(await primary.evaluate(()=>window.sideFixture.ranges([[40,44],[21,23]])),2);
   await primary.locator(".workspace .single-view .cm-line").first().click({button:"right",position:{x:4,y:8}});
-  await primary.getByRole("menuitem",{name:/^剪切到/}).click();
+  await primary.getByRole("menuitem",{name:/^移到《/}).click();
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头。\n手稿\n一行正文");
   assert.ok((await primary.evaluate(()=>window.sideFixture.status("main").text)).startsWith("\n:::fold 样例\n折叠内容\n:::\n的一行正文\n手稿的一行正文\n手稿的\n"));
-  await primary.getByText("2 段选中文字已剪切到《晚班提纲》").first().waitFor();
+  await primary.getByText("2 段选中文字已移到《晚班提纲》").first().waitFor();
   await peer.evaluate(()=>window.sideFixture.remote());
   await primary.getByRole("button",{name:"正文转为新侧稿"}).click();
   await primary.getByRole("alert").filter({hasText:"正文已变化"}).waitFor();

@@ -106,7 +106,7 @@ export function EditorBodyMenu({ onLocate, onError, documents, folders, onMove, 
       command("复制", run(() => document.execCommand("copy")), { disabled: !hasSelection }),
       command("粘贴", run(pasteInto)),
       // Cutting is the default excerpt (M37); copying keeps the passage in the body.
-      main && !main.isDraft && hasExcerpt && command(`剪切到${destination}`, excerpt(true), { shortcut: excerptShortcut, divider: true }),
+      main && !main.isDraft && hasExcerpt && command(`移到${destination}`, excerpt(true), { shortcut: excerptShortcut, divider: true }),
       main && !main.isDraft && hasExcerpt && command(`复制到${destination}`, excerpt(false)),
       hasPassage && command("在侧稿中备注", run(v => runParagraphMenuAction("annotate", v))),
       main && hasSelection && command("加入标题", run(addSelectionToTitle)),
