@@ -5469,7 +5469,7 @@ kbd {
 .single-document--quick {
   width: 100%;
   margin: 0;
-  padding: clamp(22px, 5vh, 52px) clamp(20px, 5vw, 76px) 48px;
+  padding: 12px clamp(20px, 5vw, 76px) 48px;
 }
 
 :is(.document-meta, .flow-card__meta) {
@@ -6033,24 +6033,11 @@ kbd {
   font-size: 12px;
 }
 
-/* Text slides out softly under the information line instead of meeting a rule. */
-.single-view > .statusbar::before {
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  left: 0;
-  height: 8px;
-  background: linear-gradient(to top, var(--editor-background), transparent);
-  content: "";
-  pointer-events: none;
-}
-
 .statusbar--quick {
   width: 100%;
   margin: auto 0 0;
   padding: 8px clamp(20px, 5vw, 76px);
   gap: 14px;
-  background: color-mix(in srgb, var(--editor-background) 94%, transparent);
 }
 
 .temporary-draft-path {
