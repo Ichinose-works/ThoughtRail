@@ -30,8 +30,7 @@
 .app-shell[data-backdrop] > .side-draft-panel .single-view { background: linear-gradient(var(--backdrop-cover), var(--backdrop-cover)) var(--line); }
 
 .app-shell[data-backdrop] .single-view:has(> .statusbar) { --information-line: 33px; }
-.app-shell[data-backdrop] .single-view > .statusbar { box-sizing: border-box; min-height: var(--information-line); background: var(--editor-background); }
-.app-shell[data-backdrop] .single-view > .statusbar::before { content: none; }
+.app-shell[data-backdrop] .single-view > .statusbar { box-sizing: border-box; min-height: var(--information-line); }
 
 .app-shell[data-backdrop] :is(.single-view, .flow-scroll)::-webkit-scrollbar-track { background: transparent; }
 .app-shell[data-backdrop] :is(.single-view, .flow-scroll)::-webkit-scrollbar-thumb { border-color: transparent; background-clip: padding-box; }
