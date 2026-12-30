@@ -4,7 +4,7 @@ import { useEffect } from "react";
 export function useQuietWhileTyping(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
-    const quiet = (on: boolean) => { for (const bar of document.querySelectorAll(".workspace-toolbar, .workspace .statusbar--quick")) bar.toggleAttribute("data-quiet", on); };
+    const quiet = (on: boolean) => { for (const bar of document.querySelectorAll(".workspace-toolbar, .panel-toggle, .workspace .statusbar--quick")) bar.toggleAttribute("data-quiet", on); };
     const typed = (event: Event) => {
       if (event.target instanceof Element && event.target.closest(".workspace .cm-content")) quiet(true);
     };

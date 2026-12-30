@@ -14,8 +14,9 @@ export const QUICK_TOOLBAR_ITEMS = [
   { id: "pair", label: "拼接两篇" }, { id: "sideDrafts", label: "侧稿" }
 ] as const;
 /** Defaults of earlier versions. Left as they were, they follow the present default instead. */
-const EARLIER_DEFAULTS_HIDDEN = [["more", "pair"], ["transfer", "more", "pair"], ["transfer", "history", "organize", "more", "pair"]];
-const TOOLBAR_REVISION = 2;
+const EARLIER_DEFAULTS_HIDDEN = [["more", "pair"], ["transfer", "more", "pair"], ["transfer", "history", "organize", "more", "pair"],
+  ["view", "transfer", "history", "organize", "more", "pair"]];
+const TOOLBAR_REVISION = 3;
 export type QuickToolbarItem = typeof QUICK_TOOLBAR_ITEMS[number]["id"];
 
 export interface EditorDisplayPreferences {
@@ -28,6 +29,8 @@ export interface EditorDisplayPreferences {
   autoDraftTitles?: boolean;
   showDraftTitles?: boolean;
   multiTabEnabled: boolean;
+  /** Each flow keeps a tab of its own until closed. Without it the toolbar's switch goes back and forth in place. */
+  flowTabsEnabled?: boolean;
   autoDiscardClearedDrafts: boolean;
   temporaryDraftIndicator?: boolean;
   sidebarSingleClickOpens?: boolean;
@@ -120,6 +123,7 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   autoDraftTitles: false,
   showDraftTitles: false,
   multiTabEnabled: true,
+  flowTabsEnabled: false,
   autoDiscardClearedDrafts: true,
   temporaryDraftIndicator: true,
   sidebarSingleClickOpens: true,
@@ -141,7 +145,7 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   titleCustomFontName: "",
   titleFontSize: "auto",
   titleDividerVisible: true,
-  quickToolbarHidden: ["view", "transfer", "history", "organize", "more", "pair"],
+  quickToolbarHidden: ["transfer", "history", "organize", "more", "pair"],
   toolbarRevision: TOOLBAR_REVISION
 };
 
@@ -218,6 +222,7 @@ export function parseEditorDisplayPreferences(raw: string | null): EditorDisplay
         typeof candidate.multiTabEnabled === "boolean"
           ? candidate.multiTabEnabled
           : DEFAULT_EDITOR_DISPLAY_PREFERENCES.multiTabEnabled,
+      flowTabsEnabled: candidate.flowTabsEnabled === true,
       autoDiscardClearedDrafts:
         typeof candidate.autoDiscardClearedDrafts === "boolean"
           ? candidate.autoDiscardClearedDrafts

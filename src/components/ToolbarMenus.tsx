@@ -49,7 +49,8 @@ export function useDismissibleToolbarMenu(initiallyOpen = false) {
 interface AiToolbarMenuProps {
   hideTrigger?: boolean;
   overflowed?: boolean;
-  openRequest?: number;
+  /** Opens the menu from elsewhere, with the models of one task beside it when that is what the task still lacks. */
+  openRequest?: { pick?: AiJobKind };
   modelMenu?: TaskModelMenu;
   warningNotices?: ReactNode;
   initiallyOpen?: boolean;
@@ -57,9 +58,10 @@ interface AiToolbarMenuProps {
   pendingCount: number;
   processing: boolean;
   hasFailure: boolean;
-  /** No model has been chosen yet, so there is nothing to switch per task. */
-  modelsUnset?: boolean;
-  onChooseModel?: () => void;
+  /** An earlier result opens without a model. */
+  hasResult?: (kind: AiJobKind) => boolean;
+  /** Default models, addresses and keys. */
+  onOpenSettings?: () => void;
   statusText: string;
   titleLabel: string;
   titleDisabled: boolean;
@@ -83,7 +85,7 @@ interface AiToolbarMenuProps {
 export function AiToolbarMenu({
   hideTrigger = false,
   overflowed = false,
-  openRequest = 0,
+  openRequest,
   modelMenu,
   warningNotices,
   initiallyOpen = false,
@@ -91,8 +93,8 @@ export function AiToolbarMenu({
   pendingCount,
   processing,
   hasFailure,
-  modelsUnset = false,
-  onChooseModel,
+  hasResult,
+  onOpenSettings,
   statusText,
   titleLabel,
   titleDisabled,
@@ -112,8 +114,10 @@ export function AiToolbarMenu({
   const menu = useDismissibleToolbarMenu(initiallyOpen);
   const anchorToMore = hideTrigger || overflowed;
   const focusOnOpen = useRef(false);
+  const [pick, setPick] = useState<AiJobKind>();
   useEffect(() => {
-    if (openRequest > 0) { focusOnOpen.current = true; menu.setOpen(true); }
+    if (!openRequest) return;
+    focusOnOpen.current = !openRequest.pick; setPick(openRequest.pick); menu.setOpen(true);
   }, [openRequest, menu.setOpen]);
   const [overflowPosition, setOverflowPosition] = useState<CSSProperties>();
   useLayoutEffect(() => {
@@ -144,6 +148,11 @@ export function AiToolbarMenu({
     window.addEventListener("resize", update);
     return () => { observer?.disconnect(); window.removeEventListener("resize", update); };
   }, [anchorToMore, menu.open, menu.ref]);
+  useLayoutEffect(() => {
+    const row = menu.open && pick && menu.ref.current?.querySelector<HTMLElement>(`[data-model-kind="${pick}"]`);
+    if (!row) return;
+    setPick(undefined); modelMenu?.open(pick, row);
+  }, [menu.open, pick]);
   const run = (action: () => void) => {
     menu.setOpen(false);
     action();
@@ -188,28 +197,33 @@ export function AiToolbarMenu({
             moveMenuFocus(event, event.currentTarget);
           }}>
           {warningNotices}
-          {modelsUnset && onChooseModel && <button type="button" role="menuitem" className="ai-task-menu__choose" onClick={() => run(onChooseModel)}>选择模型…</button>}
           {([
             ["title", titleLabel, titleDisabled, titleHint, onGenerateTitle],
             ["polish", polishLabel, polishDisabled, polishHint, onPolish],
             ["organization", organizationLabel, organizationDisabled, organizationHint, onOrganize]
-          ] satisfies [AiJobKind, string, boolean, string, () => void][]).filter(([, , disabled]) => !modelsUnset || !disabled).map(([kind, label, disabled, hint, action]) =>
-            <div className="ai-task-menu-row" key={kind}>
-              <button type="button" role="menuitem" disabled={disabled} title={hint} onClick={() => run(action)}>{label}</button>
-              {modelMenu && !modelsUnset && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
-            </div>
-          )}
-          {(!modelsUnset || libraryTitles?.review && !libraryTitles.review.disabled || pendingCount > 0 || unreadCount > 0) && <span className="toolbar-menu__separator" />}
-          {libraryTitles && !modelsUnset && <button type="button" role="menuitem"
+          ] satisfies [AiJobKind, string, boolean, string, () => void][]).map(([kind, label, disabled, hint, action]) => {
+            // Without a model the task cannot run yet: the choice opens beside it, and the menu stays for the run itself.
+            const unset = !!modelMenu && !modelMenu.getSelection(kind).model.trim() && !hasResult?.(kind);
+            return <div className="ai-task-menu-row" key={kind}>
+              <button type="button" role="menuitem" disabled={disabled} title={unset ? "先选一个模型" : hint} onClick={event => {
+                if (unset) modelMenu!.open(kind, event.currentTarget.nextElementSibling as HTMLElement);
+                else run(action);
+              }}>{label}</button>
+              {modelMenu && <TaskModelButton kind={kind} menu={modelMenu} menuItem />}
+            </div>;
+          })}
+          <span className="toolbar-menu__separator" />
+          {libraryTitles && <button type="button" role="menuitem"
             disabled={libraryTitles.disabled} title={libraryTitles.hint} onClick={() => run(libraryTitles.run)}>{libraryTitles.label}</button>}
           {libraryTitles?.review && !libraryTitles.review.disabled && <button type="button" role="menuitem"
             title={libraryTitles.review.hint} onClick={() => run(libraryTitles.review!.run)}>{libraryTitles.review.label}</button>}
-          {(!modelsUnset || pendingCount > 0 || unreadCount > 0) && <button type="button" role="menuitem" className="ai-task-menu__queue" onClick={() => run(onOpenQueue)}>
+          <button type="button" role="menuitem" className="ai-task-menu__queue" onClick={() => run(onOpenQueue)}>
             <span>处理队列</span>
             {(pendingCount > 0 || unreadCount > 0) && <small>{[
               pendingCount > 0 && `${pendingCount} 项待处理`, unreadCount > 0 && `${unreadCount} 条新通知`
             ].filter(Boolean).join(" · ")}</small>}
-          </button>}
+          </button>
+          {onOpenSettings && <button type="button" role="menuitem" onClick={() => run(onOpenSettings)}>默认模型与密钥…</button>}
           {processing && <span className="toolbar-menu__status">{statusText}</span>}
         </div>
       )}

@@ -32,6 +32,7 @@ interface SingleDocumentViewProps {
   /** Folder names from the library root down to this document. */
   folderTrail?: readonly string[];
   onOpenFolder?: () => void;
+  flowNamed?: boolean;
   onLocate?: () => void;
   onOpenTag?: (tag: string) => void;
   alwaysShowDocumentPath?: boolean;
@@ -69,6 +70,7 @@ export function SingleDocumentView({
   temporaryDraftPath,
   folderTrail,
   onOpenFolder,
+  flowNamed,
   onLocate,
   onOpenTag,
   alwaysShowDocumentPath = false,
@@ -132,7 +134,7 @@ export function SingleDocumentView({
     >
       <article className={`single-document${quickMode ? " single-document--quick" : ""}`}>
         {!quickMode && (
-          <DocumentLabels key={document.id} document={document} folderTrail={folderTrail} onOpenFolder={onOpenFolder} onLocate={onLocate} onOpenTag={onOpenTag} labelsHidden={!!sideDraft}
+          <DocumentLabels key={document.id} document={document} folderTrail={folderTrail} onOpenFolder={onOpenFolder} flowNamed={flowNamed} onLocate={onLocate} onOpenTag={onOpenTag} labelsHidden={!!sideDraft}
             onOpenHistory={onOpenHistory} onOrganize={onOrganize} onSaveTags={onSaveTags} knownTags={knownTags} related={related} />
         )}
         {showTitle && (

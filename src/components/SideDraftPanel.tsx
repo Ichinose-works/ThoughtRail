@@ -34,6 +34,8 @@ import { Icon } from "./Icon";
 
 interface Props {
   open: boolean;
+  /** Closed, but still sliding out of sight. */
+  leaving?: boolean;
   setOpen: (value: boolean) => void;
   initialQuickMode: boolean;
   /** Moves the whole manuscript into a new side draft. */
@@ -139,8 +141,27 @@ export function SideDraftPanel(props: Props) {
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
+  // Closed while writing here, the caret goes back to the manuscript. Anywhere else it stays.
+  const panel = useRef<HTMLElement>(null);
+  const focusInside = useRef(false);
   useEffect(() => {
-    if (!scope || !key || !open) return;
+    const track = (event: FocusEvent) => { focusInside.current = event.target instanceof Node && !!panel.current?.contains(event.target); };
+    window.addEventListener("focusin",track);
+    return () => window.removeEventListener("focusin",track);
+  }, []);
+  useEffect(() => {
+    if (open || !ownerId || !focusInside.current) return;
+    focusInside.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (current.current.owner?.id === ownerId && !current.current.open) visibleDraftEditor(ownerId)?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  // What is on its way out keeps its text until it is gone. Another draft in front, or one just hidden, has nothing to keep.
+  const present = open || !!props.leaving && loaded?.key === key;
+  useEffect(() => {
+    if (!scope || !key || !present) return;
     let cancelled = false;
     setError("");
     setPreview(null);
@@ -190,7 +211,7 @@ export function SideDraftPanel(props: Props) {
       window.removeEventListener("thoughtrail:side-ai-applied",applied);
       unobserve(); forgetCleanSideWrites(scope);
     };
-  }, [key,open,refresh]);
+  }, [key,present,refresh]);
 
   function focusSide(id: string) {
     requestAnimationFrame(() => {
@@ -541,7 +562,7 @@ export function SideDraftPanel(props: Props) {
     };
   }, []);
 
-  if (!open || !scope || !key) return null;
+  if (!present || !scope || !key) return null;
   function recoverCopy(target: SideScope, id: string) {
     if (running.current) return;
     running.current = true;
@@ -601,19 +622,13 @@ export function SideDraftPanel(props: Props) {
   }
   const activeRename = rename?.id === side?.id ? rename : null;
   const selectedRange = selection?.id === editorId ? selection : null;
-  function closePanel() {
-    setOpen(false);
-    if (ownerId) requestAnimationFrame(() => {
-      if (current.current.owner?.id === ownerId && !current.current.open) visibleDraftEditor(ownerId)?.focus();
-    });
-  }
   const reading = history?.key === key;
   // The menu it was opened from is gone by now, so the way back is named here.
   function closeHistory() {
     setHistory(null);
     requestAnimationFrame(() => more.ref.current?.querySelector("button")?.focus({preventScroll:true}));
   }
-  return <aside className="side-draft-panel" aria-label="侧稿" inert={props.covered} onKeyDownCapture={event => {
+  return <aside ref={panel} className="side-draft-panel" aria-label="侧稿" inert={props.covered || !open} onKeyDownCapture={event => {
     const keyEvent = event.nativeEvent;
     if (event.defaultPrevented || keyEvent.isComposing || event.key === "Process" ||
         (event.target as HTMLElement).closest('[role="dialog"]')) return;
@@ -685,9 +700,6 @@ export function SideDraftPanel(props: Props) {
           </button>
         </div>
       </div>
-      <button type="button" className="icon-button side-draft-return" title="收起侧稿" aria-label="收起侧稿" aria-pressed onClick={closePanel}>
-        <Icon name="panelRight" size={18} />
-      </button>
     </header>
     {tabMenu && <ContextActionMenu label="侧稿页签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
       actions={[command("改名",()=>startRename(tabMenu.draft.id)),command("删除…",()=>requestDelete(tabMenu.draft,tabMenu.opener),{danger:true})]}/>}

@@ -26,15 +26,17 @@ import {
   AI_TASK_INSTRUCTION_CHARACTER_LIMIT
 } from "../utils/aiPrompts";
 import { isLocalEmbeddingEndpoint } from "../utils/embeddingMaintenance";
+import { AI_TASKS } from "../utils/aiQueue";
 import { DialogPresentation } from "./DialogPresentation";
 import "./AiModelPicker.css";
-import { curatedTextModels } from "../utils/aiModelCatalog";
+import { modelDisplayName } from "../utils/aiModelCatalog";
 import { ask } from "./AskDialog";
 import { Icon } from "./Icon";
 import { SettingsGroup, ToggleRow } from "./SettingsRows";
 
 interface AiSettingsDialogProps {
-  onPickModel?: (kind: AiJobKind, anchor?: HTMLElement, everyTask?: boolean) => void;
+  /** Opens the full list of models beside `anchor`; `everyTask` sets them all. The choice arrives through `settings`. */
+  onPickModel?: (kind: AiJobKind, anchor: HTMLElement, everyTask?: boolean, provider?: AiProvider) => void;
   settings: OllamaSettings;
   models: OllamaModel[];
   cloudModels: Record<CloudAiProvider, AiProviderModel[]>;
@@ -44,17 +46,14 @@ interface AiSettingsDialogProps {
   cloudErrors: Partial<Record<CloudAiProvider, string>>;
   connectionState: AiConnectionState;
   error: string | null;
+  connectionError?: string | null;
+  /** Why a chosen model cannot run now. */
+  taskProblem?: (kind: AiJobKind) => string | null;
   embeddingIndexStatus: EmbeddingIndexStatus | null;
   embeddingIndexLoading: boolean;
   embeddingIndexBusy: boolean;
   embeddingIndexError: string | null;
   onBaseUrlChange: (value: string) => void;
-  onTitleProviderChange: (value: AiProvider) => void;
-  onTitleModelChange: (value: string) => void;
-  onPolishProviderChange: (value: AiProvider) => void;
-  onPolishModelChange: (value: string) => void;
-  onOrganizationProviderChange: (value: AiProvider) => void;
-  onOrganizationModelChange: (value: string) => void;
   onGenerationControlsChange: (kind: AiJobKind, value: AiGenerationControls) => void;
   onEmbeddingModelChange: (value: string) => void;
   onSemanticSearchEnabledChange: (enabled: boolean) => void;
@@ -112,17 +111,13 @@ export function AiSettingsDialog({
   cloudErrors,
   connectionState,
   error,
+  connectionError,
+  taskProblem,
   embeddingIndexStatus,
   embeddingIndexLoading,
   embeddingIndexBusy,
   embeddingIndexError,
   onBaseUrlChange,
-  onTitleProviderChange,
-  onTitleModelChange,
-  onPolishProviderChange,
-  onPolishModelChange,
-  onOrganizationProviderChange,
-  onOrganizationModelChange,
   onGenerationControlsChange,
   onEmbeddingModelChange,
   onSemanticSearchEnabledChange,
@@ -151,60 +146,32 @@ export function AiSettingsDialog({
   const protectedTermsError = protectedTermsValidationError(protectedTerms);
   const embeddingModels = models;
   const automaticEmbeddingMaintenanceAvailable = isLocalEmbeddingEndpoint(settings.baseUrl);
-  const taskRows: Array<{
-    kind: AiJobKind;
-    provider: AiProvider;
-    model: string;
-    controls: AiGenerationControls;
-    onProviderChange: (provider: AiProvider) => void;
-    onModelChange: (model: string) => void;
-  }> = [
-    {
-      kind: "title",
-      provider: settings.titleProvider,
-      model: settings.titleModel,
-      controls: settings.titleControls,
-      onProviderChange: onTitleProviderChange,
-      onModelChange: onTitleModelChange
-    },
-    {
-      kind: "polish",
-      provider: settings.polishProvider,
-      model: settings.polishModel,
-      controls: settings.polishControls,
-      onProviderChange: onPolishProviderChange,
-      onModelChange: onPolishModelChange
-    },
-    {
-      kind: "organization",
-      provider: settings.organizationProvider,
-      model: settings.organizationModel,
-      controls: settings.organizationControls,
-      onProviderChange: onOrganizationProviderChange,
-      onModelChange: onOrganizationModelChange
-    }
-  ];
+  const taskRows = AI_TASKS.map(kind => ({ kind, provider: settings[`${kind}Provider`], model: settings[`${kind}Model`].trim(), controls: settings[`${kind}Controls`] }));
   // Most people want one model for everything; separate ones are a choice, not a form to fill in.
   const shared = taskRows.every(task => task.provider === taskRows[0].provider && task.model === taskRows[0].model);
-  const [separateWanted, setSeparateWanted] = useState(false);
-  const separate = separateWanted || !shared;
+  const [separateWanted, setSeparateWanted] = useState<boolean | null>(null);
+  // Looking at them as one changes none of them; only choosing a model for all does.
+  const separate = separateWanted ?? !shared;
   const changeControls = (kind: AiJobKind, controls: AiGenerationControls) => {
     for (const row of separate ? taskRows.filter(task => task.kind === kind) : taskRows) onGenerationControlsChange(row.kind, controls);
   };
   useEffect(() => { onRefreshEmbeddingIndex(); }, []);
   const visibleModelRows = separate ? taskRows : taskRows.slice(0, 1);
-  const modelChosen = visibleModelRows.some(task => task.model.trim());
-  const usedProviders = PROVIDERS.filter(provider => visibleModelRows.some(task => task.provider === provider));
-  const otherProviders = PROVIDERS.filter(provider => !usedProviders.includes(provider));
+  const modelChosen = taskRows.some(task => task.model);
+  const cloudUsed = CLOUD_PROVIDERS.filter(provider => taskRows.some(task => task.model && task.provider === provider));
+  const serviceState = (provider: AiProvider): [string, string] => provider === "ollama"
+    ? checking ? ["", "正在检查…"] : connectionState === "connected" ? ["is-connected", `已连接 · ${models.length} 个模型`]
+      : connectionState === "error" ? ["is-error", "不可用"] : ["", "尚未检查"]
+    : cloudCredentialsLoading ? ["", "正在读取…"] : cloudBusyProvider === provider ? ["", "处理中…"] : cloudErrors[provider] ? ["is-error", "有问题"]
+      : !cloudCredentials[provider] ? ["", "未配置"]
+      // A saved key says nothing yet about whether the service accepts it.
+      : cloudModels[provider].length ? ["is-connected", `已保存密钥 · ${cloudModels[provider].length} 个模型`] : ["", "已保存密钥"];
+  // From a service straight to its models, where one choice is enough.
+  const pickFrom = (provider: AiProvider) => onPickModel && !separate && <button type="button"
+    onClick={event => onPickModel(taskRows[0].kind, event.currentTarget, true, provider)}>选它的模型…</button>;
   const connection = (provider: AiProvider) => {
     if (provider === "ollama") return <div className="ai-credential-row" key={provider}>
-      <div>
-        <strong>Ollama 地址</strong>
-        <span className={`ai-connection-state is-${connectionState}`}>
-          {checking ? "正在检查…" : connectionState === "connected" ? `已连接 · ${models.length} 个模型`
-            : connectionState === "error" ? "连接失败" : "尚未检查"}
-        </span>
-      </div>
+      <div><strong>地址</strong></div>
       <input
         id="ai-interface-ollama"
         aria-label="Ollama 服务地址"
@@ -216,15 +183,16 @@ export function AiSettingsDialog({
       />
       <div className="ai-credential-actions">
         <button type="button" disabled={checking} onClick={onRefresh}>{checking ? "检查中" : "检查连接"}</button>
+        {connectionState === "connected" && models.length > 0 && pickFrom(provider)}
       </div>
+      {connectionError && !checking && <div className="ai-inline-error" role="alert">{connectionError}</div>}
     </div>;
         const busy = cloudBusyProvider === provider;
         const configured = cloudCredentials[provider];
         return (
           <div className="ai-credential-row" key={provider}>
             <div>
-              <strong title="密钥存进 Windows 凭据管理器">{PROVIDER_LABELS[provider]} 密钥</strong>
-              {(cloudCredentialsLoading || configured) && <span>{cloudCredentialsLoading ? "正在读取…" : "已保存"}</span>}
+              <strong title="密钥存进 Windows 凭据管理器">API 密钥</strong>
             </div>
             <input
               id={`ai-interface-${provider}`}
@@ -254,7 +222,7 @@ export function AiSettingsDialog({
               >
                 {busy ? "处理中…" : configured ? "替换" : "保存"}
               </button>}
-              {configured && <><button
+              {configured && <>{!cloudErrors[provider] && pickFrom(provider)}<button
                 type="button"
                 disabled={credentialsBusy}
                 onClick={() => onRefreshCloudModels(provider)}
@@ -301,126 +269,69 @@ export function AiSettingsDialog({
           {notice}
           {error && <div className="ai-inline-error" role="alert">{error}</div>}
           <section className="settings-group" aria-labelledby="task-models-title">
-            <h4 id="task-models-title">模型</h4>
-            <div className="settings-rows ai-task-model-grid">
-              {visibleModelRows.map((task) => {
-                const localModels = models.map((model) => ({
-                  name: model.name,
-                  displayName: null
-                } satisfies AiProviderModel));
-                const availableModels = curatedTextModels(task.provider === "ollama" ? localModels : cloudModels[task.provider], task.provider);
-                const listId = `ai-models-${task.kind}-${task.provider}`;
-                const missingCredential = task.provider !== "ollama" && !cloudCredentials[task.provider];
-                const controlCapabilities = aiGenerationControlCapabilities(
-                  task.provider,
-                  task.model
-                );
-                return (
-                  <div className={`ai-task-model-row${separate ? "" : " is-shared"}`} data-task-kind={task.kind} key={task.kind}>
-                    {separate && <strong id={`ai-task-${task.kind}`}>{TASK_LABELS[task.kind]}</strong>}
-                    <label>
-                      <span>提供器</span>
-                      <select
-                        value={task.provider}
-                        onChange={(event) => { for (const row of separate ? [task] : taskRows) row.onProviderChange(event.target.value as AiProvider); }}
-                      >
-                        {PROVIDERS.map((provider) => (
-                          <option key={provider} value={provider}>{PROVIDER_LABELS[provider]}</option>
-                        ))}
+            <h4 id="task-models-title">默认模型</h4>
+            <div className="settings-rows">
+              {visibleModelRows.map(task => {
+                const label = separate ? TASK_LABELS[task.kind] : "全部任务", mixed = !separate && !shared;
+                const problem = (separate ? [task] : taskRows).map(row => row.model && taskProblem?.(row.kind)).find(Boolean);
+                const controlCapabilities = aiGenerationControlCapabilities(task.provider, task.model);
+                return <div className="ai-default-model" data-task-kind={separate ? task.kind : "all"} key={task.kind}>
+                  <div><strong>{label}</strong>{!separate && <small>{mixed
+                    ? `现在各用各的：${taskRows.map(row => `${TASK_LABELS[row.kind]} ${row.model ? modelDisplayName(row.model) : "没选"}`).join("、")}`
+                    : taskRows.map(row => TASK_LABELS[row.kind]).join("、")}</small>}</div>
+                  <button type="button" className={`ai-default-model__choice${task.model && !mixed ? "" : " is-unset"}`} aria-haspopup="dialog" aria-expanded="false"
+                    aria-label={`${label}的默认模型：${mixed ? "各不相同" : task.model ? `${PROVIDER_LABELS[task.provider]} ${task.model}` : "尚未选择"}`} title={mixed ? undefined : task.model || undefined}
+                    onClick={event => onPickModel?.(task.kind, event.currentTarget, !separate)}>
+                    <span>{mixed ? "选一个给全部任务" : task.model ? modelDisplayName(task.model) : "选择模型"}</span>
+                    {task.model && !mixed && <small>{PROVIDER_LABELS[task.provider]}</small>}<Icon name="chevronDown" size={14} />
+                  </button>
+                  {problem && <div className="ai-inline-error" role="alert">{problem}</div>}
+                  {task.model && !mixed && task.provider !== "ollama" && <details className="ai-generation-controls">
+                    <summary>高级控制</summary>
+                    {!controlCapabilities.reasoningEffort && !controlCapabilities.outputVerbosity && <span>这个模型没有可调的选项。</span>}
+                    {controlCapabilities.reasoningEffort && <label>
+                      <span>推理强度</span>
+                      <select value={task.controls.reasoningEffort} onChange={event => changeControls(task.kind, {
+                        ...task.controls, reasoningEffort: event.target.value as AiGenerationControls["reasoningEffort"] })}>
+                        <option value="automatic">自动（提供器默认）</option>
+                        <option value="low">低 · 更快</option>
+                        <option value="medium">中 · 平衡</option>
+                        <option value="high">高 · 更仔细</option>
                       </select>
-                    </label>
-                    <div className="ai-settings-model-field">
-                      <label htmlFor={`ai-default-model-${task.kind}`}>模型</label>
-                      <div>
-                        <input
-                          id={`ai-default-model-${task.kind}`}
-                          value={task.model}
-                          list={listId}
-                          spellCheck={false}
-                          onChange={(event) => { for (const row of separate ? [task] : taskRows) row.onModelChange(event.target.value); }}
-                          placeholder={missingCredential ? "先在下方保存 API 密钥" : "输入或选择模型 ID"}
-                        />
-                        {onPickModel && (task.model || !availableModels.length) && <button type="button" aria-label={`为${TASK_LABELS[task.kind]}选择模型`} aria-haspopup="menu" aria-expanded="false"
-                          onClick={event => onPickModel(task.kind, event.currentTarget, !separate)}>
-                          选择…
-                        </button>}
-                      </div>
-                      <datalist id={listId}>
-                        {availableModels.map((model) => (
-                          <option
-                            key={model.name}
-                            value={model.name}
-                            label={model.displayName ?? model.name}
-                          />
-                        ))}
-                      </datalist>
-                    </div>
-                    {!task.model && availableModels.length > 0 && <div className="ai-found-models" role="group" aria-label="可用的模型">
-                      {availableModels.slice(0, 6).map(model => <button type="button" key={model.name}
-                        onClick={() => { for (const row of separate ? [task] : taskRows) row.onModelChange(model.name); }}>{model.displayName ?? model.name}</button>)}
-                    </div>}
-                    {task.provider !== "ollama" && (
-                      <details className="ai-generation-controls">
-                        <summary>高级控制</summary>
-                        {!controlCapabilities.reasoningEffort &&
-                          !controlCapabilities.outputVerbosity && (
-                          <span>这个模型没有可调的选项。</span>
-                        )}
-                        {controlCapabilities.reasoningEffort && (
-                          <label>
-                            <span>推理强度</span>
-                            <select
-                              value={task.controls.reasoningEffort}
-                              onChange={(event) => changeControls(task.kind, {
-                                ...task.controls,
-                                reasoningEffort: event.target.value as AiGenerationControls["reasoningEffort"]
-                              })}
-                            >
-                              <option value="automatic">自动（提供器默认）</option>
-                              <option value="low">低 · 更快</option>
-                              <option value="medium">中 · 平衡</option>
-                              <option value="high">高 · 更仔细</option>
-                            </select>
-                          </label>
-                        )}
-                        {controlCapabilities.outputVerbosity && (
-                          <label>
-                            <span>输出详略度</span>
-                            <select
-                              value={task.controls.outputVerbosity}
-                              onChange={(event) => changeControls(task.kind, {
-                                ...task.controls,
-                                outputVerbosity: event.target.value as AiGenerationControls["outputVerbosity"]
-                              })}
-                            >
-                              <option value="automatic">自动</option>
-                              <option value="low">简短</option>
-                              <option value="medium">普通</option>
-                              <option value="high">详细</option>
-                            </select>
-                          </label>
-                        )}
-                      </details>
-                    )}
-                  </div>
-                );
+                    </label>}
+                    {controlCapabilities.outputVerbosity && <label>
+                      <span>输出详略度</span>
+                      <select value={task.controls.outputVerbosity} onChange={event => changeControls(task.kind, {
+                        ...task.controls, outputVerbosity: event.target.value as AiGenerationControls["outputVerbosity"] })}>
+                        <option value="automatic">自动</option>
+                        <option value="low">简短</option>
+                        <option value="medium">普通</option>
+                        <option value="high">详细</option>
+                      </select>
+                    </label>}
+                  </details>}
+                </div>;
               })}
-            {usedProviders.map(connection)}
-            <ToggleRow label="每项任务分别选模型" checked={separate} onToggle={() => {
-              if (separate) {
-                // Back to one: the first task's choice stands for all.
-                for (const row of taskRows.slice(1)) { row.onProviderChange(taskRows[0].provider); row.onModelChange(taskRows[0].model); }
-              }
-              setSeparateWanted(!separate);
-            }} />
-            <details className="ai-task-details ai-other-providers">
-              <summary>其他服务{CLOUD_PROVIDERS.some(provider => otherProviders.includes(provider) && cloudCredentials[provider]) &&
-                <small>{CLOUD_PROVIDERS.filter(provider => otherProviders.includes(provider) && cloudCredentials[provider]).length} 个已保存密钥</small>}</summary>
-              <div>{otherProviders.map(connection)}</div>
-            </details>
+              <ToggleRow label="每项任务分别选模型" checked={separate} onToggle={() => setSeparateWanted(!separate)} />
+            </div>
+            {cloudUsed.length > 0 && <div className="ai-setting-help">运行任务时，正文会发送给所选的服务商（{cloudUsed.map(provider => PROVIDER_LABELS[provider]).join("、")}）。</div>}
+          </section>
+          <section className="settings-group" aria-labelledby="ai-services-title">
+            <h4 id="ai-services-title">服务与密钥</h4>
+            <div className="settings-rows">
+              {PROVIDERS.map(provider => {
+                const [tone, state] = serviceState(provider);
+                return <details className="ai-task-details" key={provider} onToggle={event => {
+                  // Opening a service shows whether its key works, as looking at it in the picker does.
+                  if (event.currentTarget.open && provider !== "ollama" && cloudCredentials[provider] && !cloudModels[provider].length && !cloudErrors[provider] && !credentialsBusy) onRefreshCloudModels(provider);
+                }}>
+                  <summary>{PROVIDER_LABELS[provider]}<small className={`ai-connection-state ${tone}`}
+                    title={(provider === "ollama" ? connectionError : cloudErrors[provider]) || undefined}>{state}</small></summary>
+                  <div>{connection(provider)}</div>
+                </details>;
+              })}
             </div>
             <OperationNotice notice={credentialNotice} className="ai-setting-help" />
-            {usedProviders.some(provider => provider !== "ollama") && <div className="ai-setting-help">运行任务时，正文会发送给所选的服务商。</div>}
           </section>
           {/* What AI does can wait until there is a model to do it. */}
           {modelChosen && <SettingsGroup title="润色">

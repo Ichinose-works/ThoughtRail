@@ -19,7 +19,7 @@ import { resetSearchHit } from "./searchHit";
 import { useOrganization } from "./hooks/useOrganization";
 import type { OrganizationRequest } from "./services/organization";
 import { startupPresentation, type StartupWindowOptions } from "./utils/startupPresentation";
-import { AI_JOB_KIND_LABELS } from "./utils/aiQueue";
+import { AI_JOB_KIND_LABELS, AI_TASKS } from "./utils/aiQueue";
 import { OperationNotice, useOperationNotice } from "./components/OperationNotice";
 import { FileReferenceDialog } from "./components/FileReferenceDialog";
 import { SideDraftPanel } from "./components/SideDraftPanel";
@@ -54,6 +54,8 @@ import { BackupDialog } from "./components/BackupDialog";
 import { BatchTagDialog } from "./components/BatchTagDialog";
 import { adoptableProposals, ProposedTitleReviewDialog, unchangedSinceShown, type AdoptionResult } from "./components/ProposedTitleReviewDialog";
 import { useScrolledEdge } from "./hooks/useScrolledEdge";
+import { PanelToggle } from "./components/PanelToggle";
+import { FlowSwitch } from "./components/FlowSwitch";
 import { DocumentTabs, flowTabId, flowTabPlace } from "./components/DocumentTabs";
 import { command, ContextActionMenu } from "./components/ContextActionMenu";
 import { ExcerptHandle } from "./components/ExcerptHandle";
@@ -64,7 +66,7 @@ import { WritingSettings } from "./components/WritingSettings";
 import { AggregateMergeDialog } from "./components/AggregateMergeDialog";
 import { FLOW_SORT_LABELS as SORT_MODE_LABELS, FlowTab, FlowView, type FlowNavigationRequest } from "./components/FlowView";
 import { Icon } from "./components/Icon";
-import { onlyModelsUnset, summarizeAiProblems } from "./components/WarningNotices";
+import { summarizeAiProblems } from "./components/WarningNotices";
 import { QuickPairPicker } from "./components/QuickDocumentPair";
 import { useWindowCount } from "./hooks/useWindowCount";
 import { useQuietWhileTyping } from "./hooks/useQuietWhileTyping";
@@ -516,7 +518,7 @@ export function DesktopApp({
   const [selectedFlowOnly, setSelectedFlowOnly] = useState(initialSession?.selection.flowOnly ?? false);
   const [quickPair, setQuickPair] = useState<QuickDocumentPair | undefined>(initialSession?.quickPair);
   const [pairPickerOpen, setPairPickerOpen] = useState(false);
-  const [quickAiMenuRequest, setQuickAiMenuRequest] = useState(0);
+  const [quickAiMenuRequest, setQuickAiMenuRequest] = useState<{ pick?: AiJob["kind"] }>();
   const [restoringTrashId, setRestoringTrashId] = useState<string | null>(null);
   const [deletingTrashId, setDeletingTrashId] = useState<string | null>(null);
   const [trashActionError, setTrashActionError] = useState<string | null>(null);
@@ -1808,13 +1810,14 @@ export function DesktopApp({
   const flowOriginRef = useRef<string | null>(null);
   const resumeFlowRef = useRef(false);
   const flowFromTopRef = useRef(false);
-  // The flow keeps a tab of its own: open until closed, whichever draft is in front.
+  // Where the writer wants it, a flow keeps a tab of its own: open until closed, whichever draft is in front.
   const [flowPlaces, setFlowPlaces] = useState<string[]>(createBlankOnOpen ? [] : initialWorkspace?.flowPlaces ?? []);
-  const flowOpen = viewMode === "flow" && !quickPair;
+  const flowOpen = viewMode === "flow" && !quickPair, flowTabsEnabled = editorDisplayPreferences.flowTabsEnabled === true;
   useEffect(() => {
+    if (!flowTabsEnabled) { setFlowPlaces(current => current.length ? [] : current); return; }
     // Until the library is read, a tag has nowhere to lead and stands for another place.
     if (flowOpen && !loading) setFlowPlaces(current => current.includes(activeFolderId) ? current : [...current, activeFolderId]);
-  }, [flowOpen, loading, activeFolderId]);
+  }, [flowTabsEnabled, flowOpen, loading, activeFolderId]);
   if (!restoredFlowAnchorAppliedRef.current && !loading) {
     restoredFlowAnchorAppliedRef.current = true;
     const restored = initialWorkspace?.flowAnchor;
@@ -1927,7 +1930,10 @@ export function DesktopApp({
     const timer = window.setTimeout(() => setSideTransferToast(null), 12_000);
     return () => window.clearTimeout(timer);
   }, [sideTransferToast]);
-  const sideLayout = useSideDraftLayout(sideVisible, sidebarHidden, sidebarWidth);
+  // The column keeps its place while a newly opened draft is being registered.
+  const sideColumn = Boolean(windowLibraryContext && activeDocument && !activeDocument.isDraft && !documentLeases.error);
+  const sideLayout = useSideDraftLayout(sideDraftsOpen, sidebarHidden, sidebarWidth, sideColumn);
+  const sideShown = sideDraftsOpen && sideColumn;
   // A single draft is always read in its own folder, so that is where 「一图流」 and new drafts go.
   useEffect(() => {
     if (viewMode !== "single" || quickPair || peekOriginRef.current || !activeDocument || activeDocument.folderId === activeFolderId) return;
@@ -2026,6 +2032,7 @@ export function DesktopApp({
     if (settingsSection !== "ai") return;
     const frame = requestAnimationFrame(() => {
       const field = document.getElementById(`ai-interface-${manageAiInterface.provider}`);
+      field?.closest("details")?.setAttribute("open", "");
       field?.scrollIntoView({ block: "center" });
       field?.focus({ preventScroll: true });
     });
@@ -4683,7 +4690,8 @@ export function DesktopApp({
       const configurationError = ai.taskConfigurationError(kind, selection);
       if (configurationError) {
         if (documentId === activeDocumentId && !(selection?.model ?? ai.settings[`${kind}Model`]).trim()) {
-          modelMenus.menu("toolbar").open(kind);
+          // The AI menu opens underneath, so the task is one click away once a model is chosen.
+          setQuickAiMenuRequest({ pick: kind });
         } else {
           setManageAiInterface({ provider: selection?.provider ?? ai.settings[`${kind}Provider`] });
           setSettingsSection("ai");
@@ -5173,10 +5181,13 @@ export function DesktopApp({
   };
 
   // The one in front counts before its place is recorded, and a place that is gone takes its tab with it.
-  const flowTabs = quickPair ? [] : (flowOpen && !flowPlaces.includes(activeFolderId) ? [...flowPlaces, activeFolderId] : flowPlaces)
+  const flowTabs = quickPair || !flowTabsEnabled ? [] : (flowOpen && !flowPlaces.includes(activeFolderId) ? [...flowPlaces, activeFolderId] : flowPlaces)
     .filter(place => flowOpen && place === activeFolderId || placeName(place) !== null);
   const flowName = searchQuery.trim() ? `${searchWholeLibrary ? "全库" : activeFolderName} · 搜索「${searchQuery.trim()}」`
     : selectedFlowOnly ? `${activeFolderName} · 仅显示选中项` : activeFolderName;
+  // Named by where it leads: the folder of the draft in front, which need not be that of any flow already open, or the draft being read.
+  const flowCommand = !flowOpen ? `一图流 · ${flowName} · ${folderDocuments.length} 篇` : activeDocument ? `回到单篇 · ${displayTitle(activeDocument)}` : "回到单篇";
+  const flowHint = !flowOpen ? `把「${flowName}」的 ${folderDocuments.length} 篇连成一页` : activeDocument ? `回到单篇，只看正在读的《${displayTitle(activeDocument)}》` : "回到单篇";
   useCloseTabShortcut({
     enabled: flowOpen || editorDisplayPreferences.multiTabEnabled && viewMode === "single",
     activeTabId: flowOpen ? flowTabId(activeFolderId) : activeDocumentId && (pinnedIds.includes(activeDocumentId) || previewId === activeDocumentId)
@@ -5481,16 +5492,18 @@ export function DesktopApp({
     ? sidebarUndoEntries.at(-1)
     : sidebarRedoEntries.at(-1);
 
+  // A task without a model is a choice still open, shown where the choice is made. Only a chosen one that cannot run is a problem.
+  const tasksWithModel = AI_TASKS.filter(kind => ai.settings?.[`${kind}Model`]?.trim());
   const configurationProblems = ai.configurationState === "error"
-    ? summarizeAiProblems((["title", "polish", "organization"] as const).flatMap(kind => {
+    ? summarizeAiProblems(tasksWithModel.flatMap(kind => {
       const reason = ai.taskConfigurationError?.(kind);
       return reason ? [{ label: AI_JOB_KIND_LABELS[kind], reason }] : [];
-    })) || "AI 配置不完整，请检查模型和连接设置。"
-    : null;
+    })) : "";
+  const localProblem = ai.settings?.embeddingModel?.trim() || tasksWithModel.some(kind => ai.settings[`${kind}Provider`] === "ollama") ? ai.connectionError : null;
   const warningScope = windowLibraryContext?.libraryId ?? "loading";
   const appWarnings: AppWarning[] = [
-    ...(configurationProblems || ai.connectionError ? [{ id: "ai-configuration", title: onlyModelsUnset(configurationProblems) && !ai.connectionError ? "还没有选择模型" : "AI 配置与连接",
-      message: [...new Set([configurationProblems, ai.connectionError].filter(Boolean))].join("\n"), section: "ai" as const }] : []),
+    ...(configurationProblems || localProblem ? [{ id: "ai-configuration", title: "AI 配置与连接",
+      message: [...new Set([configurationProblems, localProblem].filter(Boolean))].join("\n"), section: "ai" as const }] : []),
     ...(ai.error ? [{id:"ai-action",title:"AI 操作",message:ai.error,section:"ai" as const}] : []),
     ...aiQueue.jobs.filter(job => job.status === "failed" && unreadJobIds.includes(job.id)).map(job => ({
       id: `ai-job:${warningScope}:${job.id}:${job.attemptCount}`, title: `${AI_JOB_KIND_LABELS[job.kind]}失败 · ${job.documentTitle}`,
@@ -5501,9 +5514,6 @@ export function DesktopApp({
   ];
   const visibleWarnings = appWarnings.filter(warning => !warningDismissals.isDismissed(warning));
   const aiWarnings = appWarnings.filter(warning => warning.section === "ai");
-  const modelsUnset = aiWarnings.some(warning => onlyModelsUnset(warning.message));
-  // An earlier result can still be read without a model.
-  const withoutModel = (kind: AiJob["kind"]) => modelsUnset && !latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", kind);
   const activeAiWarnings = visibleWarnings.filter(warning => warning.section === "ai");
   const warningNotices = (warnings: AppWarning[], action?: { label: string; run: () => void }) => <WarningNotices warnings={warnings} action={action}
     isDismissed={warningDismissals.isDismissed} onDismiss={warning => {
@@ -5564,19 +5574,16 @@ export function DesktopApp({
   ];
   const pairCommand: WorkspaceMenuItem = { tool: "pair", label: "拼接两篇…", icon: "link", run: () => setPairPickerOpen(true), disabled: pairCandidates.length < 2 };
   const closeWindowsCommand: WorkspaceMenuItem = { tool: "more", label: "关闭全部窗口", icon: "windows", run: closeToolbarWindows };
-  // Without a model there is nothing for AI to do yet; its menu waits under 「⋯」.
-  const aiIdle = modelsUnset && !aiQueueUnreadCount && !aiQueuePendingCount && !aiQueue.processing && !ai.generating && !ai.polishing && !ai.organizing;
   // Tools the user took off the toolbar, or that no longer fit, stay reachable from the menu.
-  const off = (id: Parameters<typeof quickToolbarHidden>[0]) => quickToolbarHidden(id) || toolbar.overflow.includes(id);
-  const aiCommand: WorkspaceMenuItem = aiIdle ? { label: "设置 AI…", icon: "sparkle", run: () => { setSettingsSection("ai"); setSettingsOpen(true); } }
-    : { tool: "ai", label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest(request => request + 1) };
+  const off = (id: QuickToolbarItem) => quickToolbarHidden(id) || toolbar.overflow.some(folded => folded === id);
+  const leftToggle = !quickToolbarHidden("sidebar"), rightToggle = !quickToolbarHidden("sideDrafts");
   const foldedCommands: (WorkspaceMenuItem | false)[] = [
-    off("sidebar") && { tool: "sidebar", label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", run: toggleDirectory },
+    !leftToggle && { tool: "sidebar", label: sidebarHidden ? "打开目录" : "收起目录", icon: "sidebar", run: toggleDirectory },
     off("navigation") && { tool: "navigation", label: "返回上一文档", icon: "chevronLeft", run: () => void travelDocuments(-1), disabled: travelTarget(-1) },
     off("navigation") && { label: "前进到下一文档", icon: "chevronRight", run: () => void travelDocuments(1), disabled: travelTarget(1) },
-    off("view") && !quickPair && { tool: "view", label: flowOpen ? "退出一图流" : "一图流（连续阅读）", icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
-    off("ai") && !aiIdle && aiCommand,
-    off("sideDrafts") && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
+    off("view") && !quickPair && { tool: "view", label: flowCommand, hint: flowHint, icon: "stack", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(flowOpen ? "single" : "flow") },
+    off("ai") && { tool: "ai", label: "AI…", icon: "sparkle", run: () => setQuickAiMenuRequest({}) },
+    !rightToggle && !sideShown && { tool: "sideDrafts", label: "侧稿", icon: "panelRight", run: toggleSideDrafts, disabled: documentActionsDisabled || !documentLeases.ready },
     toolbar.overflow.includes("dissolve") && { label: "解散组合", run: () => void dissolveQuickPair() },
     toolbar.overflow.includes("notification") && { label: "AI 新通知", run: () => setAiQueueOpen(true) }
   ];
@@ -5584,10 +5591,10 @@ export function DesktopApp({
   const openSettingsAt = (section: AppSettingsSection) => { setSettingsSection(section); setSettingsOpen(true); };
   const paletteCommands = (): PaletteCommand[] => [
     { label: "新建文档", icon: "plus", shortcut: shortcutPreferences.newDocument, run: () => void quickCapture() },
-    { label: viewMode === "flow" ? "退出一图流" : "一图流（连续阅读）", icon: viewMode === "flow" ? "page" : "stack", words: "连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
+    { label: quickPair && viewMode === "flow" ? "退出一图流" : flowCommand, icon: viewMode === "flow" ? "page" : "stack", words: "退出一图流 连成一页 单篇 连续阅读", shortcut: shortcutPreferences.openFlow, run: () => void changeViewMode(viewMode === "flow" ? "single" : "flow") },
     { label: "新建并专注", icon: "quick", words: "快速记录 记一条", run: captureInFocus },
     { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void (quickPage ? leaveFocus() : enterFocus()) },
-    { label: sideDraftsOpen ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
+    { label: sideShown ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
     ...documentCommands.map(item => item.tool === "organize" ? { ...item, words: "整理 分类 系列 类型 续作" } : item.tool === "transfer" ? { ...item, words: "导出 markdown" } : item),
     { label: "导入…", icon: "import", words: "txt markdown word docx 文件夹", run: openToolbarTransfer },
     { label: "插入文件引用…", icon: "link", words: "附件", disabled: documentActionsDisabled, run: insertReference },
@@ -5602,13 +5609,13 @@ export function DesktopApp({
     pairCommand, ...sideTransferCommands,
     { label: "移入「已解决」", icon: "check", words: "完成", shortcut: shortcutPreferences.completeDocument, disabled: documentActionsDisabled, run: () => { if (activeDocument) void completeDocument(activeDocument.id); } },
     { label: "工具栏上的按钮…", icon: "settings", words: "自定义 显示 隐藏 图标", run: () => { const bar = document.querySelector(".workspace-toolbar")!.getBoundingClientRect(); setToolbarMenu({ x: bar.right - 220, y: bar.bottom + 4 }); } },
-    { label: sidebarHidden ? "显示目录" : "隐藏目录", icon: "sidebar", words: "侧栏", shortcut: shortcutPreferences.toggleSidebar, run: toggleDirectory },
+    { label: sidebarHidden ? "打开目录" : "收起目录", icon: "sidebar", words: "侧栏", shortcut: shortcutPreferences.toggleSidebar, run: toggleDirectory },
     { label: "回收站", icon: "trash", words: "删除 恢复", run: () => setTrashOpen(true) },
     { label: "窗口", icon: "windows", words: "工作组 最近关闭 布局", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
     { label: "合并标签", icon: "tag", words: "融合 别名", run: () => void openTagManager() },
     { label: "切换想法库…", icon: "library", shortcut: shortcutPreferences.switchLibrary, run: openLibrarySwitcher },
     closeWindowsCommand,
-    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示"], ["other", "写作与目录", "标签 草稿 导出 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
+    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示"], ["other", "写作与目录", "标签 页签 一图流页签 草稿 导出 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
       ["library", "想法库", "路径 改名"], ["backup", "备份", "数据库 恢复"], ["about", "关于", "帮助 版本 诊断"]] as const).map(([section, label, words]) =>
       ({ label: `设置：${label}`, icon: "settings" as const, words, run: () => openSettingsAt(section) })),
     { label: "记下刚才的问题", icon: "info", words: "诊断 反馈", shortcut: shortcutPreferences.markDiagnosticMoment, run: () => setDiagnosticMarkOpen(true) }
@@ -5641,7 +5648,7 @@ export function DesktopApp({
       manage:provider=>{setManageAiInterface({provider});setSettingsSection("ai");setSettingsOpen(true);} }}>
     <DocumentTitleDisplayPreference.Provider value={editorDisplayPreferences.showDraftTitles === true}>
     <div
-      className={`app-shell ${sideLayout.className}${quickIdeaMode ? " app-shell--quick" : ""}`}
+      className={`app-shell ${sideLayout.className}${leftToggle ? " app-shell--left-toggle" : ""}${rightToggle ? " app-shell--right-toggle" : ""}${quickIdeaMode ? " app-shell--quick" : ""}`}
       data-view={viewMode}
       data-page={trashOpen ? "trash" : undefined}
       data-window-id={windowId ?? "main"}
@@ -5705,8 +5712,9 @@ export function DesktopApp({
         onError={setWindowActionError} documents={documentMap} folders={folders}
         onMove={moveLibraryDocument} reorderBusy={reorderBusy}
         onQuickCapture={() => quickCapture()} excerptShortcut={shortcutPreferences.collectSideExcerpt}
-        onPolish={modelsUnset ? undefined : id => requestToolbarTask("polish", id)}
+        onPolish={id => requestToolbarTask("polish", id)}
         sidebarHidden={sidebarHidden} onToggleSidebar={toggleDirectory} onLocate={locateInSidebar} />
+      {leftToggle && <PanelToggle side="left" name="目录" open={!sidebarHidden} shortcut={shortcutPreferences.toggleSidebar} onToggle={toggleDirectory} />}
       <Sidebar
           pinnedDocumentIds={workspaceWindows.pins}
           onTogglePinnedDocument={id => void workspaceWindows.act({
@@ -5874,25 +5882,13 @@ export function DesktopApp({
         />
       )}
         {toolbarMenu && <ContextActionMenu label="工具栏上的按钮" heading="工具栏上的按钮" position={toolbarMenu} onClose={() => setToolbarMenu(null)} actions={[
-          ...QUICK_TOOLBAR_ITEMS.filter(item => item.id !== "more" && !(item.id === "ai" && aiIdle)).map(item => command(item.label, () => toggleToolbarItem(item.id), { checked: !quickHiddenTools.includes(item.id) })),
+          ...QUICK_TOOLBAR_ITEMS.filter(item => item.id !== "more").map(item => command(item.label, () => toggleToolbarItem(item.id), { checked: !quickHiddenTools.includes(item.id) })),
           command("恢复默认", () => setEditorDisplayPreferences(current => ({ ...current, quickToolbarHidden: DEFAULT_EDITOR_DISPLAY_PREFERENCES.quickToolbarHidden })), { divider: true })
         ]} />}
         <header ref={toolbar.ref} onContextMenu={event => {
           if (event.defaultPrevented || (event.target as Element).closest(".tab, [role=menu]")) return;
           event.preventDefault(); setToolbarMenu({ x: event.clientX, y: event.clientY });
         }} inert={textCovered} className={`workspace-toolbar${quickIdeaMode ? " workspace-toolbar--quick" : ""}${quickIdeaMode && !editorDisplayPreferences.quickIdeaTopDividerVisible ? " workspace-toolbar--no-divider" : ""}`}>
-          <button
-            type="button"
-            className="icon-button"
-            data-toolbar-tool="sidebar"
-            aria-label={sidebarHidden ? "显示目录" : "隐藏目录"}
-            title={`${sidebarHidden ? "显示目录" : "隐藏目录"}（${shortcutPreferences.toggleSidebar}）`}
-            hidden={quickToolbarHidden("sidebar")}
-            onMouseDown={(event) => { if (event.button === 0) event.preventDefault(); }}
-            onClick={toggleDirectory}
-          >
-            <Icon name="sidebar" size={18} />
-          </button>
           {documentNavigation}
           {sidebarHidden && !quickIdeaMode && <div className="toolbar-shortcuts">
             <button type="button" className="icon-button" aria-label="新建文档" title={`新建文档（${shortcutPreferences.newDocument}）`}
@@ -5919,27 +5915,26 @@ export function DesktopApp({
           </div>
           {quickPair && viewMode === "flow" && <button data-toolbar-tool="dissolve" type="button" className="text-action"
             onClick={() => void dissolveQuickPair()}>解散组合</button>}
+          {!quickPair && <FlowSwitch flow={flowOpen} hidden={quickToolbarHidden("view")} hint={`${flowHint}（${shortcutPreferences.openFlow}）`}
+            onToggle={() => void changeViewMode(flowOpen ? "single" : "flow")} />}
           {pinnedCommands.map(item => <button type="button" className="icon-button" key={item.tool} data-toolbar-tool={item.tool}
             aria-label={item.label} title={item.label} disabled={item.disabled} onClick={item.run}><Icon name={item.icon!} size={18} /></button>)}
-          {!quickPair && <button type="button" data-toolbar-tool="view" className="icon-button" hidden={quickToolbarHidden("view")} aria-pressed={flowOpen} aria-label="一图流"
-            title={flowOpen ? "单独写正在读的这一篇" : `一图流：把「${activeFolderName}」连成一页`}
-            onClick={() => void changeViewMode(flowOpen ? "single" : "flow")}><Icon name="stack" size={18} /></button>}
           <AiToolbarMenu
             openRequest={quickAiMenuRequest}
-            hideTrigger={quickToolbarHidden("ai") || aiIdle}
+            hideTrigger={quickToolbarHidden("ai")}
             overflowed={toolbar.overflow.includes("ai")}
             modelMenu={modelMenus.menu("toolbar")}
             unreadCount={aiQueueUnreadCount}
             pendingCount={aiQueuePendingCount}
             processing={aiQueue.processing || ai.generating || ai.polishing || ai.organizing}
-            modelsUnset={modelsUnset}
-            hasFailure={activeAiWarnings.some(warning => !onlyModelsUnset(warning.message))}
-            onChooseModel={() => { setSettingsSection("ai"); setSettingsOpen(true); }}
-            warningNotices={warningNotices(aiWarnings.filter(warning => !onlyModelsUnset(warning.message)), { label: "去设置", run: () => { setSettingsSection("ai"); setSettingsOpen(true); } })}
+            hasResult={kind => !!latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", kind)}
+            hasFailure={activeAiWarnings.length > 0}
+            onOpenSettings={() => { setSettingsSection("ai"); setSettingsOpen(true); }}
+            warningNotices={warningNotices(aiWarnings, { label: "去设置", run: () => { setSettingsSection("ai"); setSettingsOpen(true); } })}
             statusText={ai.statusText}
             titleLabel={ai.generating ? "正在生成标题…" : "生成标题"}
             titleDisabled={
-              withoutModel("title") || !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "title"), titleApplying)
+              !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "title"), titleApplying)
             }
             titleHint={`${shortcutPreferences.generateTitle} · 生成标题或查看已有任务`}
             libraryTitles={{
@@ -5957,12 +5952,12 @@ export function DesktopApp({
             }}
             polishLabel={ai.polishing ? "正在润色…" : activePolishCompleted ? "查看润色结果" : "润色"}
             polishDisabled={
-              withoutModel("polish") || !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "polish"), polishApplying) && !activePolishCompleted
+              !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "polish"), polishApplying) && !activePolishCompleted
             }
             polishHint={activePolishCompleted ? "查看保存的润色结果" : `${shortcutPreferences.polish} · 选区优先，无选区时处理全文`}
             organizationLabel={ai.organizing ? "正在整理标签…" : "整理标签"}
             organizationDisabled={
-              withoutModel("organization") || !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "organization"), organizationApplying)
+              !canOpenAiTask(activeDocument, latestDocumentTask(aiQueue.jobs, activeDocument?.id ?? "", "organization"), organizationApplying)
             }
             organizationHint={`${shortcutPreferences.organize} · 生成候选，确认后才应用`}
             onGenerateTitle={requestAiTitle}
@@ -5972,9 +5967,6 @@ export function DesktopApp({
           />
           {quickToolbarHidden("ai") && aiQueueUnreadCount > 0 && <button data-toolbar-tool="notification" type="button" className="text-action has-warning"
             onClick={() => setAiQueueOpen(true)}>AI 新通知 {aiQueueUnreadCount}</button>}
-          <button type="button" data-toolbar-tool="sideDrafts" className="icon-button" hidden={quickToolbarHidden("sideDrafts") || sideVisible}
-            aria-pressed={sideDraftsOpen} disabled={!activeDocument || activeDocument.isDraft || !documentLeases.ready}
-            aria-label="侧稿" title={`侧稿：在旁边写草稿（${shortcutPreferences.toggleSideDraft}）`} onClick={toggleSideDrafts}><Icon name="panelRight" size={18} /></button>
           {!quickPair && <button type="button" data-toolbar-tool="mode" className="icon-button" aria-pressed={quickPage} aria-label="专注"
             title={`${quickPage ? "退出专注" : "专注：只留正文"}（${shortcutPreferences.focusMode}）`} disabled={!activeDocument && !quickPage}
             onClick={() => void (quickPage ? leaveFocus() : enterFocus())}><Icon name="focus" size={18} /></button>}
@@ -5987,8 +5979,7 @@ export function DesktopApp({
                 { label: "回收站", icon: "trash", run: () => setTrashOpen(true) },
                 { label: "设置", icon: "settings", run: openSettings }
               ] : [],
-              [aiIdle && adoptableProposalCount > 0 && { label: `采纳拟定标题…（${adoptableProposalCount}）`, icon: "sparkle", run: openProposedTitleReview },
-                aiIdle && aiCommand, !quickToolbarHidden("more") && closeWindowsCommand,
+              [!quickToolbarHidden("more") && closeWindowsCommand,
                 { label: "窗口…", icon: "windows", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
                 { label: "全部命令", icon: "command", run: () => setPaletteOpen("commands") }]
             ]}
@@ -6113,6 +6104,7 @@ export function DesktopApp({
                 temporaryDraftPath={temporaryDraftPath}
                 folderTrail={documentTrail}
                 onOpenFolder={() => void openFlow(activeDocument.folderId)}
+                flowNamed={off("view")}
                 onLocate={() => locateInSidebar(activeDocument.id)}
                 onOpenTag={showTag}
                 alwaysShowDocumentPath={editorDisplayPreferences.alwaysShowDocumentPath}
@@ -6135,7 +6127,7 @@ export function DesktopApp({
         ) : documentLeases.ready ? (
           <FlowView
             quickPair={Boolean(quickPair)}
-            sidebarHidden={sidebarHidden}
+            openColumns={[!sidebarHidden && "directory", sideShown && "side"].filter(Boolean).join()}
             saveStatus={saveFeedbackStatus}
             overviewMode={editorDisplayPreferences.flowOverviewMode}
             imagePreviewHeightPercent={customImagePreviewPercent(editorDisplayPreferences)}
@@ -6207,11 +6199,14 @@ export function DesktopApp({
         </div>
         </div>
       </section>
+      {(rightToggle || sideShown) && <PanelToggle side="right" name="侧稿" open={sideShown} shortcut={shortcutPreferences.toggleSideDraft}
+        // A history or the trash covers the manuscript the column belongs to.
+        hidden={textCovered && !sideShown} disabled={textCovered || !sideColumn} onToggle={toggleSideDrafts} />}
       {sideVisible && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH}
         width={sideLayout.width} minWidth={sideLayout.minWidth} maxWidth={sideLayout.maxWidth}
         onChange={sideLayout.setWidth}/>}
       {sideVisible && <ExcerptHandle shortcut={shortcutPreferences.collectSideExcerpt} />}
-      <SideDraftPanel covered={textCovered} open={sideVisible} setOpen={setSideDraftsOpen} libraryId={windowLibraryContext?.libraryId}
+      <SideDraftPanel covered={textCovered} open={sideVisible} leaving={sideLayout.leaving} setOpen={setSideDraftsOpen} libraryId={windowLibraryContext?.libraryId}
           onTransferAll={documentActionsDisabled || !activeDocument?.body ? undefined : () => requestSideTransfer(false)}
           initialQuickMode={!!quickIdeaMode} displayPreferences={editorDisplayPreferences}
           onTransferUndoChange={onTransferUndoChange} onTransferred={onSideTransferred}
@@ -6300,7 +6295,7 @@ export function DesktopApp({
           themePreferences={themePreferences}
           shortcuts={shortcutPreferences}
           aiStatus={activeAiWarnings[0]?.message ?? ai.statusText}
-          aiHasError={activeAiWarnings.some(warning => !onlyModelsUnset(warning.message))}
+          aiHasError={activeAiWarnings.length > 0}
           backupWarning={visibleWarnings.find(warning => warning.section === "backup")?.message ?? null}
           warningNotices={settingsSection === null && warningNotices(appWarnings)}
           documentCount={listedDocuments.length}
@@ -6378,8 +6373,8 @@ export function DesktopApp({
           )}
           {settingsSection === "ai" && (
             <AiSettingsDialog
-              // An empty model field says as much as a reminder to fill it.
-              notice={warningNotices(aiWarnings.filter(warning => !onlyModelsUnset(warning.message)))}
+              // What is wrong with a model or a service stands on its own row below.
+              notice={warningNotices(aiWarnings.filter(warning => warning.id !== "ai-configuration"))}
               embedded
               onPickModel={modelMenus.menu("settings").open}
               drafting={<SettingsGroup title="拟题">
@@ -6396,17 +6391,13 @@ export function DesktopApp({
               cloudErrors={ai.cloudErrors}
               connectionState={ai.connectionState}
               error={null}
+              connectionError={ai.connectionError}
+              taskProblem={ai.configurationState === "checking" ? undefined : ai.taskConfigurationError}
               embeddingIndexStatus={embeddingIndexStatus}
               embeddingIndexLoading={embeddingIndexLoading}
               embeddingIndexBusy={embeddingIndexBusy}
               embeddingIndexError={embeddingIndexError}
               onBaseUrlChange={ai.changeBaseUrl}
-              onTitleProviderChange={ai.changeTitleProvider}
-              onTitleModelChange={ai.changeTitleModel}
-              onPolishProviderChange={ai.changePolishProvider}
-              onPolishModelChange={ai.changePolishModel}
-              onOrganizationProviderChange={ai.changeOrganizationProvider}
-              onOrganizationModelChange={ai.changeOrganizationModel}
               onGenerationControlsChange={ai.changeGenerationControls}
               onEmbeddingModelChange={ai.changeEmbeddingModel}
               onSemanticSearchEnabledChange={ai.changeSemanticSearchEnabled}
@@ -6593,7 +6584,7 @@ export function DesktopApp({
           folderName={id => folders.find(folder => folder.id === id)?.name}
           showTitle={organizeTargetId !== activeDocumentId}
           showTags={organizeTargetId !== activeDocumentId || quickPage}
-          lockable={!modelsUnset}
+          lockable={tasksWithModel.length > 0}
           saving={organizeSaving}
           error={organizeError}
           relations={documentRelations}

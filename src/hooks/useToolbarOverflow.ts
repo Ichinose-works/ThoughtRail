@@ -4,7 +4,7 @@ import { useLayoutEffect, useState } from "react";
 // the actual controls, user settings and available pane width.
 const collapseOrder = [
   "transfer", "organize", "history", "more", "pair", "navigation",
-  "notification", "ai", "view", "sideDrafts", "dissolve", "sidebar"
+  "notification", "ai", "view", "dissolve"
 ] as const;
 export type OverflowTool = typeof collapseOrder[number];
 
@@ -38,7 +38,14 @@ export function useToolbarOverflow() {
         return { total, widths };
       };
       toolbar.setAttribute("data-measuring-tools", "");
-      const measured = measureTools(), { widths } = measured;
+      // The names on the flow switch go before any button does; its icons still show which side is lit.
+      toolbar.removeAttribute("data-compact");
+      let measured = measureTools();
+      if (measured.total > available) {
+        toolbar.setAttribute("data-compact", "");
+        measured = measureTools();
+      }
+      const { widths } = measured;
       let { total } = measured;
       const collapsed: OverflowTool[] = [];
       for (const id of collapseOrder) {

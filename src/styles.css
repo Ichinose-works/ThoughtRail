@@ -454,7 +454,7 @@ input[type="range"]::-webkit-slider-thumb {
 .app-shell {
   position: relative;
   display: grid;
-  grid-template-columns: var(--sidebar-width, 276px) minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width, 276px) minmax(0, 1fr) 0px;
   width: 100%;
   height: 100%;
   background: var(--canvas);
@@ -463,18 +463,18 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .app-shell--sidebar-hidden {
-  grid-template-columns: 0px minmax(0, 1fr);
+  grid-template-columns: 0px minmax(0, 1fr) 0px;
 }
 
 .app-shell--side-drafts {
   grid-template-columns: var(--sidebar-width, 276px) minmax(0, 1fr) var(--side-draft-width, 350px);
-  transition: none;
 }
 .app-shell--side-drafts.app-shell--sidebar-hidden {
   grid-template-columns: 0px minmax(0, 1fr) var(--side-draft-width, 350px);
 }
 .app-shell > .sidebar, .app-shell > .workspace, .app-shell > .side-draft-panel { grid-row: 1; }
-.app-shell > .side-draft-panel { grid-column: 3; }
+/* Like the directory, it keeps its width and slides past the edge instead of being squeezed. */
+.app-shell > .side-draft-panel { grid-column: 3; width: var(--side-draft-width, 350px); }
 .app-shell > .workspace {
   grid-column: 2;
 }
@@ -491,9 +491,31 @@ input[type="range"]::-webkit-slider-thumb {
   transition-delay: 0s, 210ms;
 }
 
-body.is-resizing-sidebar .app-shell {
+body.is-resizing-sidebar .app-shell,
+.app-shell--still,
+.app-shell--still > .sidebar {
   transition: none;
 }
+
+/* The switches of both columns stay in the window's upper corners, open or closed. */
+.app-shell > .panel-toggle {
+  position: absolute;
+  z-index: 21;
+  top: 8px;
+  width: 32px;
+  height: 32px;
+}
+.app-shell > .panel-toggle--left { left: 10px; }
+.app-shell > .panel-toggle--right { right: 10px; }
+.app-shell > .panel-toggle:disabled { opacity: 0.4; cursor: default; }
+.app-shell > .panel-toggle--left[data-open] { color: var(--sidebar-muted); }
+.app-shell > .panel-toggle--left[data-open]:hover { color: var(--sidebar-text); background: var(--sidebar-hover-background); }
+.app-shell--left-toggle .sidebar :is(.sidebar-primary-actions, .sidebar-search-row) { padding-left: 34px; }
+.app-shell > .workspace > .workspace-toolbar { transition: padding 210ms cubic-bezier(.2, 0, 0, 1); }
+.app-shell--still > .workspace > .workspace-toolbar { transition: none; }
+.app-shell--left-toggle.app-shell--sidebar-hidden > .workspace > :is(.workspace-toolbar, .history-view > .history-view__bar) { padding-left: 44px; }
+.app-shell--right-toggle:not(.app-shell--side-drafts) > .workspace > .workspace-toolbar { padding-right: 44px; }
+.side-draft-toolbar, .side-draft-panel > .history-view > .history-view__bar { padding-right: 44px; }
 
 .sidebar-collapse {
   overflow: clip;
@@ -505,7 +527,8 @@ body.is-resizing-sidebar .app-shell {
 
 @media (prefers-reduced-motion: reduce) {
   .app-shell,
-  .app-shell > .sidebar {
+  .app-shell > .sidebar,
+  .app-shell > .workspace > .workspace-toolbar {
     transition: none;
   }
 }
@@ -2060,6 +2083,48 @@ kbd {
   white-space: nowrap;
 }
 
+/* The switch between one draft and its folder as a flow. It stands with the tools, away from the tabs, and turns orange for a flow. */
+.flow-switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  width: 164px;
+  height: 32px;
+  margin-inline: 6px 17px;
+  padding: 3px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--toolbar-text);
+  background: var(--surface-sunken);
+  box-shadow: inset 0 1px 2px rgb(20 22 30 / 9%);
+  cursor: pointer;
+  font-size: 13px;
+}
+.flow-switch::before {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 6.5px;
+  background: var(--surface-raised);
+  box-shadow: 0 1px 3px rgb(20 22 30 / 22%);
+  content: "";
+  transition: transform 200ms cubic-bezier(.2, 0, 0, 1), background 200ms;
+}
+.flow-switch::after { position: absolute; top: 7px; right: -11px; width: 1px; height: 18px; background: var(--border); content: ""; }
+.flow-switch > span { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: color 200ms; }
+.flow-switch b { font-weight: 400; }
+.flow-switch:hover > span,
+.flow-switch[aria-checked="false"] > span:first-child { color: var(--text-primary); }
+.flow-switch[aria-checked="false"] > span:first-child b,
+.flow-switch[aria-checked="true"] > span:last-child b { font-weight: 700; }
+.flow-switch[aria-checked="true"]::before { background: var(--accent-fill); transform: translateX(100%); }
+.flow-switch[aria-checked="true"] > span:last-child { color: var(--accent-fill-contrast); }
+.workspace-toolbar[data-compact] .flow-switch { width: 74px; }
+.workspace-toolbar[data-compact] .flow-switch b { display: none; }
+@media (prefers-reduced-motion: reduce) { .flow-switch::before, .flow-switch > span { transition: none; } }
+
 :is(.workspace-toolbar, .side-draft-toolbar) .icon-button { width: 32px; height: 32px; }
 
 .icon-button > .warning-dot { position: absolute; top: 5px; right: 4px; width: 7px; height: 7px; margin: 0; box-shadow: 0 0 0 2px var(--dot-ground, var(--editor-background)); }
@@ -2806,15 +2871,6 @@ kbd {
 
 /* Break on the actual detail width, including the master pane and scrollbar. */
 @container settings-content (max-width: 640px) {
-  .settings-detail-pane .ai-task-model-row {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  }
-
-  .settings-detail-pane .ai-task-model-row > strong,
-  .settings-detail-pane .ai-generation-controls {
-    grid-column: 1 / -1;
-  }
-
   .settings-detail-pane .ai-credential-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3735,53 +3791,11 @@ kbd {
   margin-top: 0;
 }
 
-.ai-task-model-grid{
-  display: grid;
-}
-
-.ai-task-model-row {
-  display: grid;
-  grid-template-columns: 82px minmax(145px, 0.7fr) minmax(220px, 1.3fr);
-  align-items: end;
-  gap: 10px 12px;
-  padding: 14px 16px;
-}
-
-.ai-task-model-row > strong {
-  align-self: end;
-  color: var(--text-primary);
-  font-size: 13px;
-  line-height: 34px;
-}
-
-.ai-task-model-row label {
-  display: grid;
-  gap: 5px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-}
-
 .ai-generation-controls {
-  grid-column: 2 / -1;
   display: grid;
   gap: 8px;
-  padding: 7px 9px;
-  border-radius: 6px;
-  background: var(--control-active-background);
   color: var(--text-secondary);
   font-size: 12px;
-}
-
-.ai-task-model-row > details > summary {
-  width: fit-content;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.ai-task-model-row > details[open] > summary {
-  margin-bottom: 8px;
 }
 
 .ai-generation-controls summary {
@@ -3792,12 +3806,13 @@ kbd {
 }
 
 .ai-generation-controls label {
+  display: grid;
+  gap: 5px;
   grid-template-columns: minmax(90px, auto) minmax(180px, 1fr);
   align-items: center;
 }
 
-.ai-task-model-row input,
-.ai-task-model-row select,
+.ai-generation-controls select,
 .ai-credential-row input {
   width: 100%;
   height: 34px;
@@ -3811,8 +3826,7 @@ kbd {
   font-size: 13px;
 }
 
-.ai-task-model-row input:focus,
-.ai-task-model-row select:focus,
+.ai-generation-controls select:focus,
 .ai-credential-row input:focus {
   border-color: var(--accent-border);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
@@ -3876,14 +3890,9 @@ kbd {
 }
 
 @media (max-width: 720px) {
-  .ai-task-model-row,
   .ai-credential-row {
     grid-template-columns: 1fr;
     align-items: stretch;
-  }
-
-  .ai-generation-controls{
-    grid-column: 1;
   }
 
   .ai-credential-row .ai-inline-error {
@@ -5409,8 +5418,6 @@ kbd {
   background: var(--editor-background);
 }
 
-.flow-scroll::-webkit-scrollbar-track { background: var(--editor-background); }
-
 /* Every other scroll area: slim, no arrow buttons, grabbable edge to edge. */
 .app-shell :not(.single-view, .flow-scroll)::-webkit-scrollbar { width: 10px; height: 10px; }
 .app-shell :not(.single-view, .flow-scroll)::-webkit-scrollbar-thumb {
@@ -5430,12 +5437,15 @@ kbd {
   border: 4px solid var(--editor-background);
   border-radius: 7px;
 }
-.flow-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--body-muted) 50%, var(--editor-background)); border-color: var(--editor-background); }
-.single-view::-webkit-scrollbar-thumb:hover, .flow-scroll::-webkit-scrollbar-thumb:hover,
-.single-view::-webkit-scrollbar-thumb:active, .flow-scroll::-webkit-scrollbar-thumb:active {
+.single-view::-webkit-scrollbar-thumb:hover,
+.single-view::-webkit-scrollbar-thumb:active {
   background: var(--body-muted);
   border-width: 3px;
 }
+/* In a flow it stands beside the overview rail and is often short, so it is drawn as strongly as the rail. */
+.flow-scroll::-webkit-scrollbar-thumb { background: var(--body-muted); border-width: 3px; }
+.flow-scroll::-webkit-scrollbar-thumb:hover,
+.flow-scroll::-webkit-scrollbar-thumb:active { background: var(--body-color); }
 
 /* No space past the end: the last card only keeps a small margin from the bottom edge. */
 .flow-end-space {
@@ -6232,18 +6242,17 @@ kbd {
   display: grid;
   min-height: 0;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 30px;
 }
 
 .flow-scroll {
   min-height: 0;
-  padding-inline-end: 30px;
   overflow-y: auto;
 }
 
 .flow-canvas {
   position: relative;
-  width: min(980px, calc(100% - 40px));
+  width: min(980px, calc(100% - 46px));
   margin: 0 auto;
 }
 
@@ -6355,81 +6364,72 @@ body.is-document-reordering * {
   font-size: 12px;
 }
 
+/* It stands in a column of its own, right against the scrollbar. */
 .overview-rail {
-  position: absolute;
-  top: 12px;
-  /* Right edge of the centred cards plus a small gap; the cards leave room for it when the window is narrow. */
-  left: calc((100% - 44px) / 2 + min(980px, 100% - 84px) / 2 + 14px);
-  width: 14px;
-  height: calc(100% - 24px);
-  margin: 0;
+  position: relative;
+  width: 18px;
+  height: calc(100% - 26px);
+  margin: 13px 6px;
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 7px;
-  background: transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--body-muted) 12%, var(--editor-background));
   cursor: pointer;
 }
 
 .overview-rail__line {
-  display: none;
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: 2px;
+  background: color-mix(in srgb, var(--body-muted) 24%, var(--editor-background));
+  pointer-events: none;
 }
 
 .overview-rail__segment {
   position: absolute;
-  left: 5px;
-  width: 4px;
+  left: 4px;
+  width: 10px;
   min-height: 1px;
   padding: 0;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--body-muted) 34%, var(--editor-background));
-  background-clip: padding-box;
+  border-bottom: 1px solid rgb(214 216 222 / 72%);
+  border-radius: 2px;
+  background: #9ca1ad;
   cursor: pointer;
 }
 
-.overview-rail__segment.has-search-hit::before,
-.overview-rail__segment.has-tag::after {
+.overview-rail__segment.has-search-hit::before {
   position: absolute;
   top: 0;
   bottom: 0;
+  left: 0;
   width: 3px;
   min-height: 2px;
+  background: #3f6f9b;
   content: "";
   pointer-events: none;
 }
 
-.overview-rail__segment.has-search-hit::before {
-  left: -4px;
-  background: #3f6f9b;
-}
-
-.overview-rail__segment.has-tag::after {
-  right: -4px;
-  background: var(--overview-tag-color);
-}
-
 .overview-rail__segment:nth-of-type(4n + 1) {
-  background-color: color-mix(in srgb, var(--body-muted) 28%, var(--editor-background));
+  background: #b1b5bf;
 }
 
 .overview-rail__segment:hover,
 .overview-rail__segment.is-active {
   z-index: 1;
-  background-color: color-mix(in srgb, var(--accent) 60%, var(--editor-background));
+  left: 2px;
+  width: 14px;
+  background: var(--accent);
 }
-/* A thin line until the pointer comes near. */
-.overview-rail:hover .overview-rail__segment { left: 3px; width: 8px; }
-.overview-rail:hover .overview-rail__segment:is(:hover, .is-active) { left: 2px; width: 10px; }
-.overview-rail:hover .overview-rail__segment.has-search-hit::before { left: 0; }
-.overview-rail:hover .overview-rail__segment.has-tag::after { right: 0; }
 
 .overview-rail__viewport {
   position: absolute;
   z-index: 2;
-  left: 1px;
-  width: 12px;
+  left: 2px;
+  width: 14px;
   height: 16%;
   border: 0;
   border-radius: 5px;
@@ -6439,11 +6439,10 @@ body.is-document-reordering * {
   pointer-events: none;
 }
 .overview-rail--proportional .overview-rail__segment,
-.overview-rail--proportional .overview-rail__segment::before,
-.overview-rail--proportional .overview-rail__segment::after { min-height: 0; border-bottom: 0; }
+.overview-rail--proportional .overview-rail__segment::before { min-height: 0; border-bottom: 0; }
 .overview-rail--proportional .overview-rail__segment {
   /* Visible boundaries must not add height to subpixel document segments. */
-  box-shadow: inset 0 -1px var(--editor-background);
+  box-shadow: inset 0 -1px rgb(214 216 222 / 72%);
 }
 
 .flow-statusbar {
@@ -6836,10 +6835,6 @@ body.is-document-reordering * {
 .shortcut-filter { width: 100%; }
 .backup-dialog:not(.vault-dialog) { display: grid; gap: 22px; }
 /* A choice still to be made is an invitation, not an alarm. */
-.toolbar-menu__popover .warning-notice.is-choice:not(.is-dismissed) { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 12px; border-color: transparent; color: var(--text-primary); background: var(--surface-sunken); }
-.warning-notice.is-choice strong { flex: 1; font-weight: 400; }
-.warning-notice.is-choice .warning-notice__actions { margin: 0; }
-.ai-task-model-row.is-shared { grid-template-columns: minmax(150px, .7fr) minmax(0, 1.6fr); }
 
 /* A question or a notice of our own, over whatever is open. */
 .ask-backdrop { z-index: 220; }
@@ -6901,7 +6896,9 @@ body.is-document-reordering * {
 
 /* Quick record: the tools step back while the writer types. */
 .workspace-toolbar--quick > * { transition: opacity 160ms ease; }
-.workspace-toolbar--quick[data-quiet]:not(:hover, :focus-within) > * { opacity: 0; }
+.workspace-toolbar--quick[data-quiet]:not(:hover, :focus-within, :has([role="menu"])) > * { opacity: 0; }
+.app-shell--quick > .panel-toggle { transition: opacity 160ms ease; }
+.app-shell--quick > .panel-toggle[data-quiet]:not(:hover, :focus-visible, [data-open]) { opacity: 0; }
 
 /* One row per setting; what a task is told opens underneath it. */
 .ai-task-strength { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 10px 16px; font-size: 13px; }
@@ -6936,17 +6933,10 @@ body.is-document-reordering * {
 .palette__group:empty { height: 1px; margin: 6px 12px; padding: 0; background: var(--border); }
 .palette__list > .palette__group:first-child { padding-top: 4px; }
 
-/* The overview already shows where the reader is; the scrollbar waits for the pointer. */
-.flow-scroll::-webkit-scrollbar-thumb { background: transparent; }
-.flow-scroll::-webkit-scrollbar-thumb:is(:hover, :active),
-.flow-stage:has(> .overview-rail:hover) .flow-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--body-muted) 50%, var(--editor-background)); }
-
 /* Settings few people touch, one fold away. */
 .settings-more { display: grid; }
 .settings-more > summary { width: fit-content; padding: 4px 2px; color: var(--text-secondary); cursor: pointer; font-size: 13px; }
 .settings-more[open] > .settings-group { margin-top: 18px; }
-.ai-task-model-grid > .ai-credential-row { padding: 12px 16px; }
-.ai-other-providers .ai-credential-row:first-child { padding-top: 4px; }
 .settings-library-identity > small:not(.settings-library-message) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-task-details > .backup-list { margin: 0; }
 .settings-group, .settings-more { grid-template-columns: minmax(0, 1fr); }
@@ -7010,7 +7000,6 @@ body.is-document-reordering * {
 .sidebar .sidebar-primary-actions { position: relative; }
 .sidebar .sidebar-primary-actions__search kbd { margin-left: auto; color: var(--sidebar-muted); font: inherit; font-size: 11px; }
 
-.ai-found-models { display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 6px; }
 .sidebar__fixed-header:has(+ .sidebar-sections)::after { display: none; }
 
 /* Recent drafts are told apart by how they begin, so each takes two lines. */

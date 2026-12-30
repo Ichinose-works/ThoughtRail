@@ -195,54 +195,6 @@ export function useLocalAi() {
     });
   }, []);
 
-  const changeTitleProvider = useCallback((titleProvider: AiProvider) => {
-    setSettings((current) => {
-      const next = { ...current, titleProvider, titleModel: "" };
-      persistSettings(next);
-      return next;
-    });
-  }, []);
-
-  const changePolishProvider = useCallback((polishProvider: AiProvider) => {
-    setSettings((current) => {
-      const next = { ...current, polishProvider, polishModel: "" };
-      persistSettings(next);
-      return next;
-    });
-  }, []);
-
-  const changeOrganizationProvider = useCallback((organizationProvider: AiProvider) => {
-    setSettings((current) => {
-      const next = { ...current, organizationProvider, organizationModel: "" };
-      persistSettings(next);
-      return next;
-    });
-  }, []);
-
-  const changeTitleModel = useCallback((titleModel: string) => {
-    setSettings((current) => {
-      const next = { ...current, titleModel };
-      persistSettings(next);
-      return next;
-    });
-  }, []);
-
-  const changePolishModel = useCallback((polishModel: string) => {
-    setSettings((current) => {
-      const next = { ...current, polishModel };
-      persistSettings(next);
-      return next;
-    });
-  }, []);
-
-  const changeOrganizationModel = useCallback((organizationModel: string) => {
-    setSettings((current) => {
-      const next = { ...current, organizationModel };
-      persistSettings(next);
-      return next;
-    });
-  }, []);
-
   const changeGenerationControls = useCallback((
     kind: AiJobKind,
     controls: AiGenerationControls
@@ -816,12 +768,6 @@ export function useLocalAi() {
     configurationState,
     changeBaseUrl,
     changeTaskModel,
-    changeTitleProvider,
-    changeTitleModel,
-    changePolishProvider,
-    changePolishModel,
-    changeOrganizationProvider,
-    changeOrganizationModel,
     changeGenerationControls,
     changeEmbeddingModel,
     changeSemanticSearchEnabled,

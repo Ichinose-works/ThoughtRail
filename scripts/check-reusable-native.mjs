@@ -497,7 +497,7 @@ async function searchFlow(page, controls) {
   await search.fill(ending);
   await flow.locator('.flow-card').waitFor();
   await result(long).waitFor();
-  await page.getByRole('button', { name: /^关闭一图流/ }).click();
+  await page.getByRole('switch', { name: '一图流', exact: true }).click();
   await search.fill('');
   await whole.selectOption('here');
   await search.press('Escape');
@@ -520,6 +520,8 @@ async function renameSidebar(page, controls, fixtureFolder) {
       await page.getByRole('menuitem', { name: item.action, exact: true }).click();
       await input.waitFor();
       assert.equal(await input.inputValue(), currentName);
+      // The field takes the focus one frame after it appears, and must keep it.
+      await settled(page);
       assert.equal(await input.evaluate(el => el === document.activeElement), true);
     };
     await begin(item.name);

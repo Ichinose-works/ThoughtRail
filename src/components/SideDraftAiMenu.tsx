@@ -69,6 +69,8 @@ function Menu({scope,side,visible,context}: {
         return;
       }
       const selection = models.menu("toolbar").getSelection(kind);
+      const chooser = document.querySelector<HTMLElement>(`.side-draft-more__commands [data-model-kind="${kind}"]`);
+      if (!selection.model.trim() && chooser) { models.menu("toolbar").open(kind,chooser); return; }
       const configurationError = ai.taskConfigurationError(kind,selection);
       if (configurationError) { report(configurationError); manage(selection.provider); return; }
       if (!(await flushSideDraftWrite(scope,side.id))) throw new Error("请先处理侧稿的保存提示");

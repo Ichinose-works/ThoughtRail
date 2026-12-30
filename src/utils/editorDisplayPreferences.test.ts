@@ -230,8 +230,12 @@ describe("editor display preferences", () => {
     expect(hidden(["transfer", "more", "pair"])).toEqual(present);
     expect(hidden(["organize", "history", "transfer", "more", "pair"])).toEqual(present);
     expect(hidden(["ai", "more", "pair"])).toEqual(["more", "ai", "pair"]);
-    // Showing the flow button again leaves exactly an earlier default; from now on that is a choice.
-    expect(hidden(["transfer", "history", "organize", "more", "pair"], { toolbarRevision: 2 })).toEqual(["transfer", "history", "organize", "more", "pair"]);
+    // 0.2.0 kept the flow button off the bar. Left that way it comes back; a bar rearranged by hand stays as it is.
+    expect(present).not.toContain("view");
+    expect(hidden(["view", "transfer", "history", "organize", "more", "pair"], { toolbarRevision: 2 })).toEqual(present);
+    expect(hidden(["view", "transfer", "organize", "more", "pair"], { toolbarRevision: 2 })).toEqual(["view", "transfer", "organize", "more", "pair"]);
+    // Taking the button off again leaves exactly that earlier default; from now on that is a choice.
+    expect(hidden(["view", "transfer", "history", "organize", "more", "pair"], { toolbarRevision: 3 })).toEqual(["view", "transfer", "history", "organize", "more", "pair"]);
   });
 
   it("restores custom fonts and toolbar choices while rejecting malformed names and unknown items", () => {
@@ -242,6 +246,10 @@ describe("editor display preferences", () => {
     expect(parseEditorDisplayPreferences(JSON.stringify({ customFontName: "x\nbody" })).customFontName).toBe("");
     const css = editorDisplayCssVariables({ ...preferences, customFontName: 'A";color:red;\\B' });
     expect(css["--editor-font-family"]).toContain('"A\\";color:red;\\\\B",');
+  });
+
+  it("gives flows tabs of their own only when asked", () => {
+    expect([undefined, "true", true].map(flowTabsEnabled => parseEditorDisplayPreferences(JSON.stringify({ flowTabsEnabled })).flowTabsEnabled)).toEqual([false, false, true]);
   });
 
   it("defaults draft recycling safely and preserves an explicit disabled choice", () => {

@@ -83,12 +83,6 @@ describe("AiSettingsDialog", () => {
         embeddingIndexBusy={false}
         embeddingIndexError={null}
         onBaseUrlChange={() => undefined}
-        onTitleProviderChange={() => undefined}
-        onTitleModelChange={() => undefined}
-        onPolishProviderChange={() => undefined}
-        onPolishModelChange={() => undefined}
-        onOrganizationProviderChange={() => undefined}
-        onOrganizationModelChange={() => undefined}
         onGenerationControlsChange={() => undefined}
         onEmbeddingModelChange={() => undefined}
         onSemanticSearchEnabledChange={() => undefined}
@@ -109,12 +103,11 @@ describe("AiSettingsDialog", () => {
     expect(markup).toContain("生成标题");
     expect(markup).toContain("润色");
     expect(markup).toContain("整理标签");
-    expect(markup).toContain('value="openai" selected=""');
-    expect(markup).toContain('value="gpt-5-mini"');
-    expect(markup).toContain('value="careful-polish:9b"');
+    expect(markup).toContain('aria-label="生成标题的默认模型：OpenAI gpt-5-mini"');
+    expect(markup).toContain('aria-label="润色的默认模型：Ollama（本机） careful-polish:9b"');
     expect(markup).toContain("Windows 凭据管理器");
     expect(markup).toContain("已保存");
-    expect(markup).toContain("正文会发送给所选的服务商");
+    expect(markup).toContain("正文会发送给所选的服务商（OpenAI）");
     expect(markup).toMatch(/value="minimal" selected=""/);
     expect(markup).toContain("突出人物和地点");
     expect(markup).toContain("保留短句节奏");
@@ -188,12 +181,6 @@ describe("AiSettingsDialog", () => {
         embeddingIndexBusy={false}
         embeddingIndexError={null}
         onBaseUrlChange={() => undefined}
-        onTitleProviderChange={() => undefined}
-        onTitleModelChange={() => undefined}
-        onPolishProviderChange={() => undefined}
-        onPolishModelChange={() => undefined}
-        onOrganizationProviderChange={() => undefined}
-        onOrganizationModelChange={() => undefined}
         onGenerationControlsChange={() => undefined}
         onEmbeddingModelChange={() => undefined}
         onSemanticSearchEnabledChange={() => undefined}
@@ -211,10 +198,9 @@ describe("AiSettingsDialog", () => {
       />
     );
 
-    expect(markup).toContain('value="gpt-5-mini"');
-    expect(markup).toContain("future-text-model");
-    expect(markup).not.toContain("gpt-4-0613");
-    expect(markup).not.toContain("text-embedding-3-large");
+    // An older ID stays on its row; which models are offered beside it is up to the picker.
+    expect(markup).toContain('aria-label="生成标题的默认模型：OpenAI gpt-5-mini"');
+    expect(markup).not.toContain("future-text-model");
   });
 
   it("lists local models without inserting a model recommendation", () => {
@@ -258,12 +244,6 @@ describe("AiSettingsDialog", () => {
         embeddingIndexBusy={false}
         embeddingIndexError={null}
         onBaseUrlChange={() => undefined}
-        onTitleProviderChange={() => undefined}
-        onTitleModelChange={() => undefined}
-        onPolishProviderChange={() => undefined}
-        onPolishModelChange={() => undefined}
-        onOrganizationProviderChange={() => undefined}
-        onOrganizationModelChange={() => undefined}
         onGenerationControlsChange={() => undefined}
         onEmbeddingModelChange={() => undefined}
         onSemanticSearchEnabledChange={() => undefined}

@@ -11,7 +11,7 @@ const EDIT_TAGS = "thoughtrail:edit-tags";
 export const editTagsInPlace = (documentId: string) => !window.dispatchEvent(new CustomEvent(EDIT_TAGS, { detail: documentId, cancelable: true }));
 
 /** The quiet line beside a title. Each part opens what it describes; tags are edited where they stand. */
-export function DocumentLabels({ document, className = "document-meta", folderTrail, onLocate, onOpenFolder, onOpenTag, onOpenHistory, onOrganize, onOpenAlone, onSaveTags, knownTags = [], related, wordCount, labelsHidden = false }: {
+export function DocumentLabels({ document, className = "document-meta", folderTrail, onLocate, onOpenFolder, flowNamed = false, onOpenTag, onOpenHistory, onOrganize, onOpenAlone, onSaveTags, knownTags = [], related, wordCount, labelsHidden = false }: {
   document: Pick<ThoughtDocument, "id" | "updatedAt" | "displayModifiedAt" | "updatedLabel" | "kind" | "seriesName" | "tags" | "isDraft">;
   className?: string;
   /** Folder names from the library root down to this document. */
@@ -20,6 +20,8 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
   onLocate?: () => void;
   /** Reads its folder as one page. */
   onOpenFolder?: () => void;
+  /** Spells that out while the toolbar has no button for it. */
+  flowNamed?: boolean;
   onOpenTag?: (tag: string) => void;
   onOpenHistory?: () => void;
   /** Series, type and relations. */
@@ -49,7 +51,7 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
   return <div className={`${className}${kind || tags.length ? " has-labels" : ""}${editing ? " is-editing" : ""}`}
     onMouseDown={event => { if ((event.target as Element).closest("button")) event.stopPropagation(); }}>
     {folderTrail?.length ? <span className="document-place">
-      {onOpenFolder && <button type="button" className="document-flow" aria-label={`用一图流打开「${folderTrail.at(-1)}」`} title={`一图流：把「${folderTrail.at(-1)}」连成一页`} onClick={onOpenFolder}><Icon name="stack" size={15} /></button>}
+      {onOpenFolder && <button type="button" className="document-flow" aria-label={`用一图流打开「${folderTrail.at(-1)}」`} title={`一图流：把「${folderTrail.at(-1)}」连成一页`} onClick={onOpenFolder}><Icon name="stack" size={15} />{flowNamed && " 一图流"}</button>}
       <button type="button" className="document-location" title={`${folderTrail.join(" › ")}\n在目录里找到它`} onClick={onLocate}>{folderTrail.at(-1)}</button></span> : null}
     {wordCount !== undefined && <span>{wordCount.toLocaleString()} 字</span>}
     {onOpenHistory && !document.isDraft ? <button type="button" className="document-time" aria-label="历史" title="看历史" onClick={onOpenHistory}><DocumentModifiedTime document={document} /></button>

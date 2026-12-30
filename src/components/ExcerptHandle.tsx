@@ -40,8 +40,12 @@ export function ExcerptHandle({ shortcut }: { shortcut?: string }) {
     window.addEventListener("pointercancel", up, true);
     window.addEventListener("resize", update);
     document.addEventListener("scroll", update, true);
+    // The text wraps anew while either column slides or is dragged.
+    const page = document.querySelector(".side-draft-primary"), observer = page && typeof ResizeObserver === "function" ? new ResizeObserver(update) : null;
+    if (page) observer?.observe(page);
     return () => {
       cancelAnimationFrame(frame);
+      observer?.disconnect();
       document.removeEventListener("selectionchange", update);
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointerup", up, true);

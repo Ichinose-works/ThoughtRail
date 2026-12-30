@@ -4,10 +4,9 @@ import {
   buildFlowOverviewSegments,
   buildFlowLayoutOverviewSegments,
   closestFlowDocumentIndex,
-  flowOverviewMarkers,
+  firstSearchHitIn,
   flowAnchorFromItems,
-  scrollTopForFlowAnchor,
-  tagMarkerColor
+  scrollTopForFlowAnchor
 } from "./flow";
 
 function document(id: string, body: string): ThoughtDocument {
@@ -84,19 +83,9 @@ describe("flow navigation model", () => {
     expect(scrollTopForFlowAnchor(400, anchor?.anchorOffset ?? 0)).toBe(475);
   });
 
-  it("keeps tag colors deterministic and points grouped search marks at the exact document", () => {
-    const tagged = [
-      { ...document("0", "a"), tags: ["雨夜"] },
-      { ...document("1", "b"), tags: ["列车"] },
-      { ...document("2", "c"), tags: [] }
-    ];
-    const markers = flowOverviewMarkers(
-      { startIndex: 0, endIndex: 2 },
-      tagged,
-      new Set(["1"])
-    );
-    expect(markers.tagColor).toBe(tagMarkerColor("雨夜"));
-    expect(tagMarkerColor("雨夜")).toBe(tagMarkerColor("雨夜"));
-    expect(markers.firstSearchHitIndex).toBe(1);
+  it("points a grouped search mark at the exact document", () => {
+    const documents = [document("0", "a"), document("1", "b"), document("2", "c")];
+    expect(firstSearchHitIn({ startIndex: 0, endIndex: 2 }, documents, new Set(["1"]))).toBe(1);
+    expect(firstSearchHitIn({ startIndex: 2, endIndex: 2 }, documents, new Set(["1"]))).toBeNull();
   });
 });
