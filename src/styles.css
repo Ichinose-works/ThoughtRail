@@ -6512,7 +6512,7 @@ body.is-document-reordering * {
   cursor: pointer;
 }
 
-.app-shell .vault-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.app-shell .vault-dialog input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="range"]),
 .app-shell .vault-dialog textarea,
 .app-shell .vault-dialog select {
   border-color: var(--border-strong);

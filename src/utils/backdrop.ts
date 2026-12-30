@@ -27,6 +27,7 @@ export interface BackdropPreferences extends BackdropPicture {
 
 export const BACKDROP_KEY = "thoughtrail.backdrop.v1";
 export const MAX_BACKDROP_ZOOM = 3;
+export const MIN_BACKDROP_RATIO = 0.05;
 export const DEFAULT_BACKDROP_CHOICES = { on: true, strength: 55, paper: true, sidebar: true, surfaces: 0, x: 50, y: 50, zoom: 1 };
 
 const between = (value: unknown, low: number, high: number) => typeof value === "number" && value >= low && value <= high;
@@ -35,7 +36,7 @@ export function parseBackdrop(raw: string | null): BackdropPreferences | null {
   if (!raw) return null;
   try {
     const value = JSON.parse(raw) as BackdropPreferences;
-    const valid = /^[0-9a-f]{64}$/u.test(value.image) && between(value.ratio, 0.01, 100) &&
+    const valid = /^[0-9a-f]{64}$/u.test(value.image) && between(value.ratio, MIN_BACKDROP_RATIO, 1 / MIN_BACKDROP_RATIO) &&
       between(value.strength, 0, 100) && between(value.surfaces, 0, 100) && between(value.x, 0, 100) && between(value.y, 0, 100) && between(value.zoom, 1, MAX_BACKDROP_ZOOM) &&
       [value.on, value.paper, value.sidebar].every(item => typeof item === "boolean") &&
       value.tones.length === 2 && value.tones.every(tone => /^#[0-9a-f]{6}$/u.test(tone)) &&

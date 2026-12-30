@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { loadBackdrop, type BackdropPicture } from "../utils/backdrop";
+import { MIN_BACKDROP_RATIO, type BackdropPicture } from "../utils/backdrop";
 import { pictureColors } from "../utils/pictureColors";
 import { fileAsBase64 } from "./vault";
 
@@ -24,6 +24,7 @@ export async function importBackdrop(file: File): Promise<BackdropPicture> {
       return { canvas, context };
     };
     const ratio = bitmap.width / bitmap.height;
+    if (ratio < MIN_BACKDROP_RATIO || ratio > 1 / MIN_BACKDROP_RATIO) throw new Error("这张图片太窄长，请换一张");
     const sample = draw(SAMPLE_WIDTH, Math.min(SAMPLE_WIDTH * 4, SAMPLE_WIDTH / ratio));
     const colors = pictureColors(sample.context.getImageData(0, 0, sample.canvas.width, sample.canvas.height).data);
     const scale = Math.min(1, LONGEST_EDGE / Math.max(bitmap.width, bitmap.height));
@@ -40,5 +41,5 @@ export async function backdropUrl(image: string): Promise<string> {
   return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
 }
 
-/** Deletes pictures that were replaced or removed. Until this runs they can still be brought back. */
-export const pruneBackdrops = () => invoke<void>("prune_backdrops", { keep: loadBackdrop()?.image ?? null });
+/** Deletes every picture but `keep`. Until this runs a replaced or removed one can still be brought back. */
+export const pruneBackdrops = (keep: string | null) => invoke<void>("prune_backdrops", { keep });

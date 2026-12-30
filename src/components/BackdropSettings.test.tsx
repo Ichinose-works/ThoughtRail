@@ -6,7 +6,7 @@ import type { BackdropPreferences } from "../utils/backdrop";
 import { DEFAULT_THEME_PREFERENCES, THEME_PRESETS, type ThemePreferences } from "../utils/themePreferences";
 import { BackdropSettings } from "./BackdropSettings";
 
-const services = vi.hoisted(() => ({ importBackdrop: vi.fn(), pruneBackdrops: vi.fn(async () => undefined) }));
+const services = vi.hoisted(() => ({ importBackdrop: vi.fn(), pruneBackdrops: vi.fn(async (_keep: string | null) => undefined) }));
 vi.mock("../services/backdrop", () => services);
 
 const light = { ...DEFAULT_THEME_PREFERENCES, accentColor: "#446c94" };
@@ -55,5 +55,19 @@ it("brings a replaced or removed picture back, and deletes files only when the s
   expect(current.picture!.image).toBe("a".repeat(64));
   expect(services.pruneBackdrops).not.toHaveBeenCalled();
   await act(async () => root.render(null));
-  expect(services.pruneBackdrops).toHaveBeenCalledOnce();
+  expect(services.pruneBackdrops).toHaveBeenCalledExactlyOnceWith("a".repeat(64));
+});
+
+it("keeps a picture that arrives after the settings were left, and only then deletes the old one", async () => {
+  await act(async () => root.render(<Harness initial={DEFAULT_THEME_PREFERENCES} />));
+  await choose("a"); await click("移除"); await click("撤销");
+  let arrive!: (value: ReturnType<typeof picture>) => void;
+  services.importBackdrop.mockReturnValueOnce(new Promise(resolve => { arrive = resolve; }));
+  const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, "files", { configurable: true, value: [new File(["x"], "x.png", { type: "image/png" })] });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => root.render(null));
+  expect(services.pruneBackdrops).not.toHaveBeenCalled();
+  await act(async () => arrive(picture("b")));
+  expect(services.pruneBackdrops).toHaveBeenCalledExactlyOnceWith("b".repeat(64));
 });

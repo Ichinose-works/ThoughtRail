@@ -52,26 +52,30 @@ export function BackdropSettings({ backdrop, colors, onColorsChange }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ picture: BackdropPreferences; colors: ThemePreferences; notice: string } | null>(null);
-  const input = useRef<HTMLInputElement>(null), stale = useRef(false);
-  useEffect(() => () => { if (stale.current) void pruneBackdrops().catch(() => undefined); }, []);
+  const input = useRef<HTMLInputElement>(null), image = useRef<string | null>(null);
+  image.current = preferences?.image ?? null;
+  // Files go once the settings are left, or when an import still running at that moment has arrived.
+  const files = useRef({ stale: false, importing: false, left: false }).current;
+  const prune = () => { if (files.stale && files.left && !files.importing) void pruneBackdrops(image.current).catch(() => undefined); };
+  useEffect(() => { files.left = false; return () => { files.left = true; prune(); }; }, []);
   const update = (changes: Partial<BackdropPreferences>) => preferences && change({ ...preferences, ...changes });
 
   const importPicture = async (file: File) => {
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); files.importing = true;
     try {
       const picture = await importBackdrop(file);
-      stale.current = true;
+      files.stale = true; image.current = picture.image;
       setUndo(preferences && { picture: preferences, colors, notice: "已更换图片" });
       change({ ...(preferences ?? DEFAULT_BACKDROP_CHOICES), ...picture, on: true, x: 50, y: 50, zoom: 1 });
       // Whoever writes on a dark page keeps one.
       onColorsChange(picture.palettes.find(palette => isDarkTheme(palette) === isDarkTheme(colors)) ?? picture.palettes[0]);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
-    } finally { setBusy(false); }
+    } finally { files.importing = false; prune(); setBusy(false); }
   };
   const remove = () => {
     if (!preferences) return;
-    stale.current = true;
+    files.stale = true;
     setUndo({ picture: preferences, colors, notice: "已移除图片" });
     change(null);
   };

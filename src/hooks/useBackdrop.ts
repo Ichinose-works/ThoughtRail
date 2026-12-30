@@ -12,12 +12,14 @@ export interface Backdrop {
 
 /** The picture behind the page, shared by every window like the theme colours. */
 export function useBackdrop(): Backdrop {
-  const [preferences, change] = useState(loadBackdrop);
+  const [preferences, setPreferences] = useState(loadBackdrop);
   const [loaded, setLoaded] = useState<{ url: string | null; error: string | null }>({ url: null, error: null });
+  // Choosing the same picture again restores its file but not its name, so a failed read is repeated on the next change.
+  const [attempt, setAttempt] = useState(0);
   const image = preferences?.image;
   useEffect(() => persistBackdrop(preferences), [preferences]);
   useEffect(() => {
-    const sync = (event: StorageEvent) => { if (event.key === BACKDROP_KEY) change(parseBackdrop(event.newValue)); };
+    const sync = (event: StorageEvent) => { if (event.key === BACKDROP_KEY) setPreferences(parseBackdrop(event.newValue)); };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
@@ -34,6 +36,10 @@ export function useBackdrop(): Backdrop {
       setLoaded({ url: null, error: null });
       if (current) URL.revokeObjectURL(current);
     };
-  }, [image]);
+  }, [image, attempt]);
+  const change = (next: BackdropPreferences | null) => {
+    setPreferences(next);
+    if (loaded.error) setAttempt(count => count + 1);
+  };
   return { preferences, ...loaded, change };
 }
