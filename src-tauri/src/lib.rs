@@ -39,6 +39,8 @@ mod sync_recovery;
 mod transfer;
 mod settings_transfer;
 mod webview_health;
+#[cfg(windows)]
+mod webview_scale;
 mod window_cleanup;
 mod window_sessions;
 mod window_title;
