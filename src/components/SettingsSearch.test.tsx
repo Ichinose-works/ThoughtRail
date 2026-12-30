@@ -84,8 +84,10 @@ it("leads to the choice of a model while the row itself waits for one", async ()
 
 it("leads to the choice of a picture while there is none", async () => {
   await render(withModel, false);
-  await type("正文垫纸"); await key("Enter");
-  expect(found()!.textContent).toContain("图片…");
+  for (const label of ["正文垫纸", "背景图片"]) {
+    await type(label); await key("Enter");
+    expect(found()!.textContent, label).toContain("图片…");
+  }
 });
 
 it("finds a shortcut by its keys even behind the filter of its own page", async () => {
