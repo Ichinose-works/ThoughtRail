@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
-import { SettingsGroup, ToggleRow } from "./SettingsRows";
+import { SettingLookup, SettingsGroup, ToggleRow } from "./SettingsRows";
+import { revealSetting, SettingsSearch } from "./SettingsSearch";
 import { OperationNotice, type OperationNoticeValue } from "./OperationNotice";
 import { FolderCreationSettings } from "./FolderCreationSettings";
 import { AboutSettings } from "./AboutSettings";
@@ -8,6 +9,7 @@ import { EDITOR_FONT_FAMILIES, type EditorDisplayPreferences } from "../utils/ed
 import { normalizeLibraryName } from "../services/libraries";
 import type { ShortcutPreferences } from "../utils/shortcutPreferences";
 import { matchingThemePreset, THEME_PRESETS, type ThemePreferences } from "../utils/themePreferences";
+import type { SettingsEntry } from "../utils/settingsSearch";
 
 export type AppSettingsSection = "editor" | "shortcuts" | "ai" | "library" | "backup" | "other" | "about";
 
@@ -162,6 +164,9 @@ export function AppSettingsDialog({
   useEffect(() => {
     if (activeSection === "backup") dialog.current?.querySelector(".backup-dialog")?.scrollIntoView?.({ block: "start" });
   }, [activeSection]);
+  const page = useRef<HTMLDivElement>(null);
+  const [lookup, setLookup] = useState<SettingsEntry | null>(null);
+  useEffect(() => { if (lookup && page.current) revealSetting(page.current, lookup); }, [lookup]);
   // Windows returns verbatim paths; the prefix means nothing to a reader.
   const readableVaultPath = vaultPath?.replace(/^\\\\\?\\(UNC\\)?/u, (_all, unc) => unc ? "\\\\" : "");
   const vaultSummary = (
@@ -190,24 +195,28 @@ export function AppSettingsDialog({
           <button type="button" className="dialog-close" aria-label="关闭设置" title="关闭（Esc）" onClick={onClose}><Icon name="close" size={18} /></button>
         </header>
         <div className="app-settings-layout">
-          <nav className="settings-master-pane" aria-label="设置分类">
-            {sections.map((section) => (
-              <button
-                type="button"
-                key={section.id}
-                className={`settings-section-row${shownSection === section.id ? " is-active" : ""}${section.warning ? " has-warning" : ""}`}
-                aria-current={shownSection === section.id ? "page" : undefined}
-                title={section.summary}
-                onClick={() => onSectionChange(section.id)}
-              >
-                <Icon name={section.icon} size={18} />
-                <strong>{section.label}</strong>
-                {section.warning && <span className="warning-dot warning-indicator" role="img" aria-label={`有提示：${section.summary}`} />}
-              </button>
-            ))}
-          </nav>
+          <div className="settings-master-pane">
+            <SettingsSearch sections={sections} shortcuts={shortcuts} onChoose={entry => { onSectionChange(entry.section); setLookup({ ...entry }); }}>
+              <nav className="settings-sections" aria-label="设置分类">
+                {sections.map((section) => (
+                  <button
+                    type="button"
+                    key={section.id}
+                    className={`settings-section-row${shownSection === section.id ? " is-active" : ""}${section.warning ? " has-warning" : ""}`}
+                    aria-current={shownSection === section.id ? "page" : undefined}
+                    title={section.summary}
+                    onClick={() => onSectionChange(section.id)}
+                  >
+                    <Icon name={section.icon} size={18} />
+                    <strong>{section.label}</strong>
+                    {section.warning && <span className="warning-dot warning-indicator" role="img" aria-label={`有提示：${section.summary}`} />}
+                  </button>
+                ))}
+              </nav>
+            </SettingsSearch>
+          </div>
 
-          <div className="settings-detail-pane">
+          <div className="settings-detail-pane" ref={page}>
             {warningNotices}
             {activeSection === null && (
               <div className="settings-overview">
@@ -359,7 +368,8 @@ export function AppSettingsDialog({
               </section>
             )}
             {activeSection === "about" && <AboutSettings shortcuts={shortcuts} onBack={() => onSectionChange(null)} />}
-            {activeSection !== null && !["library", "backup", "other", "about"].includes(activeSection) && children}
+            {activeSection !== null && !["library", "backup", "other", "about"].includes(activeSection) &&
+              <SettingLookup.Provider value={lookup}>{children}</SettingLookup.Provider>}
           </div>
         </div>
       </section>

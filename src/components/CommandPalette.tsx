@@ -3,6 +3,7 @@ import type { ThoughtDocument, ThoughtFolder } from "../types";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { findDocumentSearchMatch, type DocumentSearchMatch } from "../utils/library";
+import { closeness, plain } from "../utils/nameMatch";
 import { Icon, type IconName } from "./Icon";
 import { HighlightedSnippet } from "./SearchOccurrences";
 
@@ -29,16 +30,8 @@ interface Entry {
 }
 
 const LIMIT = 12, BODY_LIMIT = 6;
-const plain = (text: string) => text.normalize("NFKC").toLocaleLowerCase();
 
-/** Lower is closer: the start of a name, then anywhere in it; words may be typed in any order. */
-function closeness(name: string, terms: readonly string[]): number | null {
-  const text = plain(name);
-  if (!terms.every(term => text.includes(term))) return null;
-  return text.startsWith(terms[0]) ? 0 : 1;
-}
-
-function marked(text: string, terms: readonly string[]) {
+export function marked(text: string, terms: readonly string[]) {
   const lower = text.toLocaleLowerCase();
   const term = terms.find(item => lower.includes(item));
   if (!term || lower.length !== text.length) return text;

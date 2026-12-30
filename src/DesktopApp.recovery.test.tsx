@@ -163,6 +163,8 @@ it.each([
   expect(host.querySelector('nav[aria-label="文档导航"]')).toBeNull();
   await p.event(host.querySelector('[aria-label="更多操作"]')!, "click");
   expect(host.querySelector('.workspace-menu [role="menu"]')!.textContent).toContain("返回上一文档");
+  // Settings are here whether or not the directory shows its own button.
+  expect(host.querySelector('.workspace-menu [role="menu"]')!.textContent).toContain("设置");
 });
 
 it("does not report a populated folder as empty when single-tab mode has no selected document", async () => {

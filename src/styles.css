@@ -2443,13 +2443,19 @@ kbd {
   background: var(--surface-raised);
   box-shadow: var(--shadow-popover);
 }
+/* As wide as its longest row, so a shortcut stands beside the name and not over it. */
 .workspace-menu .toolbar-menu__popover {
-  width: min(256px, calc(100vw - 16px));
+  width: max-content;
+  min-width: min(256px, calc(100vw - 16px));
+  max-width: min(360px, calc(100vw - 16px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.workspace-menu__row { position: relative; display: grid; }
+.workspace-menu__row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* Every row leaves room for the pin, so the shortcuts stand in one column. */
+.workspace-menu__row > button:first-child { padding-right: 35px; }
+.workspace-menu__row > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-menu__row kbd { margin-left: auto; }
 .workspace-menu__row > .workspace-menu__pin {
   position: absolute;
@@ -2560,10 +2566,22 @@ kbd {
   gap: 2px;
   padding: 12px 10px;
   flex-direction: column;
-  overflow-y: auto;
   border-right: 1px solid var(--border);
   background: var(--surface-secondary);
 }
+
+.settings-search { position: relative; flex: none; margin-bottom: 6px; }
+.settings-search > .tr-icon { position: absolute; top: 9px; left: 10px; color: var(--text-secondary); pointer-events: none; }
+.settings-search > input { width: 100%; padding-left: 32px; }
+.settings-sections, .settings-found { display: flex; min-height: 0; flex-direction: column; gap: 2px; overflow-y: auto; }
+.settings-found > div { flex: none; padding: 6px 10px; border-radius: var(--radius-control); color: var(--text-primary); cursor: pointer; font-size: 13px; line-height: 1.4; }
+.settings-found > div[aria-selected="true"] { background: var(--hover-background); }
+.settings-found small { display: block; color: var(--text-secondary); font-size: 12px; }
+.settings-found mark { border-radius: 2px; color: inherit; background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.settings-found-none { margin: 6px 10px; color: var(--text-secondary); font-size: 13px; }
+/* The row a search led to, until the focus moves on. */
+.settings-detail-pane [data-found] { --found: color-mix(in srgb, var(--accent) 16%, transparent); outline: 0; background: var(--found); }
+.settings-detail-pane :is(.settings-group, .shortcut-group)[data-found] { border-radius: 4px; box-shadow: 0 0 0 6px var(--found); }
 
 .settings-detail-pane {
   display: flex;
