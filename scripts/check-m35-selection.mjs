@@ -146,16 +146,23 @@ try {
     await frames();
     assert.equal((await state()).doc, source);
 
-    // Backspacing through the preedit cancels the replacement. Keep the backward selection for a retry.
+    // Until the user accepts a candidate, keep both the original text and its selection.
     await drag("第二段文字乙乙乙", 5, 2);
     const selected = await state();
     assert.equal(selected.ranges[0].text, "段文字");
-    await compose("ni");
-    await compose("n");
-    assert.equal((await state()).doc, source.replace("第二段文字", "第二n"));
+    for (const text of ["n", "ni", "n"]) {
+      await compose(text);
+      await frames();
+      assert.deepEqual(await state(), selected, `${mode}: preedit ${text} must not replace the selection`);
+      assert.ok(await page.evaluate(() => window.searchProbe.view().composing), `${mode}: side draft actions must see composition`);
+      assert.equal(await page.locator(".tr-ime-preedit").innerText(), text);
+      assert.equal((await painted()).backgroundLines, 1);
+      assert.equal(await page.evaluate(() => window.searchProbe.docs()[0].body), source);
+    }
     await compose("");
     await frames();
     assert.deepEqual(await state(), selected, `${mode}: cancelling composition restores the passage and selection`);
+    assert.equal(await page.locator(".tr-ime-preedit").count(), 0);
     await compose("ni");
     await cdp.send("Input.insertText", {text: "你"});
     await frames();

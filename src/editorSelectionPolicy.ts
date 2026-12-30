@@ -88,8 +88,103 @@ export function keepMainSelectionOnly(view: EditorView): false {
   return false;
 }
 
-// Chromium replaces the selection with preedit text immediately. Clearing the
-// last letter leaves a deletion even though the IME committed nothing.
+// WebView2 can keep preedit outside the editable DOM. The selection then stays
+// painted, and CodeMirror, undo and autosave only see the accepted candidate.
+interface SelectionEditContext {
+  readonly text: string;
+  oncompositionstart: (() => void) | null;
+  oncompositionend: ((event: CompositionEvent) => void) | null;
+  ontextupdate: ((event: { text: string }) => void) | null;
+  oncharacterboundsupdate: ((event: { rangeStart: number; rangeEnd: number }) => void) | null;
+  updateControlBounds(rect: DOMRect): void;
+  updateSelectionBounds(rect: DOMRect): void;
+  updateCharacterBounds(start: number, rects: DOMRect[]): void;
+}
+
+const selectedTextInput = ViewPlugin.fromClass(class {
+  context: SelectionEditContext | null = null;
+  preedit: HTMLSpanElement | null = null;
+  get dom() { return this.view.contentDOM as HTMLElement & { editContext?: SelectionEditContext | null }; }
+  constructor(readonly view: EditorView) { this.sync(); }
+  update(update: ViewUpdate) {
+    // Even ordinary typing can leave a selection, e.g. wrapping it in parentheses.
+    if (update.docChanged || (this.preedit && !update.startState.selection.main.eq(update.state.selection.main))) this.destroy();
+    this.sync();
+  }
+  sync() {
+    const { view, dom } = this;
+    const { state } = view;
+    const EditContext = (window as Window & { EditContext?: new () => SelectionEditContext }).EditContext;
+    if (!EditContext || state.selection.main.empty || state.readOnly || !state.facet(EditorView.editable)) {
+      this.destroy();
+      return;
+    }
+    if (this.context || dom.editContext) return;
+    const context = new EditContext();
+    this.context = context;
+    const insert = (text: string, userEvent: string) => {
+      if (!text || this.context !== context) return;
+      keepMainSelectionOnly(view);
+      view.dispatch(view.state.replaceSelection(text), { userEvent, scrollIntoView: true });
+    };
+    context.oncompositionstart = () => {
+      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { yMargin: 32 }) });
+      this.preedit = document.createElement("span");
+      this.preedit.className = "tr-ime-preedit";
+      view.dom.append(this.preedit);
+      // EditContext events don't bubble to CodeMirror or the app's composition guards.
+      dom.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    };
+    context.ontextupdate = event => {
+      if (this.preedit) this.preedit.textContent = context.text;
+      else insert(event.text, "input.type");
+    };
+    context.oncharacterboundsupdate = ({ rangeStart, rangeEnd }) => {
+      const label = this.preedit;
+      const { head, anchor } = view.state.selection.main;
+      const pos = view.coordsAtPos(head, head > anchor ? -1 : 1);
+      if (!label || !pos) return;
+      const editor = view.dom.getBoundingClientRect();
+      const top = pos.bottom + label.offsetHeight > innerHeight ? pos.top - label.offsetHeight : pos.bottom;
+      label.style.left = Math.max(0, Math.min(pos.left - editor.left, editor.width - label.offsetWidth)) + "px";
+      label.style.top = top - editor.top + "px";
+      // Anchor the native candidate window to the preview, outside the selected text.
+      const rect = label.getBoundingClientRect();
+      context.updateControlBounds(editor);
+      context.updateSelectionBounds(rect);
+      context.updateCharacterBounds(rangeStart, Array(rangeEnd - rangeStart).fill(rect));
+    };
+    context.oncompositionend = event => {
+      this.endComposition(event.data);
+      insert(event.data, "input.type.compose.start");
+    };
+    dom.editContext = context;
+  }
+  endComposition(data: string) {
+    if (!this.preedit) return;
+    this.preedit.remove();
+    this.preedit = null;
+    this.dom.dispatchEvent(new CompositionEvent("compositionend", { data, bubbles: true }));
+  }
+  destroy() {
+    const context = this.context;
+    if (!context) return;
+    // Detaching can itself fire compositionend with uncommitted text.
+    context.oncompositionstart = context.oncompositionend = context.ontextupdate = context.oncharacterboundsupdate = null;
+    this.context = null;
+    this.dom.editContext = null;
+    this.endComposition("");
+  }
+});
+
+// CodeMirror's own composing flag requires a DOM edit. Include our external
+// preedit so the same shortcut, side draft and folding guards stay in force.
+export class ThoughtRailEditorView extends EditorView {
+  override get composing() { return super.composing || !!this.plugin(selectedTextInput)?.preedit; }
+}
+
+// Fallback for contenteditable hosts without EditContext. Clearing the last
+// letter leaves a deletion even though the IME committed nothing.
 const preserveCompositionSelection = ViewPlugin.fromClass(class {
   start: EditorState | null = null;
   destroy() { this.start = null; }
@@ -102,7 +197,7 @@ const preserveCompositionSelection = ViewPlugin.fromClass(class {
   eventHandlers: {
     compositionstart(_event, view) {
       keepMainSelectionOnly(view);
-      this.start = view.state.selection.main.empty ? null : view.state;
+      this.start = view.state.selection.main.empty || view.plugin(selectedTextInput)?.context ? null : view.state;
     },
     compositionend(event, view) {
       if (event.data !== "") this.start = null;
@@ -182,6 +277,7 @@ export const thoughtRailSelectionPolicy: Extension = [
   selectionPolicyFilter,
   appendRangeByPointer,
   Prec.highest([
+    selectedTextInput,
     preserveCompositionSelection,
     EditorView.domEventHandlers({
       keydown(event, view) {
@@ -200,6 +296,11 @@ export const thoughtRailSelectionPolicy: Extension = [
   // Only the main passage receives input, so only it shows a caret. The focused
   // selector outranks CodeMirror's own rule that shows every cursor.
   EditorView.baseTheme({
+    ".tr-ime-preedit": {
+      position: "absolute", zIndex: "5", pointerEvents: "none", whiteSpace: "pre", maxWidth: "100%", overflow: "hidden",
+      padding: "1px 6px", background: "var(--paper)", border: "1px solid var(--line)",
+      borderRadius: "4px", textDecoration: "underline", lineHeight: "1.4"
+    },
     ".cm-cursor-secondary, &.cm-focused > .cm-scroller > .cm-cursorLayer .cm-cursor-secondary": { display: "none" }
   })
 ];

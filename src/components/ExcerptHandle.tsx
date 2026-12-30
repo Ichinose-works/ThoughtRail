@@ -35,6 +35,8 @@ export function ExcerptHandle({ shortcut }: { shortcut?: string }) {
     const down = (event: PointerEvent) => { if (event.target instanceof Element && event.target.closest(".excerpt-handle")) return; pressed = true; update(); };
     const up = () => { pressed = false; update(); };
     document.addEventListener("selectionchange", update);
+    document.addEventListener("compositionstart", update);
+    document.addEventListener("compositionend", update);
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointerup", up, true);
     window.addEventListener("pointercancel", up, true);
@@ -47,6 +49,8 @@ export function ExcerptHandle({ shortcut }: { shortcut?: string }) {
       cancelAnimationFrame(frame);
       observer?.disconnect();
       document.removeEventListener("selectionchange", update);
+      document.removeEventListener("compositionstart", update);
+      document.removeEventListener("compositionend", update);
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);

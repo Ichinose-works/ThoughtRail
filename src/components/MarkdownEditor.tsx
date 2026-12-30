@@ -15,6 +15,7 @@ import { enableSelectionSearch, externalSearchDocumentUpdate, publishSelectionSe
   registerSelectionSearchEditor, selectionSearchExtension, selectionSearchState,
   type SelectionSearchState } from "../selectionSearch";
 import { thoughtRailEditorSetup } from "../editorSetup";
+import { ThoughtRailEditorView } from "../editorSelectionPolicy";
 import { fileReferenceExtensions } from "../fileReferenceExtensions";
 import { paragraphReferenceExtension } from "../paragraphReferences";
 import { EDITOR_BOLD_STYLE, EDITOR_HEADING_SCALES, editorHeadingStyle } from "../utils/editorTypography";
@@ -462,7 +463,7 @@ export function MarkdownEditor({
       ];
     const state = createEditorStateWithHistory(documentId, value, extensions);
 
-    const view = new EditorView({ state, parent: hostRef.current });
+    const view = new ThoughtRailEditorView({ state, parent: hostRef.current });
     viewRef.current = view;
     const releaseDrop = installResourceDropHandlers(view, () => onImportImageRef.current);
     const unregisterSearch = registerSelectionSearchEditor(documentId, view);
