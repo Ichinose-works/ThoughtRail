@@ -25,7 +25,7 @@ import {
   buildFlowOverviewSegments,
   buildFlowLayoutOverviewSegments,
   closestFlowDocumentIndex,
-  flowOverviewMarkers,
+  firstSearchHitIn,
   flowAnchorFromItems,
   scrollTopForFlowAnchor
 } from "../utils/flow";
@@ -864,7 +864,7 @@ export function FlowView({
                 const rect = event.currentTarget.getBoundingClientRect();
                 const percent = (event.clientY - rect.top) / rect.height * 100;
                 const segment = overviewSegments.find(item => percent >= item.topPercent && percent < item.topPercent + item.heightPercent);
-                const index = segment ? flowOverviewMarkers(segment, documents, searchHitDocumentIdSet).firstSearchHitIndex ?? segment.startIndex : -1;
+                const index = segment ? firstSearchHitIn(segment, documents, searchHitDocumentIdSet) ?? segment.startIndex : -1;
                 pointerTargetRef.current = documents[index]?.id ?? null;
               }}
               onClick={jumpFromOverviewBackground}
@@ -874,27 +874,21 @@ export function FlowView({
                 const active =
                   activeDocumentIndex >= segment.startIndex &&
                   activeDocumentIndex <= segment.endIndex;
-                const markers = flowOverviewMarkers(
-                  segment,
-                  documents,
-                  searchHitDocumentIdSet
-                );
-                const searchHit = markers.firstSearchHitIndex !== null;
+                const firstHit = firstSearchHitIn(segment, documents, searchHitDocumentIdSet), searchHit = firstHit !== null;
                 return (
                   <button
                     type="button"
                     key={segment.key}
-                    className={`overview-rail__segment${active ? " is-active" : ""}${searchHit ? " has-search-hit" : ""}${markers.tagColor ? " has-tag" : ""}`}
+                    className={`overview-rail__segment${active ? " is-active" : ""}${searchHit ? " has-search-hit" : ""}`}
                     aria-label={`定位到 ${segment.title}${searchHit ? "，含搜索命中" : ""}`}
                     title={`${segment.title}${searchHit ? " · 搜索命中" : ""}`}
                     style={{
                       top: `${segment.topPercent}%`,
-                      height: `${segment.heightPercent}%`,
-                      "--overview-tag-color": markers.tagColor ?? undefined
-                    } as React.CSSProperties}
+                      height: `${segment.heightPercent}%`
+                    }}
                     onClick={() => {
                       const id = pointerTargetRef.current; pointerTargetRef.current = null;
-                      jumpToDocument(id ? documents.findIndex(doc => doc.id === id) : markers.firstSearchHitIndex ?? segment.startIndex);
+                      jumpToDocument(id ? documents.findIndex(doc => doc.id === id) : firstHit ?? segment.startIndex);
                     }}
                   />
                 );

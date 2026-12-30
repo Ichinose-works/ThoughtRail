@@ -15,46 +15,16 @@ export interface MeasuredFlowItem {
   end: number;
 }
 
-const TAG_MARKER_COLORS = [
-  "#5f837c",
-  "#6d7894",
-  "#806d99",
-  "#9a765e",
-  "#5d7891",
-  "#8a6f78",
-  "#708459"
-] as const;
-
-export interface FlowOverviewMarkers {
-  tagColor: string | null;
-  firstSearchHitIndex: number | null;
-}
-
-export function tagMarkerColor(tagName: string): string {
-  let hash = 0;
-  for (const character of tagName.normalize("NFKC")) {
-    hash = (Math.imul(hash, 31) + (character.codePointAt(0) ?? 0)) >>> 0;
-  }
-  return TAG_MARKER_COLORS[hash % TAG_MARKER_COLORS.length];
-}
-
-export function flowOverviewMarkers(
+/** The first document of a segment that the search found, or null. */
+export function firstSearchHitIn(
   segment: Pick<FlowOverviewSegment, "startIndex" | "endIndex">,
   documents: readonly ThoughtDocument[],
   searchHitDocumentIds: ReadonlySet<string>
-): FlowOverviewMarkers {
-  let tagColor: string | null = null;
-  let firstSearchHitIndex: number | null = null;
+): number | null {
   for (let index = segment.startIndex; index <= segment.endIndex; index += 1) {
-    const document = documents[index];
-    if (!document) continue;
-    if (!tagColor && document.tags[0]) tagColor = tagMarkerColor(document.tags[0]);
-    if (firstSearchHitIndex === null && searchHitDocumentIds.has(document.id)) {
-      firstSearchHitIndex = index;
-    }
-    if (tagColor && firstSearchHitIndex !== null) break;
+    if (documents[index] && searchHitDocumentIds.has(documents[index].id)) return index;
   }
-  return { tagColor, firstSearchHitIndex };
+  return null;
 }
 
 export function buildFlowOverviewSegments(

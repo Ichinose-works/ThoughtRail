@@ -5418,8 +5418,6 @@ kbd {
   background: var(--editor-background);
 }
 
-.flow-scroll::-webkit-scrollbar-track { background: var(--editor-background); }
-
 /* Every other scroll area: slim, no arrow buttons, grabbable edge to edge. */
 .app-shell :not(.single-view, .flow-scroll)::-webkit-scrollbar { width: 10px; height: 10px; }
 .app-shell :not(.single-view, .flow-scroll)::-webkit-scrollbar-thumb {
@@ -5439,12 +5437,14 @@ kbd {
   border: 4px solid var(--editor-background);
   border-radius: 7px;
 }
-.flow-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--body-muted) 50%, var(--editor-background)); border-color: var(--editor-background); }
 .single-view::-webkit-scrollbar-thumb:hover, .flow-scroll::-webkit-scrollbar-thumb:hover,
 .single-view::-webkit-scrollbar-thumb:active, .flow-scroll::-webkit-scrollbar-thumb:active {
   background: var(--body-muted);
   border-width: 3px;
 }
+/* In a flow it stands beside the overview rail and is often short, so it is drawn as strongly as the rail. */
+.flow-scroll::-webkit-scrollbar-thumb { background: var(--body-muted); border-width: 3px; }
+.flow-scroll::-webkit-scrollbar-thumb:is(:hover, :active) { background: var(--body-color); }
 
 /* No space past the end: the last card only keeps a small margin from the bottom edge. */
 .flow-end-space {
@@ -6241,18 +6241,17 @@ kbd {
   display: grid;
   min-height: 0;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 30px;
 }
 
 .flow-scroll {
   min-height: 0;
-  padding-inline-end: 30px;
   overflow-y: auto;
 }
 
 .flow-canvas {
   position: relative;
-  width: min(980px, calc(100% - 40px));
+  width: min(980px, calc(100% - 46px));
   margin: 0 auto;
 }
 
@@ -6364,81 +6363,72 @@ body.is-document-reordering * {
   font-size: 12px;
 }
 
+/* It stands in a column of its own, right against the scrollbar. */
 .overview-rail {
-  position: absolute;
-  top: 12px;
-  /* Right edge of the centred cards plus a small gap; the cards leave room for it when the window is narrow. */
-  left: calc((100% - 44px) / 2 + min(980px, 100% - 84px) / 2 + 14px);
-  width: 14px;
-  height: calc(100% - 24px);
-  margin: 0;
+  position: relative;
+  width: 18px;
+  height: calc(100% - 26px);
+  margin: 13px 6px;
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 7px;
-  background: transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--body-muted) 12%, var(--editor-background));
   cursor: pointer;
 }
 
 .overview-rail__line {
-  display: none;
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
+  width: 2px;
+  background: color-mix(in srgb, var(--body-muted) 24%, var(--editor-background));
+  pointer-events: none;
 }
 
 .overview-rail__segment {
   position: absolute;
-  left: 5px;
-  width: 4px;
+  left: 4px;
+  width: 10px;
   min-height: 1px;
   padding: 0;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--body-muted) 34%, var(--editor-background));
-  background-clip: padding-box;
+  border-bottom: 1px solid rgb(214 216 222 / 72%);
+  border-radius: 2px;
+  background: #9ca1ad;
   cursor: pointer;
 }
 
-.overview-rail__segment.has-search-hit::before,
-.overview-rail__segment.has-tag::after {
+.overview-rail__segment.has-search-hit::before {
   position: absolute;
   top: 0;
   bottom: 0;
+  left: 0;
   width: 3px;
   min-height: 2px;
+  background: #3f6f9b;
   content: "";
   pointer-events: none;
 }
 
-.overview-rail__segment.has-search-hit::before {
-  left: -4px;
-  background: #3f6f9b;
-}
-
-.overview-rail__segment.has-tag::after {
-  right: -4px;
-  background: var(--overview-tag-color);
-}
-
 .overview-rail__segment:nth-of-type(4n + 1) {
-  background-color: color-mix(in srgb, var(--body-muted) 28%, var(--editor-background));
+  background: #b1b5bf;
 }
 
 .overview-rail__segment:hover,
 .overview-rail__segment.is-active {
   z-index: 1;
-  background-color: color-mix(in srgb, var(--accent) 60%, var(--editor-background));
+  left: 2px;
+  width: 14px;
+  background: var(--accent);
 }
-/* A thin line until the pointer comes near. */
-.overview-rail:hover .overview-rail__segment { left: 3px; width: 8px; }
-.overview-rail:hover .overview-rail__segment:is(:hover, .is-active) { left: 2px; width: 10px; }
-.overview-rail:hover .overview-rail__segment.has-search-hit::before { left: 0; }
-.overview-rail:hover .overview-rail__segment.has-tag::after { right: 0; }
 
 .overview-rail__viewport {
   position: absolute;
   z-index: 2;
-  left: 1px;
-  width: 12px;
+  left: 2px;
+  width: 14px;
   height: 16%;
   border: 0;
   border-radius: 5px;
@@ -6448,11 +6438,10 @@ body.is-document-reordering * {
   pointer-events: none;
 }
 .overview-rail--proportional .overview-rail__segment,
-.overview-rail--proportional .overview-rail__segment::before,
-.overview-rail--proportional .overview-rail__segment::after { min-height: 0; border-bottom: 0; }
+.overview-rail--proportional .overview-rail__segment::before { min-height: 0; border-bottom: 0; }
 .overview-rail--proportional .overview-rail__segment {
   /* Visible boundaries must not add height to subpixel document segments. */
-  box-shadow: inset 0 -1px var(--editor-background);
+  box-shadow: inset 0 -1px rgb(214 216 222 / 72%);
 }
 
 .flow-statusbar {
@@ -6942,11 +6931,6 @@ body.is-document-reordering * {
 .palette__group { padding: 10px 12px 4px; color: var(--text-secondary); font-size: 12px; }
 .palette__group:empty { height: 1px; margin: 6px 12px; padding: 0; background: var(--border); }
 .palette__list > .palette__group:first-child { padding-top: 4px; }
-
-/* The overview already shows where the reader is; the scrollbar waits for the pointer. */
-.flow-scroll::-webkit-scrollbar-thumb { background: transparent; }
-.flow-scroll::-webkit-scrollbar-thumb:is(:hover, :active),
-.flow-stage:has(> .overview-rail:hover) .flow-scroll::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--body-muted) 50%, var(--editor-background)); }
 
 /* Settings few people touch, one fold away. */
 .settings-more { display: grid; }
