@@ -15,13 +15,15 @@ const { chromium } = require(process.env.THOUGHTRAIL_PLAYWRIGHT_MODULE || 'playw
 if (process.argv[2] === '--check-module') process.exit(0);
 
 const [run, localData, roamingData, mode] = process.argv.slice(2);
-const identifier = mode === 'privacy' ? 'com.thoughtrail.development.reusabletests.privacy' : 'com.thoughtrail.development.reusabletests';
-const name = mode === 'privacy' ? '跨窗封存合成库' : '搜索与改名合成库';
-const root = fileURLToPath(new URL(mode === 'privacy' ? '../.local/m29-private-native/' : '../.local/reusable-tests/', import.meta.url));
+// Suites with a profile of their own can run beside the others.
+const [suffix, name, directory] = { privacy: ['.privacy', '跨窗封存合成库', 'm29-private-native'],
+  passages: ['.passages', '收段落合成库', 'passages-native'] }[mode] ?? ['', '搜索与改名合成库', 'reusable-tests'];
+const identifier = 'com.thoughtrail.development.reusabletests' + suffix;
+const root = fileURLToPath(new URL(`../.local/${directory}/`, import.meta.url));
 const runs = path.join(root, 'runs');
 const runIdPattern = /^\d{8}-\d{6}-[0-9a-f]{8}$/;
 const normalize = value => path.resolve(value.replace(/^\\\\\?\\/, '')).toLowerCase();
-assert.ok(run && localData && roamingData && ['manual', 'check', 'privacy'].includes(mode), 'Use scripts/test-reusable-native.ps1');
+assert.ok(run && localData && roamingData && ['manual', 'check', 'privacy', 'passages'].includes(mode), 'Use scripts/test-reusable-native.ps1');
 assert.equal(normalize(path.dirname(run)), normalize(runs));
 assert.match(path.basename(run), runIdPattern);
 assert.equal(normalize(await realpath(run)), normalize(run), 'The evidence path is redirected');
@@ -560,6 +562,144 @@ async function renameSidebar(page, controls, fixtureFolder) {
   return { checks, expectedNames };
 }
 
+/** Passages of a manuscript set aside in its side draft, over the real library and a restart. */
+async function setPassagesAside(page) {
+  const [opening, aside, after, last] = ['开场写到渡口。', '夜班船的旧事先放一放。', '雨停以后他们上岸。', '结尾再说。'];
+  const sample = { title: '收段落练习', body: [opening, aside, after, last].join('\n\n') };
+  const { id } = await invoke(page, 'create_document', { input: { body: sample.body, folderId: 'inbox' } });
+  await invoke(page, 'apply_manual_title', { input: { documentId: id, title: sample.title } });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const stored = async target => (await invoke(target, 'list_documents')).find(document => document.id === id);
+  const until = async (target, check) => {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const document = await stored(target);
+      if (check(document)) return document;
+      await delay(100);
+    }
+    assert.fail(JSON.stringify(await stored(target)));
+  };
+  const at = target => {
+    const text = target.getByRole('textbox', { name: sample.title + ' 正文', exact: true });
+    return { text, side: target.locator('.side-draft-content .cm-content'),
+      // Lines the writer can see, without the marks between them.
+      lines: () => text.evaluate(el => [...el.querySelectorAll('.cm-line')].map(line => line.textContent)),
+      pick: async words => { await text.locator('.cm-line', { hasText: words }).click({ clickCount: 3 }); } };
+  };
+  const open = async target => {
+    await target.getByRole('region', { name: '想法库文件树' }).locator(`[data-reorder-id="${id}"] .document-row__main`).click();
+    await at(target).text.waitFor();
+    if (!(await target.locator('.side-draft-panel').isVisible())) await target.keyboard.press('Control+Shift+\\');
+    await target.locator('.side-draft-panel').waitFor();
+  };
+  await open(page);
+  let { text, side, lines, pick } = at(page);
+  const checks = {};
+  await pick(aside);
+  await page.keyboard.press('Control+Alt+j');
+  await side.getByText(aside).waitFor();
+  assert.deepEqual(await lines(), [opening, '', after, '', last]);
+  let document = await until(page, item => item.passages?.length === 1);
+  assert.equal(document.body, sample.body, 'the manuscript itself is unchanged');
+  assert.match(await page.locator('.single-view .document-statistics-trigger').first().innerText(), /^21 字，另有 11 字在侧稿$/);
+  await screenshot(page, 'passage-set-aside');
+  // An earlier passage taken later comes first, as in the manuscript.
+  await pick(opening);
+  await page.locator('.excerpt-handle').getByRole('button', { name: /^收进/ }).click();
+  await side.getByText(opening).waitFor();
+  assert.ok((await side.innerText()).indexOf(opening) < (await side.innerText()).indexOf(aside));
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(words => !document.querySelector('.side-draft-content .cm-content').textContent.includes(words), opening);
+  assert.deepEqual(await lines(), [opening, '', after, '', last]);
+
+  // One text: an edit in the side draft is stored where the passage stands.
+  await side.getByText(aside).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('（改过）');
+  let edited = aside + '（改过）';
+  await until(page, item => item.body === sample.body.replace(aside, edited) && item.passages.length === 1);
+  checks.sideEditStored = true;
+
+  // Clearing the whole manuscript leaves the passage alone, and so does moving a line past it.
+  await text.locator('.cm-line', { hasText: after }).click();
+  await page.keyboard.press('Alt+ArrowUp');
+  await page.keyboard.press('Alt+ArrowUp');
+  assert.deepEqual(await lines(), [after, opening, '', '', last]);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('只剩这一句。');
+  assert.deepEqual((await lines()).filter(Boolean), ['只剩这一句。']);
+  document = await until(page, item => item.body.includes('只剩这一句。'));
+  assert.equal(document.body.split(edited).length, 2);
+  await side.getByText(edited).waitFor();
+  checks.untouchedByEdits = document.body;
+  await page.getByRole('button', { name: '侧稿更多', exact: true }).click();
+  await page.getByRole('menuitemcheckbox', { name: '在正文里显示收起的段落' }).click();
+  await text.locator('.tr-passage-shown', { hasText: edited }).waitFor();
+  await screenshot(page, 'passage-shown-faintly');
+  await page.getByRole('button', { name: '侧稿更多', exact: true }).click();
+  await page.getByRole('menuitemcheckbox', { name: '在正文里显示收起的段落' }).click();
+  await text.locator('.tr-passage-shown').waitFor({ state: 'detached' });
+
+  // A second window hides the same passage, and what it changes in the side draft arrives here.
+  const waiting = page.context().waitForEvent('page');
+  await invoke(page, 'open_workspace_window', { input: { initialDocumentId: id, newDocument: false, width: 1250, height: 750 } });
+  const peer = await waiting;
+  peer.setDefaultTimeout(9000);
+  peer.on('pageerror', error => evidence.pageErrors.push(error.message));
+  await at(peer).text.waitFor();
+  assert.deepEqual((await at(peer).lines()).filter(Boolean), ['只剩这一句。']);
+  if (!(await peer.locator('.side-draft-panel').isVisible())) await peer.keyboard.press('Control+Shift+\\');
+  await at(peer).side.getByText(edited).click();
+  await peer.keyboard.press('End');
+  await peer.keyboard.type('另一窗补写');
+  await until(page, item => item.body.includes(edited + '另一窗补写') && item.passages.length === 1);
+  await side.getByText(edited + '另一窗补写').waitFor();
+  assert.deepEqual((await lines()).filter(Boolean), ['只剩这一句。']);
+  // Giving it back there shows it here; undoing that there hides it here again.
+  await peer.locator('.side-draft-content .tr-passage-rule').hover();
+  await peer.getByRole('button', { name: '放回正文' }).click();
+  await text.getByText(edited + '另一窗补写').waitFor();
+  await at(peer).text.click();
+  await peer.keyboard.press('Control+z');
+  await text.getByText(edited + '另一窗补写').waitFor({ state: 'detached' });
+  await side.getByText(edited + '另一窗补写').waitFor();
+  await delay(1200); // Autosave has caught up; the app's own close button is outside the page.
+  await invoke(peer, 'commit_window_close', { groupId: null });
+  await peer.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|destroy', { label: window.__TAURI_INTERNALS__.metadata.currentWindow.label })).catch(() => {});
+  for (let attempt = 0; attempt < 50 && !peer.isClosed(); attempt++) await delay(100);
+  assert.ok(peer.isClosed());
+  edited += '另一窗补写';
+  checks.secondWindow = true;
+
+  // The flow hides it as well, and leaves it out of its count.
+  await page.getByRole('switch', { name: '一图流' }).click();
+  const card = page.locator('.flow-scroll .cm-content[aria-label="' + sample.title + ' 正文"]');
+  await card.waitFor();
+  assert.ok(!(await card.innerText()).includes(edited));
+  await screenshot(page, 'passage-in-flow');
+  await page.getByRole('switch', { name: '一图流' }).click();
+  await text.waitFor();
+
+  await closeApp();
+  const reopened = await start('passages-reopen', ['--library-path', vault, '--mode=single', '--sidebar=show']);
+  await reopened.locator('.app-shell').waitFor();
+  await bind(reopened);
+  await open(reopened);
+  ({ text, side, lines, pick } = at(reopened));
+  await side.getByText(edited).waitFor();
+  assert.deepEqual((await lines()).filter(Boolean), ['只剩这一句。']);
+  await screenshot(reopened, 'passage-after-reopen');
+  checks.reopened = true;
+  const rule = reopened.locator('.side-draft-content .tr-passage-rule');
+  await rule.hover();
+  await rule.getByRole('button', { name: '放回正文' }).click();
+  document = await until(reopened, item => !item.passages);
+  await text.getByText(edited).waitFor();
+  assert.deepEqual((await lines()).filter(Boolean).sort(), ['只剩这一句。', edited].sort(), 'back on a line of its own');
+  await screenshot(reopened, 'passage-given-back');
+  evidence.checks.passages = { ...checks, body: document.body };
+  return reopened;
+}
+
 let stage = '准备独立运行目录';
 try {
   await save('fixture.json', fixture);
@@ -663,6 +803,15 @@ try {
     console.log('READY: 窗口已打开《雨棚提案》。在「未整理」用「仅正文」搜索「四米灯带」。');
     process.exit(0);
   }
+  if (mode === 'passages') {
+    stage = '段落收进侧稿、改写、重开与放回';
+    await setPassagesAside(page);
+    assert.deepEqual(evidence.pageErrors, []);
+    await closeApp();
+    await save('result.json', { status: 'passed', ...evidence });
+    console.log('PASS', stage);
+    process.exit(0);
+  }
   stage = '长文首尾命中与普通阅读位置';
   evidence.checks.longSearch = await searchLong(page, controls);
   console.log('PASS', stage);
@@ -696,6 +845,10 @@ try {
   console.log('PASS', stage);
   stage = '清空全库搜索后恢复侧栏滚动';
   await checkSearchScroll(reopened, ui(reopened), scrollFolder);
+  assert.deepEqual(evidence.pageErrors, []);
+  console.log('PASS', stage);
+  stage = '段落收进侧稿、改写、重开与放回';
+  await setPassagesAside(reopened);
   assert.deepEqual(evidence.pageErrors, []);
   await closeApp();
   console.log('PASS', stage);

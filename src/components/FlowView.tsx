@@ -31,6 +31,7 @@ import {
 } from "../utils/flow";
 import type { DropPlacement } from "../utils/sorting";
 import { calculateTextStatistics } from "../utils/textStatistics";
+import { passagesShown, visibleBody } from "../services/passages";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { focusBodyBlankArea } from "../utils/editorFocus";
 import { SaveStatusIndicator } from "./SaveStatusIndicator";
@@ -255,7 +256,7 @@ export function FlowView({
     paddingStart: cardMargin + headHeight,
     scrollPaddingStart: cardMargin,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (index) => estimateFlowLayoutHeight(documents[index].body, assetsById, textGeometry.current),
+    estimateSize: (index) => estimateFlowLayoutHeight(visibleBody(documents[index]), assetsById, textGeometry.current),
     overscan: 4,
     measureElement: element => {
       const editor = element.querySelector<HTMLElement>(".cm-editor");
@@ -265,11 +266,11 @@ export function FlowView({
       // The React ref fires before the editor's mount effect. An empty shell is
       // not a newly measured document and must not replace the cached height.
       if (!view) return measuredCards.current.get(doc.id)?.height ??
-        estimateFlowLayoutHeight(doc.body, assetsById, textGeometry.current);
+        estimateFlowLayoutHeight(visibleBody(doc), assetsById, textGeometry.current);
       const style = getComputedStyle(view.contentDOM);
       const folds: number[] = [];
       foldedRanges(view.state).between(0, view.state.doc.length, (from, to) => { folds.push(from, to); });
-      const signature = JSON.stringify([doc.body, element.clientWidth, style.fontFamily, style.fontSize,
+      const signature = JSON.stringify([visibleBody(doc), passagesShown(), element.clientWidth, style.fontFamily, style.fontSize,
         style.lineHeight, style.letterSpacing, folds, textGeometry.current.imageHeightLimit,
         parseThoughtRailImageReferences(doc.body).map(image => {
           const asset = assetsById.get(image.assetId); return asset ? [asset.sha256, knownImageDimensions(asset)] : image.assetId;
@@ -322,11 +323,11 @@ export function FlowView({
     const nextCache = new Map<string, { body: string; count: number }>();
     const counts = new Map<string, number>();
     for (const document of documents) {
-      const cached = wordCountCacheRef.current.get(document.id);
-      const count = cached?.body === document.body
+      const cached = wordCountCacheRef.current.get(document.id), body = visibleBody(document);
+      const count = cached?.body === body
         ? cached.count
-        : calculateTextStatistics(document.body).nonWhitespaceGraphemes;
-      nextCache.set(document.id, { body: document.body, count });
+        : calculateTextStatistics(body).nonWhitespaceGraphemes;
+      nextCache.set(document.id, { body, count });
       counts.set(document.id, count);
     }
     wordCountCacheRef.current = nextCache;

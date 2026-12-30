@@ -24,6 +24,19 @@ fn default_convert_extensions() -> bool {
     true
 }
 
+#[derive(Clone, Copy)]
+struct MarkdownOptions {
+    convert_extensions: bool,
+    /// Passages set aside in side drafts are left out unless asked for.
+    include_set_aside: bool,
+}
+
+impl From<bool> for MarkdownOptions {
+    fn from(convert_extensions: bool) -> Self {
+        Self { convert_extensions, include_set_aside: false }
+    }
+}
+
 const MAX_IMPORT_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(Debug, Serialize)]
@@ -145,6 +158,8 @@ pub struct DocxImportReport {
 pub struct ExportMarkdownInput {
     #[serde(default = "default_convert_extensions")]
     convert_extensions: bool,
+    #[serde(default)]
+    include_set_aside: bool,
     document_id: String,
 }
 
@@ -166,6 +181,8 @@ pub struct ExportMarkdownReport {
 pub struct ExportMarkdownBatchInput {
     #[serde(default = "default_convert_extensions")]
     convert_extensions: bool,
+    #[serde(default)]
+    include_set_aside: bool,
     document_ids: Vec<String>,
 }
 
@@ -195,6 +212,8 @@ pub struct ExportMarkdownBatchReport {
 pub struct ExportMarkdownScopeInput {
     #[serde(default = "default_convert_extensions")]
     convert_extensions: bool,
+    #[serde(default)]
+    include_set_aside: bool,
     kind: String,
     id: Option<String>,
 }
@@ -1526,21 +1545,25 @@ fn export_document_with_options_at(
     vault_path: &Path,
     document_id: &str,
     target: &Path,
-    convert_extensions: bool,
+    options: impl Into<MarkdownOptions>,
 ) -> Result<ExportWriteResult, String> {
-    write_markdown(vault_path, document_id, target, convert_extensions, ExportAccess::Public)
+    write_markdown(vault_path, document_id, target, options.into(), ExportAccess::Public)
 }
 
 fn write_markdown(
     vault_path: &Path,
     document_id: &str,
     target: &Path,
-    convert_extensions: bool,
+    options: MarkdownOptions,
     access: ExportAccess,
 ) -> Result<ExportWriteResult, String> {
     let resource_gate = crate::resource_maintenance::gate(vault_path)?;
     let _resources = resource_gate.read().map_err(|_| "资源正在维护，无法导出")?;
-    let (_, body, created_at, modified_at) = export_source(vault_path, document_id, access)?;
+    let (_, mut body, created_at, modified_at) = export_source(vault_path, document_id, access)?;
+    if !options.include_set_aside {
+        let connection = open_database(vault_path)?;
+        body = crate::storage::side_drafts::passages::visible(&connection, document_id, body)?;
+    }
     let mut references = parse_asset_markdown_references(&body);
     let file_references = crate::file_snapshot::references(&body);
     let mut prepared_assets: Vec<(String, String, PathBuf, String)> = Vec::new();
@@ -1665,7 +1688,7 @@ fn write_markdown(
     // Excerpts are plain text. The quoted source's attachments do not belong to this export.
     let connection = open_database(vault_path)?;
     exported_body = crate::paragraph_refs::expand_for_output(&connection, &exported_body)?;
-    let compatibility_notes = if convert_extensions {
+    let compatibility_notes = if options.convert_extensions {
         let (converted, notes) = crate::markdown_compat::convert(&exported_body);
         exported_body = converted;
         notes
@@ -2081,7 +2104,7 @@ fn collect_failed_scope_documents(
 struct ScopeExportContext<'a> {
     vault_path: &'a Path,
     root_directory: &'a Path,
-    convert_extensions: bool,
+    options: MarkdownOptions,
 }
 
 fn export_scope_node_contents(
@@ -2095,7 +2118,7 @@ fn export_scope_node_contents(
     let ScopeExportContext {
         vault_path,
         root_directory,
-        convert_extensions,
+        options,
     } = *context;
     let mut used_names = HashSet::new();
     for document_id in &node.document_ids {
@@ -2114,7 +2137,7 @@ fn export_scope_node_contents(
             }
         };
         let target = unique_batch_export_target(directory, &title, &mut used_names);
-        match export_document_with_options_at(vault_path, document_id, &target, convert_extensions)
+        match export_document_with_options_at(vault_path, document_id, &target, options)
         {
             Ok(result) => items.push(ExportMarkdownScopeItem {
                 document_id: document_id.clone(),
@@ -2224,7 +2247,10 @@ fn export_markdown_scope_at(
         &ScopeExportContext {
             vault_path,
             root_directory: &root_directory,
-            convert_extensions: input.convert_extensions,
+            options: MarkdownOptions {
+                convert_extensions: input.convert_extensions,
+                include_set_aside: input.include_set_aside,
+            },
         },
         &root_directory,
         &root_node,
@@ -2275,8 +2301,9 @@ fn export_documents_with_options_at(
     vault_path: &Path,
     document_ids: &[String],
     directory: &Path,
-    convert_extensions: bool,
+    options: impl Into<MarkdownOptions>,
 ) -> Result<ExportMarkdownBatchReport, String> {
+    let options = options.into();
     if document_ids.is_empty() {
         return Err("至少需要选择一篇文档".to_string());
     }
@@ -2307,7 +2334,7 @@ fn export_documents_with_options_at(
             }
         };
         let target = unique_batch_export_target(directory, &title, &mut used_names);
-        match export_document_with_options_at(vault_path, document_id, &target, convert_extensions)
+        match export_document_with_options_at(vault_path, document_id, &target, options)
         {
             Ok(result) => items.push(ExportMarkdownBatchItem {
                 document_id: document_id.clone(),
@@ -2365,7 +2392,8 @@ pub async fn export_private_document_markdown(
 ) -> Result<ExportMarkdownReport, String> {
     let vault_path = crate::privacy::check_session(&window, &token)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let input = ExportMarkdownInput { document_id, convert_extensions: true };
+        // The private panel has no side drafts and shows the whole text, so that is what it exports.
+        let input = ExportMarkdownInput { document_id, convert_extensions: true, include_set_aside: true };
         markdown_save_dialog(&window, &vault_path, &input, Some(&token))
     })
     .await
@@ -2411,7 +2439,10 @@ fn markdown_save_dialog(
         vault_path,
         &input.document_id,
         &target,
-        input.convert_extensions,
+        MarkdownOptions {
+            convert_extensions: input.convert_extensions,
+            include_set_aside: input.include_set_aside,
+        },
         access,
     )?;
     if let Some(token) = private_token {
@@ -2457,7 +2488,10 @@ pub async fn export_documents_markdown(
             &vault_path,
             &input.document_ids,
             &directory,
-            input.convert_extensions,
+            MarkdownOptions {
+                convert_extensions: input.convert_extensions,
+                include_set_aside: input.include_set_aside,
+            },
         )
     })
     .await
@@ -3221,7 +3255,7 @@ mod tests {
 
         for (kind, id) in [("library",None), ("folder",Some("inbox")), ("aggregate",None), ("tag",Some("共同标签"))] {
             let report = export_markdown_scope_at(&vault, &ExportMarkdownScopeInput {
-                kind:kind.into(), id:id.map(str::to_string), convert_extensions:true,
+                kind:kind.into(), id:id.map(str::to_string), convert_extensions:true, include_set_aside:false,
             }, &root.path().join(kind)).unwrap();
             assert_eq!(report.exported_count, 1, "{kind}");
             assert_eq!(report.items[0].document_id, visible);
@@ -3232,12 +3266,12 @@ mod tests {
             assert!(!receipt.contains(&hidden) && !receipt.contains("仅私密"));
         }
         let target = root.path().join("明确另存.md");
-        let written = write_markdown(&vault, &hidden, &target, true, ExportAccess::PrivatePanel).unwrap();
+        let written = write_markdown(&vault, &hidden, &target, true.into(), ExportAccess::PrivatePanel).unwrap();
         assert_eq!(written.asset_count, 1);
         let file = fs::read_dir(written.asset_directory.unwrap()).unwrap().next().unwrap().unwrap();
         assert!(file.file_name().to_string_lossy().ends_with("仅私密文件名.txt"));
         assert_eq!(fs::read_to_string(file.path()).unwrap(), "仅私密文件内容");
-        assert!(write_markdown(&vault, &visible, &target, true, ExportAccess::PrivatePanel).is_err());
+        assert!(write_markdown(&vault, &visible, &target, true.into(), ExportAccess::PrivatePanel).is_err());
         let incoming = write_source(root.path(), "来自用户的已有文字.md", hidden_body.as_bytes());
         assert_eq!(import_text_paths_at(&vault, &[incoming], &inbox_input(false)).unwrap().imported_count, 1);
     }
@@ -3296,6 +3330,7 @@ mod tests {
             &vault,
             &ExportMarkdownScopeInput {
                 convert_extensions: false,
+                include_set_aside: false,
                 kind: "folder".to_string(),
                 id: Some(parent_id.clone()),
             },
@@ -3313,6 +3348,7 @@ mod tests {
         let library_parent = root.join("library-export");
         let input = ExportMarkdownScopeInput {
             convert_extensions: false,
+            include_set_aside: false,
             kind: "library".to_string(),
             id: None,
         };
@@ -3406,6 +3442,7 @@ mod tests {
             &vault,
             &ExportMarkdownScopeInput {
                 convert_extensions: false,
+                include_set_aside: false,
                 kind: "aggregate".to_string(),
                 id: None,
             },
@@ -3425,6 +3462,7 @@ mod tests {
             &vault,
             &ExportMarkdownScopeInput {
                 convert_extensions: false,
+                include_set_aside: false,
                 kind: "tag".to_string(),
                 id: Some("列车".to_string()),
             },
@@ -3517,6 +3555,7 @@ mod tests {
             &vault,
             &ExportMarkdownScopeInput {
                 convert_extensions: false,
+                include_set_aside: false,
                 kind: "library".into(),
                 id: None,
             },
@@ -3642,6 +3681,7 @@ mod tests {
                     &vault,
                     &ExportMarkdownScopeInput {
                         convert_extensions: enabled,
+                        include_set_aside: false,
                         kind: kind.to_string(),
                         id: (kind == "folder").then(|| "inbox".to_string()),
                     },
@@ -3716,5 +3756,27 @@ mod tests {
         assert!(error.contains("不在资源库"));
         assert!(!target.exists());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn exports_leave_out_passages_set_aside_unless_they_are_asked_for() {
+        let directory = tempfile::tempdir().unwrap();
+        let vault = directory.path().join("vault");
+        let doc = crate::storage::create_document_at(&vault, "甲段\n\n乙段\n\n丙段").unwrap();
+        let db = open_database(&vault).unwrap();
+        db.execute_batch(&format!(
+            "INSERT INTO side_drafts(id,document_id,name,body,ordinal,created_at,updated_at) VALUES('s','{0}','一稿','',1,0,0);
+             INSERT INTO side_passages(id,document_id,side_id,start_at,end_at,tail,text) VALUES('p','{0}','s',4,6,2,'乙段')",
+            doc.id
+        ))
+        .unwrap();
+        let target = directory.path().join("稿.md");
+        let export = |include_set_aside| {
+            let options = MarkdownOptions { convert_extensions: false, include_set_aside };
+            export_document_with_options_at(&vault, &doc.id, &target, options).unwrap();
+            fs::read_to_string(&target).unwrap()
+        };
+        assert_eq!(export(false), "甲段\n\n丙段");
+        assert_eq!(export(true), "甲段\n\n乙段\n\n丙段");
     }
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { recordDocumentSync } from "../services/diagnostics";
 import { performVaultFolderAction, undoVaultFolderAction, type FolderActionInput, type FolderActionUndo } from "../services/folderActions";
 import { isRecoverableSyncError, probeVaultSync } from "../services/syncRecovery";
+import { distrustPassages } from "../services/passages";
 import { documentModifiedLabel } from "../utils/documentTime";
 import { mergeVaultAggregateFolders, undoVaultAggregateMerge, type MergeAggregateInput, type UndoAggregateMergeInput } from "../services/aggregateMerge";
 import {
@@ -1037,6 +1038,7 @@ export function useVaultDocuments({
 
       return saveCoordinatorRef.current.run(documentId, async () => {
         try {
+          distrustPassages(documentId);
           const stored = (await listVaultDocuments()).find(
             (document) => document.id === documentId
           );
@@ -2135,6 +2137,8 @@ export function useVaultDocuments({
     loadError,
     createDraft,
     updateBody,
+    readBody: useCallback((id: string) => bodiesRef.current.get(id), []),
+    syncChangedDocument,
     recoveryBodies: () => [...dirtyBodyIdsRef.current].flatMap(id => {
       const document = documentsRef.current.find(item => item.id === id);
       const body = bodiesRef.current.get(id);

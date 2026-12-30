@@ -39,6 +39,9 @@ export interface EditorDisplayPreferences {
   highlightMatchingSelection?: boolean;
   autoCompletion?: boolean;
   convertMarkdownExtensions?: boolean;
+  /** Manuscripts show the passages set aside in side drafts, faintly. */
+  showSetAside?: boolean;
+  exportSetAside?: boolean;
   wordCountVisible?: boolean;
   flowOverviewMode?: FlowOverviewMode;
   fontScale: number;
@@ -132,6 +135,8 @@ export const DEFAULT_EDITOR_DISPLAY_PREFERENCES: Readonly<EditorDisplayPreferenc
   highlightMatchingSelection: false,
   autoCompletion: true,
   convertMarkdownExtensions: true,
+  showSetAside: false,
+  exportSetAside: false,
   wordCountVisible: true,
   flowOverviewMode: "compressed",
   fontScale: 1,
@@ -236,6 +241,8 @@ export function parseEditorDisplayPreferences(raw: string | null): EditorDisplay
       highlightMatchingSelection: typeof candidate.highlightMatchingSelection === "boolean" ? candidate.highlightMatchingSelection : false,
       autoCompletion: candidate.autoCompletion !== false,
       convertMarkdownExtensions: candidate.convertMarkdownExtensions !== false,
+      showSetAside: candidate.showSetAside === true,
+      exportSetAside: candidate.exportSetAside === true,
       fontScale: validFontScale(candidate.fontScale)
         ? candidate.fontScale
         : DEFAULT_EDITOR_DISPLAY_PREFERENCES.fontScale,

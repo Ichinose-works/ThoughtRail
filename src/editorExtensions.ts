@@ -50,6 +50,7 @@ import { bindResourceSourceClick } from "./resourceSourceClick";
 import { resourceSourceVisible, resourceSelectionLayoutChanged } from "./resourceSourceSelection";
 import { bindResourceObject } from "./resourceObject";
 import { applyLinePrefix } from "./linePrefixExtensions";
+import { onShownText } from "./passageExtensions";
 
 const ordinaryMarkdownParser = markdown({
   extensions: {
@@ -454,9 +455,7 @@ export const toggleThoughtRailStrike: Command = ({ state, dispatch }) => {
 
 const moveThoughtRailLine = (direction: -1 | 1): Command => (view) => {
   if (view.composing || view.compositionStarted) return false;
-  (direction < 0 ? moveLineUp : moveLineDown)({
-    state: view.state,
-    dispatch: transaction => {
+  (direction < 0 ? moveLineUp : moveLineDown)(onShownText(view.state, transaction => {
       const range = transaction.newSelection.main;
       const footer = view.dom?.closest(".single-view")?.querySelector(".statusbar");
       // Scroll the whole selection, using the moving edge for an oversized range.
@@ -470,8 +469,7 @@ const moveThoughtRailLine = (direction: -1 | 1): Command => (view) => {
       userEvent: "move.line",
       annotations: isolateHistory.of("full")
       });
-    }
-  });
+  }));
   // At the boundary, consume the key so a fallback cannot move the cursor.
   return true;
 };

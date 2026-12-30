@@ -579,6 +579,7 @@ pub(crate) fn execute(root: &Path, request: Request) -> Result<Value, String> {
         for row in rows {
             let (id, title, body) = row.map_err(|e| e.to_string())?;
             let title = crate::paragraph_refs::redact_for_external(&tx, &title)?;
+            let body = crate::storage::side_drafts::passages::visible(&tx, &id, body)?;
             let body = crate::paragraph_refs::redact_for_external(&tx, &body)?;
             documents.push(json!({ "id": id, "title": title, "body": body }));
         }

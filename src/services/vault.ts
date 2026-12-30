@@ -129,9 +129,12 @@ export interface StoredDocumentDto {
   sequence: number;
   treeRank: number;
   viewState: DocumentViewState;
+  /** Passages of the body that are set aside in side drafts; none when absent. */
+  passages?: Passage[];
 }
 
 interface SaveReceipt {
+  passages?: Passage[];
   visibilityChanged?: boolean;
   id: string;
   updatedAt: number;
@@ -146,6 +149,7 @@ interface AiOrganizationPreparationDto {
 interface ClaimedAiJobDto {
   libraryId: string;
   sideBody?: string;
+  sidePassages?: { from: number; to: number }[];
   job: AiJob;
   document: StoredDocumentDto;
 }
@@ -161,6 +165,7 @@ interface StoredFolderDto {
   updatedAt: number;
 }
 
+import { passagesOf, rememberPassages, type Passage } from "./passages";
 import { clearImageDimensions, rememberImageDimensions } from "../utils/imageDimensions";
 
 const imagePreviewUrlPromises = new Map<string, Promise<string>>();
@@ -183,7 +188,8 @@ export function isTauriRuntime(): boolean {
   return "__TAURI_INTERNALS__" in window;
 }
 
-export function toThoughtDocument(document: StoredDocumentDto): ThoughtDocument {
+export function toThoughtDocument({ passages, ...document }: StoredDocumentDto): ThoughtDocument {
+  rememberPassages(document.id, document.body, passages, document.updatedAt);
   return {
     ...document,
     updatedLabel: documentModifiedLabel(document.updatedAt)
@@ -626,9 +632,12 @@ export async function saveVaultDocument(
   expectedBody: string,
   force = false
 ): Promise<SaveReceipt> {
-  return invoke<SaveReceipt>("save_document_checked", {
-    input: { id, body, expectedBody, force }
+  const passages = passagesOf(id, body);
+  const receipt = await invoke<SaveReceipt>("save_document_checked", {
+    input: { id, body, expectedBody, force, ...passages.length ? { passages: passages.map(({ id, from, to }) => ({ id, from, to })) } : {} }
   });
+  if (receipt.passages) rememberPassages(id, body, receipt.passages, receipt.updatedAt);
+  return receipt;
 }
 
 export async function replaceVaultDocumentsAtomically(
@@ -940,26 +949,26 @@ export async function importDocxFiles(
 }
 
 export async function exportDocumentMarkdown(
-  documentId: string, convertExtensions = true
+  documentId: string, convertExtensions = true, includeSetAside = false
 ): Promise<ExportMarkdownReport> {
   return invoke<ExportMarkdownReport>("export_document_markdown", {
-    input: { documentId, convertExtensions }
+    input: { documentId, convertExtensions, includeSetAside }
   });
 }
 
 export async function exportDocumentsMarkdown(
-  documentIds: string[], convertExtensions = true
+  documentIds: string[], convertExtensions = true, includeSetAside = false
 ): Promise<ExportMarkdownBatchReport> {
   return invoke<ExportMarkdownBatchReport>("export_documents_markdown", {
-    input: { documentIds, convertExtensions }
+    input: { documentIds, convertExtensions, includeSetAside }
   });
 }
 
 export async function exportMarkdownScope(
-  scope: MarkdownExportScope, convertExtensions = true
+  scope: MarkdownExportScope, convertExtensions = true, includeSetAside = false
 ): Promise<ExportMarkdownScopeReport> {
   return invoke<ExportMarkdownScopeReport>("export_markdown_scope", {
-    input: { kind: scope.kind, id: "id" in scope ? scope.id : undefined, convertExtensions }
+    input: { kind: scope.kind, id: "id" in scope ? scope.id : undefined, convertExtensions, includeSetAside }
   });
 }
 

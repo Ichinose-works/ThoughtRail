@@ -23,7 +23,7 @@ interface AppSettingsDialogProps {
   /** Editing preferences, shown among the writing ones. */
   writing?: ReactNode;
   writingMore?: ReactNode;
-  onPreferenceToggle?: (key: "collapseOnLocate" | "newWindowSidebarHidden" | "createOutsideResolved" | "flowTabsEnabled" | "autoDraftTitles" | "showDraftTitles") => void;
+  onPreferenceToggle?: (key: "collapseOnLocate" | "newWindowSidebarHidden" | "createOutsideResolved" | "flowTabsEnabled" | "autoDraftTitles" | "showDraftTitles" | "exportSetAside") => void;
   warningNotices?: ReactNode;
   activeSection: AppSettingsSection | null;
   editorPreferences: EditorDisplayPreferences;
@@ -362,6 +362,8 @@ export function AppSettingsDialog({
                     <SettingsGroup title="导出">
                       <ToggleRow label="转换为通用 Markdown" checked={editorPreferences.convertMarkdownExtensions !== false}
                         tip="下划线、绿色注释、分隔线和折叠块改写成其他软件能识别的写法；只影响导出的副本" onToggle={onToggleMarkdownConversion} />
+                      <ToggleRow label="包含收在侧稿里的段落" checked={!!editorPreferences.exportSetAside}
+                        tip="正文里隐藏的段落默认不导出" onToggle={() => onPreferenceToggle?.("exportSetAside")} />
                     </SettingsGroup>
                   </details>
                 </div>

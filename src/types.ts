@@ -837,6 +837,8 @@ export interface DeleteAiQueueHistoryReceipt {
 export interface ClaimedAiJob {
   libraryId: string;
   sideBody?: string;
+  /** Where `sideBody` shows passages of the manuscript. */
+  sidePassages?: { from: number; to: number }[];
   job: AiJob;
   document: ThoughtDocument;
 }

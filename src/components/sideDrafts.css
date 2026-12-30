@@ -55,3 +55,31 @@
 .side-draft-delete::backdrop { background: rgb(23 26 36 / 46%); }
 
 .side-draft-live { display: contents; }
+
+/* A passage of the manuscript shown in the side draft. The rule above it leads back to its place. */
+.side-draft-panel .cm-line.tr-passage { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 45%, transparent); padding-left: 12px; }
+.tr-passage-rule { position: relative; display: flex; align-items: center; justify-content: flex-end; height: 26px; user-select: none; }
+.tr-passage-rule button {
+  z-index: 1; flex: none; padding: 2px 6px; border: 0; background: var(--editor-background); color: var(--text-secondary);
+  font: 12px/1.5 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; cursor: pointer; opacity: 0; transition: opacity 120ms;
+}
+.tr-passage-rule:hover button, .tr-passage-rule:focus-within button { opacity: 1; }
+.tr-passage-rule button:hover, .tr-passage-rule button:focus-visible { color: var(--accent); }
+.tr-passage-rule .tr-passage-rule__locate { position: absolute; z-index: 0; inset: 0; padding: 0; background: none; opacity: 1; }
+.tr-passage-rule__locate::before { content: ""; display: block; height: 1px; background: var(--border); }
+.tr-passage-rule__locate:hover::before, .tr-passage-rule__locate:focus-visible::before { height: 2px; background: var(--accent); }
+
+/* Where a manuscript hides one, seen only when the caret or a selection reaches it. */
+.tr-hidden-passage { position: relative; }
+div.tr-hidden-passage { height: 0; }
+.tr-hidden-passage button {
+  position: absolute; z-index: 2; padding: 0; border: 0; border-radius: 2px; background: var(--accent); opacity: .7; cursor: pointer;
+}
+.cm-editor:not(.cm-focused) .tr-hidden-passage button { display: none; }
+.tr-hidden-passage button::after { content: ""; position: absolute; inset: -5px; }
+.tr-hidden-passage button:hover { opacity: 1; }
+div.tr-hidden-passage button { left: 0; top: -1px; width: 28px; height: 2px; }
+span.tr-hidden-passage button { left: -1px; bottom: -.15em; width: 2px; height: 1.15em; }
+.tr-passage-shown { opacity: .42; cursor: pointer; }
+.tr-passage-shown:hover { opacity: .62; }
+.document-statistics-set-aside { margin: 6px 0 0; color: var(--text-secondary); font-size: 12px; }

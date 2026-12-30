@@ -24,18 +24,18 @@ export type SideAction =
   | { kind: "undoTransfer"; sideId: string; token: string; expectedRevision: number }
   | { kind: "previewRestore"; sideId: string; token: string }
   | { kind: "restoreKeepingMain"; sideId: string; token: string; expectedRevision: number; expectedBody: string; expectedMainVersion: number }
-  | { kind: "excerpt"; sideId?: string; expectedSideRevision?: number; expectedBody: string; ranges: ExcerptRange[]; moveText: boolean }
-  | { kind: "withdrawExcerpt"; sideId: string; expectedRevision: number; separator: string; text: string }
-  | { kind: "restoreExcerpt"; sideId: string; text: string };
-/** What an excerpt added to the end of its side draft. */
-export interface AppendedExcerpt { separator: string; text: string }
+  /** Sets passages aside, or copies them when `moveText` is false. `ids` repeats an undone excerpt. */
+  | { kind: "excerpt"; sideId?: string; expectedSideRevision?: number; expectedBody: string; ranges: ExcerptRange[]; moveText: boolean; ids?: string[] }
+  /** Shows passages in the manuscript again, or removes them from it as well. */
+  | { kind: "release" | "erase"; ids: string[] };
 
 interface Receipt {
   state: SideDrafts;
   affectedId: string | null;
   transferToken: string | null;
   main: StoredDocumentDto | null;
-  appended: AppendedExcerpt | null;
+  /** The passages an excerpt set aside. */
+  passages: string[];
 }
 
 export const sideScopeKey = (scope: SideScope) => `thoughtrail.side-drafts.${scope.libraryId}.${scope.documentId}`;
@@ -158,13 +158,14 @@ export async function settleSideDrafts(scope?: SideScope) {
   return flushSideDraftWrites(scope);
 }
 
-export async function saveSideConflictAsCopy(scope: SideScope, id: string) {
+/** `readable` puts the text of passages in place; they stay with the draft that has them. */
+export async function saveSideConflictAsCopy(scope: SideScope, id: string, readable: (body: string) => string) {
   const key = keyFor(scope,id);
   const write = writes.get(key);
   if (!write) throw new Error("当前侧稿没有待恢复输入");
   const body = write.body;
   const name = Array.from(write.saved.name).slice(0,154).join("") + "（本窗副本）";
-  const receipt = await mutateSideDraft(scope, {kind: "create", name, body});
+  const receipt = await mutateSideDraft(scope, {kind: "create", name, body: readable(body)});
   if (writes.get(key) === write && write.body === body) writes.delete(key);
   notify();
   return receipt;

@@ -30,7 +30,7 @@ pub struct PrivateTitlePreview {
 }
 
 fn private_body(db: &rusqlite::Connection, id: &str) -> Result<(String, String), String> {
-    db.query_row(
+    let (body, hash): (String, String) = db.query_row(
         "SELECT d.body,d.content_hash FROM private_documents p
         JOIN documents d ON d.id=p.document_id WHERE d.id=?1",
         [id],
@@ -38,7 +38,8 @@ fn private_body(db: &rusqlite::Connection, id: &str) -> Result<(String, String),
     )
     .optional()
     .map_err(|e| e.to_string())?
-    .ok_or_else(|| "请在私密面板重新选择文档".into())
+    .ok_or("请在私密面板重新选择文档")?;
+    Ok((crate::storage::side_drafts::passages::visible(db, id, body)?, hash))
 }
 
 fn grant_target(provider: AiProvider, base_url: &str) -> Result<String, String> {

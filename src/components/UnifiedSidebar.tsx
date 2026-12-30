@@ -10,6 +10,7 @@ import { useSidebarExpansion } from "../hooks/useSidebarExpansion";
 import { useSidebarTreePresence } from "../hooks/useSidebarTreePresence";
 import { SidebarCollapse } from "./SidebarCollapse";
 import { documentsByDay, openingWords } from "../utils/recentDays";
+import { visibleBody } from "../services/passages";
 import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { HighlightedSnippet, SearchOccurrences, SearchSnippet } from "./SearchOccurrences";
 import { displayedProposal, documentDisplayTitle } from "../utils/documentDisplayTitle";
@@ -1675,7 +1676,7 @@ export function Sidebar({
           {flatSearch && <span className="document-row__search-path" title={folderPath(document.folderId)}>
             <bdi>{documentFolderNames(document.folderId, folders).join(" › ")}</bdi></span>}
           {searchMatch && !titleHit && <SearchSnippet match={searchMatch} />}
-          {showOpening && <span className="document-row__opening">{openingWords(document.body) || "空白文档"}</span>}
+          {showOpening && <span className="document-row__opening">{openingWords(visibleBody(document)) || "空白文档"}</span>}
         </button>}
         {!editing && !!matches?.count && <SearchOccurrences key={JSON.stringify([searchQuery, searchFields, showDraftTitles])}
           matches={matches} onOpen={openMatch} />}

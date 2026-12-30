@@ -187,6 +187,15 @@ pub struct ClaimedAiJob {
     document: StoredDocument,
     #[serde(skip_serializing_if = "Option::is_none")]
     side_body: Option<String>,
+    /// Passages of the manuscript in that body, as UTF-16 offsets. A model never gets them to polish.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    side_passages: Vec<ShownRange>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ShownRange {
+    from: usize,
+    to: usize,
 }
 
 #[derive(Serialize)]
@@ -235,6 +244,7 @@ struct QueuedTitleApplyState {
 
 struct QueuedClaimState {
     side_body: Option<String>,
+    options: String,
     job_id: String,
     content_hash: String,
     updated_at: i64,
@@ -729,7 +739,7 @@ fn claim_next_ai_job_at(vault_path: &Path) -> Result<Option<ClaimedAiJob>, Strin
         .map_err(|error| format!("无法跳过失效 AI 任务：{error}"))?;
     let next: Option<QueuedClaimState> = transaction
         .query_row(
-            "SELECT j.id, d.content_hash, COALESCE(s.revision,d.updated_at), COALESCE(s.name,d.title), j.document_id,s.body \
+            "SELECT j.id, d.content_hash, COALESCE(s.revision,d.updated_at), COALESCE(s.name,d.title), j.document_id,s.body,j.options_json \
              FROM ai_jobs j JOIN public_documents d ON d.id = j.document_id \
              JOIN ai_job_batches b ON b.id = j.batch_id \
              LEFT JOIN side_drafts s ON s.document_id=j.document_id AND s.id=json_extract(j.options_json,'$.sideDraft.id') AND s.archived_at IS NULL \
@@ -746,6 +756,7 @@ fn claim_next_ai_job_at(vault_path: &Path) -> Result<Option<ClaimedAiJob>, Strin
             |row| {
                 Ok(QueuedClaimState {
                     side_body: row.get(5)?,
+                    options: row.get(6)?,
                     job_id: row.get(0)?,
                     content_hash: row.get(1)?,
                     updated_at: row.get(2)?,
@@ -756,12 +767,19 @@ fn claim_next_ai_job_at(vault_path: &Path) -> Result<Option<ClaimedAiJob>, Strin
         )
         .optional()
         .map_err(|error| format!("无法领取下一项 AI 任务：{error}"))?;
-    let Some(next) = next else {
+    let Some(mut next) = next else {
         transaction
             .commit()
             .map_err(|error| format!("无法结束 AI 队列读取：{error}"))?;
         return Ok(None);
     };
+    let mut side_passages = Vec::new();
+    if let Some((target, raw)) = side::target(&parse_json(&next.options, "任务参数")?)?.zip(next.side_body.take()) {
+        let (shown, spans) = crate::storage::side_drafts::passages::expand(&transaction, &target.id, &raw)?;
+        let offset = |at: usize| shown[..at].encode_utf16().count();
+        side_passages = spans.iter().map(|span| ShownRange { from: offset(span.shown.start), to: offset(span.shown.end) }).collect();
+        next.side_body = Some(shown);
+    }
     let changed = transaction
         .execute(
             "UPDATE ai_jobs SET status = 'running', source_content_hash = ?1, \
@@ -785,7 +803,7 @@ fn claim_next_ai_job_at(vault_path: &Path) -> Result<Option<ClaimedAiJob>, Strin
         .map_err(|error| format!("无法提交 AI 任务领取：{error}"))?;
     let job = get_ai_job(&connection, &next.job_id)?;
     let document = get_document(&connection, &next.document_id)?;
-    Ok(Some(ClaimedAiJob { job, document, side_body: next.side_body }))
+    Ok(Some(ClaimedAiJob { job, document, side_body: next.side_body, side_passages }))
 }
 
 fn complete_ai_job_at(vault_path: &Path, input: &CompleteAiJobInput) -> Result<AiJob, String> {

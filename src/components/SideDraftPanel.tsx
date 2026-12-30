@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { EditorView } from "@codemirror/view";
-import type { ChangeSet } from "@codemirror/state";
-import { redoDepth, undoDepth } from "@codemirror/commands";
+import { Transaction } from "@codemirror/state";
+import { isolateHistory, redoDepth, undoDepth } from "@codemirror/commands";
 import { EditorTabs } from "./DocumentTabs";
 import { SingleDocumentView } from "./SingleDocumentView";
 import { command, ContextActionMenu } from "./ContextActionMenu";
@@ -10,7 +11,8 @@ import { SideDraftHistoryDialog } from "./SideDraftHistoryDialog";
 import { SideDraftAiMenu } from "./SideDraftAiMenu";
 import { SideDraftArchiveMenu, SideDraftDeleteDialog } from "./SideDraftArchiveMenu";
 import { titleFromFragments } from "../utils/selectionTitle";
-import { changeSignature, cutSignatures } from "../utils/sideCutHistory";
+import { PASSAGE_ACTION, PASSAGE_STEP, passagesField, placePassage, removePassage, type PassageAction, type PassageStep } from "../passageExtensions";
+import { collapseSide, distrustPassages, expandSide, holdsPassage, observePassagesShown, passagesOf, passagesShown, rememberPassages, textChange } from "../services/passages";
 import type { EditorDisplayPreferences } from "../utils/editorDisplayPreferences";
 import { useScrolledEdge } from "../hooks/useScrolledEdge";
 import { useSideDraftTabs } from "../hooks/useSideDraftTabs";
@@ -20,7 +22,7 @@ import { waitForFileReferenceOperations } from "../services/fileSnapshots";
 import {
   displaySide, displacedSideWrites, editSide, flushSideDraftWrites, forgetCleanSideWrites, listSideDrafts, mutateSideDraft,
   observeSideWrites, saveSideConflictAsCopy, savedSideRevision, setSideOwnerHidden, sideSaveError, sideScopeKey, sideWriteVersion,
-  excerptRanges, flushSideDraftWrite, trackSideOperation, type AppendedExcerpt, type ExcerptRange, type SideAction, type SideDraftEntry,
+  excerptRanges, trackSideOperation, type ExcerptRange, type SideAction, type SideDraftEntry,
   type SideDrafts, type SideScope
 } from "../services/sideDrafts";
 import {
@@ -51,6 +53,13 @@ interface Props {
   onActivate: (id: string) => void;
   flushDocument: (id: string) => Promise<boolean>;
   applyDocument: (doc: ThoughtDocument) => unknown;
+  /** The latest text of a draft here, ahead of what has been rendered or saved. */
+  readBody: (id: string) => string | undefined;
+  /** A passage was edited here while its manuscript has no editor on screen. */
+  onOwnerChange: (id: string, body: string) => void;
+  /** Reads a draft again without giving up unsaved text. */
+  refreshDocument: (id: string) => Promise<unknown>;
+  onToggleHiddenShown: () => void;
   onPosition: (id: string, state: Partial<DocumentViewState>) => void;
   notice: (message: string) => void;
   imageAssets: readonly ImageAsset[];
@@ -60,20 +69,13 @@ interface Props {
   autoCompletion?: boolean;
   onFontScaleStep?: (direction: -1 | 1) => void;
 }
-interface OpenSide { documentId: string; sideId: string; from?: number; to?: number; sourceBody?: string; libraryId?: string }
+interface OpenSide {
+  documentId: string; sideId: string; from?: number; to?: number; sourceBody?: string; libraryId?: string;
+  /** Positions are then counted from the start of this passage. */
+  passage?: string;
+}
 interface Excerpt { documentId: string; ranges: readonly ExcerptRange[]; body: string; move: boolean }
 interface TransferUndo { id: string; revision: number; token: string; original: ReturnType<typeof captureDraftSession> }
-/**
- * A cut to a side draft that Ctrl+Z in the main editor can take back. `cut` and `restore` are the
- * editor changes of the cut and of its undo; `wanted` follows the editor's undo and redo at once,
- * `inSide` what the side draft holds once the queued steps ran.
- */
-interface SideCut {
-  scope: SideScope; sideId: string; name: string; appended: AppendedExcerpt; revision: number;
-  cut: string; restore: string; wanted: boolean; inSide: boolean;
-}
-/** An undo or redo step of an editor, as `MarkdownEditor` reports it. */
-interface EditorHistoryStep { documentId: string; undo: boolean; changes: ChangeSet }
 type KeepBoth = Extract<SideAction,{kind:"restoreKeepingMain"}>;
 interface RestorePreview {key:string; mainTitle:string; sideTitle:string; sideBody:string; action:KeepBoth}
 
@@ -107,8 +109,8 @@ export function SideDraftPanel(props: Props) {
   const rememberRevisions = (key: string, data: SideDrafts) =>
     knownRevisions.current.set(key,new Map(data.drafts.map(draft=>[draft.id,draft.revision])));
   const undo = useRef(new Map<string,TransferUndo>());
-  const cuts = useRef<SideCut[]>([]);
-  const cutSteps = useRef<Promise<void>>(Promise.resolve());
+  /** Undo steps still on their way to the side draft, in order. */
+  const steps = useRef(0), followed = useRef<Promise<void>>(Promise.resolve());
   const pendingOpen = useRef<OpenSide | null>(null);
   const requestNumber = useRef(0);
   const [refresh, setRefresh] = useState(0);
@@ -117,11 +119,17 @@ export function SideDraftPanel(props: Props) {
   const requestEpoch = useRef(0);
   const [selection, setSelection] = useState<{id:string; anchor:number; head:number} | null>(null);
   useSyncExternalStore(observeSideWrites, sideWriteVersion);
+  const hiddenShown = useSyncExternalStore(observePassagesShown, passagesShown, passagesShown);
   const state = loaded && loaded.key === key ? loaded.state : null;
   const draftsRef = useRef<readonly SideDraftEntry[]>([]);
   draftsRef.current = state?.drafts ?? [];
   const raw = state?.drafts.find(d => d.id === selected);
   const side = raw && scope ? displaySide(scope,raw) : null;
+  const manuscript = (id: string) => (current.current.readBody(id) ?? "").replace(/\r\n?/g,"\n");
+  const readable = (sideId: string, body: string) => ownerId ? expandSide(sideId,body,{id:ownerId,body:manuscript(ownerId)}) : {text:body,passages:[]};
+  // The passages are read where they are, so a change on either side shows on both at once.
+  const live = side && readable(side.id,side.body.replace(/\r\n?/g,"\n"));
+  if (side && live) rememberPassages(sideEditorId(side.id),live.text,live.passages);
   const saveError = scope && raw && sideSaveError(scope,raw.id);
   const pendingTransfer = key && undo.current.get(key);
   const canUndoTransfer = !!pendingTransfer && (!state || state.drafts.some(draft => draft.id === pendingTransfer.id));
@@ -179,6 +187,10 @@ export function SideDraftPanel(props: Props) {
           if (cancelled || epoch !== requestEpoch.current) return;
         }
         rememberRevisions(key,result);
+        // A version was restored or another window moved a passage: the manuscript is read again as well.
+        const held = passagesOf(scope.documentId,manuscript(scope.documentId));
+        if (!steps.current && !running.current && result.drafts.some(draft => held.some(passage => passage.sideId === draft.id && !holdsPassage(draft.body,passage.id)) ||
+            readable(draft.id,draft.body).passages.some(passage => !passage.sideId))) void current.current.refreshDocument(scope.documentId);
         const row = result.drafts.find(d => d.id === req?.sideId);
         tabBook.reconcile(key,result);
         setLoaded({key,state:result});
@@ -186,8 +198,10 @@ export function SideDraftPanel(props: Props) {
           pendingOpen.current = null;
           if (row) {
             tabBook.open(key,row.id);
-            const end = req.from ?? row.body.length;
-            setReveal({ documentId:sideEditorId(row.id), anchor:end, head:req.to ?? end,
+            const shown = readable(row.id,displaySide(scope,row).body.replace(/\r\n?/g,"\n"));
+            const start = shown.passages.find(passage => passage.id === req.passage)?.from ?? 0;
+            const end = req.from === undefined ? shown.text.length : start + req.from;
+            setReveal({ documentId:sideEditorId(row.id), anchor:end, head:req.to === undefined ? end : start + req.to,
               sourceBody:req.sourceBody, requestId:++requestNumber.current,
               onStale:()=>setError("侧稿文字已变化，无法确认原段位置") });
           } else setError("这份侧稿已发生变化，当前主篇中找不到它");
@@ -213,6 +227,10 @@ export function SideDraftPanel(props: Props) {
     };
   }, [key,present,refresh]);
 
+  function visibleSideEditor() {
+    const host = document.activeElement?.closest<HTMLElement>(".side-draft-panel .cm-editor");
+    return host ? EditorView.findFromDOM(host) : null;
+  }
   function focusSide(id: string) {
     requestAnimationFrame(() => {
       if (current.current.open) visibleDraftEditor(sideEditorId(id))?.focus();
@@ -245,8 +263,11 @@ export function SideDraftPanel(props: Props) {
     if (affectedEditor?.composing) { showFailure("请先完成输入法组字",target); return; }
     const restoring = action.kind === "undoTransfer" || action.kind === "restoreKeepingMain";
     const movingMain = action.kind === "transfer" || action.kind === "restoreKeepingMain";
-    const structural = movingMain || restoring || action.kind === "excerpt";
-    const frozenRoot = (movingMain || restoring || (action.kind === "excerpt" && action.moveText))
+    const held = passagesOf(target.documentId,manuscript(target.documentId));
+    const givingBack = action.kind === "release" || action.kind === "erase" || action.kind === "delete" && held.some(passage => passage.sideId === action.sideId);
+    const structural = movingMain || restoring || givingBack || action.kind === "excerpt";
+    const returnFocus = givingBack && !sourceView?.hasFocus ? visibleSideEditor() : null;
+    const frozenRoot = (movingMain || restoring || givingBack || (action.kind === "excerpt" && action.moveText))
       ? sourceView?.dom.closest<HTMLElement>(".app-shell") : affectedEditor?.dom.closest<HTMLElement>(".side-draft-content");
     const wasInert = frozenRoot?.inert ?? false;
     const wasFocused = sourceView?.hasFocus;
@@ -300,10 +321,13 @@ export function SideDraftPanel(props: Props) {
       }
       if (action.kind === "delete" && undo.current.get(targetKey)?.id === action.sideId) undo.current.delete(targetKey);
       if (receipt.main) {
-        if (action.kind === "excerpt" && action.moveText) {
-          if (affected && receipt.appended) rememberCut(target,affected,receipt.appended,action);
-          sourceView?.dom.dispatchEvent(new CustomEvent("thoughtrail:committed-side-cut",
-            { detail: { before:action.expectedBody, ranges:action.ranges } }));
+        const body = receipt.main.body.replace(/\r\n?/g,"\n");
+        if ((action.kind === "excerpt" && action.moveText || givingBack) && sourceView?.state.doc.toString() === body) {
+          // Its own undo step, so Ctrl+Z takes back exactly this and the side draft can follow it.
+          const now = passagesOf(target.documentId,body), before = sourceView.state.field(passagesField);
+          sourceView.dispatch({ annotations:isolateHistory.of("full"), effects:[
+            ...now.filter(passage => !before.some(other => other.id === passage.id)).map(passage => placePassage.of(passage)),
+            ...before.filter(passage => !now.some(other => other.id === passage.id)).map(passage => removePassage.of(passage.id))] });
         }
         else if (movingMain || restoring) resetMountedDraft(target.documentId,receipt.main.body);
         current.current.applyDocument(receipt.main);
@@ -324,7 +348,7 @@ export function SideDraftPanel(props: Props) {
         if (action.kind === "excerpt") {
           const last = tabBook.last(targetKey);
           if (!last || last === initialExcerptTarget || last === affected.id) tabBook.remember(targetKey,affected.id);
-          current.current.notice(`${action.ranges.length > 1 ? `${action.ranges.length} 段` : ""}选中文字已${action.moveText ? "移到" : "复制到"}《${affected.name}》`);
+          current.current.notice(`${action.ranges.length > 1 ? `${action.ranges.length} 段` : ""}选中文字已${action.moveText ? "收进" : "复制到"}《${affected.name}》`);
         } else if (action.kind === "rename") {
           if (tabBook.get(targetKey).active === affected.id) tabBook.remember(targetKey,affected.id);
         }
@@ -334,8 +358,11 @@ export function SideDraftPanel(props: Props) {
           if (action.kind === "transfer") current.current.onTransferred(target.documentId,affected.name);
         }
       }
+      if (action.kind === "release") current.current.notice("已放回正文");
+      if (action.kind === "erase") current.current.notice("已从原文删除，在正文按 Ctrl+Z 可以恢复");
       if (isHere(target)) {
-        setLoaded({key:targetKey,state:receipt.state});
+        // Rendered before the text can be written in again, whose next edit starts from this version.
+        flushSync(() => setLoaded({key:targetKey,state:receipt.state}));
         if (action.kind === "rename") setRename(old => old?.id === action.sideId ? null : old);
         setReveal(null);
         setPreview(null);
@@ -389,7 +416,8 @@ export function SideDraftPanel(props: Props) {
       if (frozenRoot) frozenRoot.inert = wasInert;
       running.current = false;
       if (mounted.current) setBusy(false);
-      if (isHere(target) && (completedHandoff || (frozenRoot && !restoring && !removingTab && wasFocused))) {
+      if (returnFocus?.dom.isConnected) returnFocus.focus();
+      else if (isHere(target) && (completedHandoff || (frozenRoot && !restoring && !removingTab && wasFocused))) {
         requestAnimationFrame(() => {
           if (!isHere(target)) return;
           visibleDraftEditor(target.documentId)?.focus();
@@ -398,64 +426,63 @@ export function SideDraftPanel(props: Props) {
       }
     }
   }
-  function rememberCut(target: SideScope, side: SideDraftEntry, appended: AppendedExcerpt,
-    action: Extract<SideAction,{kind:"excerpt"}>) {
-    cuts.current.push({ scope:target, sideId:side.id, name:side.name, appended, revision:side.revision,
-      ...cutSignatures(action.expectedBody,action.ranges), wanted:true, inSide:true });
-    if (cuts.current.length > 64) cuts.current.shift();
-  }
-  /** Brings the side draft in line with the editor's undo or redo of a cut (M37). */
-  async function replayCut(record: SideCut) {
-    const target = record.scope;
-    if (current.current.libraryId !== target.libraryId) return;
-    const named = (state?: SideDrafts | null) =>
-      `《${[...state?.drafts ?? [], ...state?.archived ?? []].find(d => d.id === record.sideId)?.name ?? record.name}》`;
-    // Failures name the draft as it is called now, which may differ from the cut's notice.
-    const latestName = async () => named(await listSideDrafts(target).catch(() => null));
-    if (record.wanted === record.inSide) {
-      // A redo after an undo that left the side draft alone removes the passage from the body again.
-      // It is still kept only while the side draft is open and holds it, so say when it does not:
-      // the draft was archived or deleted, or the passage was edited out of it, since the undo.
-      if (record.wanted) {
-        await flushSideDraftWrite(target,record.sideId).catch(() => false);
-        const state = await listSideDrafts(target).catch(() => null);
-        const side = state?.drafts.find(d => d.id === record.sideId);
-        if (!state || side?.body.includes(record.appended.text) || current.current.libraryId !== target.libraryId) return;
-        current.current.notice(side ? `重做只删了正文：${named(state)}里已没有这段。按 Ctrl+Z 可以把它恢复到正文`
-          : `没能把文字放回${named(state)}：这份侧稿已关闭或删除。按 Ctrl+Z 可以把它恢复到正文`);
-      }
-      return;
-    }
-    const withdrawing = !record.wanted;
-    const targetKey = sideScopeKey(target);
+  /** Brings the side draft in line with an undo or redo in the manuscript that showed or hid passages. */
+  async function followStep(target: SideScope, step: PassageStep) {
+    const props = current.current;
+    if (props.libraryId !== target.libraryId) return;
     try {
-      if (withdrawing && !(await flushSideDraftWrite(target,record.sideId))) throw new Error("SIDE_EXCERPT_CHANGED");
-      const receipt = await mutateSideDraft(target,withdrawing
-        ? {kind:"withdrawExcerpt", sideId:record.sideId, expectedRevision:record.revision, ...record.appended}
-        : {kind:"restoreExcerpt", sideId:record.sideId, text:record.appended.text});
-      record.inSide = !withdrawing;
-      const side = receipt.state.drafts.find(d => d.id === record.sideId);
-      if (side) { record.revision = side.revision; record.name = side.name; }
-      if (receipt.appended) record.appended = receipt.appended;
-      if (current.current.libraryId !== target.libraryId) return;
-      rememberRevisions(targetKey,receipt.state);
-      tabBook.reconcile(targetKey,receipt.state);
-      if (isHere(target)) { requestEpoch.current++; setLoaded({key:targetKey,state:receipt.state}); }
-      current.current.notice(withdrawing ? `已放回正文，${named(receipt.state)}里的这段也已移除` : `已重新移到${named(receipt.state)}`);
+      if (!(await flushSideDraftWrites(target)) || !(await props.flushDocument(target.documentId))) throw new Error("请先处理保存提示");
+      const actions: SideAction[] = step.released.length ? [{kind:"release",ids:step.released}] : [];
+      const body = manuscript(target.documentId), held = passagesOf(target.documentId,body);
+      for (const sideId of new Set(step.hidden.map(passage => passage.sideId))) {
+        const again = held.filter(passage => passage.sideId === sideId && step.hidden.some(other => other.id === passage.id));
+        if (again.length) actions.push({kind:"excerpt", sideId, expectedBody:body, moveText:true, ids:again.map(passage => passage.id),
+          ranges:again.map(({from,to}) => ({from,to}))});
+      }
+      for (const action of actions) {
+        const receipt = await mutateSideDraft(target,action);
+        if (current.current.libraryId !== target.libraryId) return;
+        const targetKey = sideScopeKey(target);
+        rememberRevisions(targetKey,receipt.state);
+        tabBook.reconcile(targetKey,receipt.state);
+        // On screen before the side draft can be written in again: its next edit starts from this version.
+        flushSync(() => {
+          if (isHere(target)) { requestEpoch.current++; setLoaded({key:targetKey,state:receipt.state}); }
+          // Quick undos wait for the last one, so that none of them shows an older state again.
+          if (receipt.main && steps.current === 1) props.applyDocument(receipt.main);
+        });
+        void broadcastVaultChange(target.documentId,"body").catch(e => props.notice(String(e)));
+        const name = receipt.state.drafts.find(draft => draft.id === receipt.affectedId)?.name;
+        props.notice(action.kind === "release" ? "已放回正文" : `已重新收进《${name}》`);
+      }
     } catch (e) {
-      const reason = String(e);
-      const name = await latestName();
       if (current.current.libraryId !== target.libraryId) return;
-      current.current.notice(!withdrawing ? `没能把文字放回${name}：${reason}。按 Ctrl+Z 可以把它恢复到正文`
-        : reason.includes("SIDE_EXCERPT_CHANGED") ? `${name}后来有改动，只恢复了正文；移过去的文字仍留在侧稿`
-        : reason.includes("SIDE_EXCERPT_MISSING") ? `只恢复了正文：${name}已关闭或删除，没有从中撤回这段`
-        : `只恢复了正文，没能从${name}撤回这段：${reason}`);
+      props.notice(`${step.released.length ? "没能放回正文" : "没能收进侧稿"}：${String(e)}`);
+      distrustPassages(target.documentId);
+      void props.refreshDocument(target.documentId);
+    }
+  }
+  /** Writes a passage edited in the side draft where it stands in the manuscript. */
+  function writePassage(ownerId: string, id: string, text: string) {
+    const view = visibleDraftEditor(ownerId), body = view ? view.state.doc.toString() : manuscript(ownerId);
+    const held = view ? view.state.field(passagesField) : passagesOf(ownerId,body);
+    const passage = held.find(passage => passage.id === id);
+    if (!passage) return;
+    const change = textChange(body.slice(passage.from,passage.to),text), grown = text.length - (passage.to - passage.from);
+    if (!grown && !change.insert) return;
+    const edit = {from:passage.from + change.from, to:passage.from + change.to, insert:change.insert}, next = {...passage, to:passage.to + grown};
+    if (view) view.dispatch({changes:edit, effects:placePassage.of(next), filter:false, annotations:Transaction.addToHistory.of(false)});
+    else {
+      const written = body.slice(0,edit.from) + edit.insert + body.slice(edit.to);
+      rememberPassages(ownerId,written,held.map(other => other.id === id ? next :
+        other.from >= passage.to ? {...other, from:other.from + grown, to:other.to + grown} : other));
+      current.current.onOwnerChange(ownerId,written);
     }
   }
   const actionRef = useRef(perform);
   actionRef.current = perform;
-  const replayRef = useRef(replayCut);
-  replayRef.current = replayCut;
+  const stepRef = useRef(followStep);
+  stepRef.current = followStep;
   const run = (action: SideAction, selectAffected?: boolean) =>
     scope && void trackSideOperation(perform(scope,action,selectAffected));
 
@@ -508,24 +535,41 @@ export function SideDraftPanel(props: Props) {
       if (!view || !id || id.startsWith("draft-") || !current.current.libraryId) return;
       const ranges = excerptRanges(view.state.selection.ranges);
       event.preventDefault();
-      // Several selected passages are cut together in document order (M37: the shortcut cuts).
+      // Several selected passages go together in document order.
       if (!ranges.length) { current.current.notice("请先选择要摘录的文字"); return; }
       excerpt({ documentId:id, ranges, body:view.state.doc.toString(), move:true });
     }
     function historyStep(event: Event) {
-      const step = (event as CustomEvent<EditorHistoryStep>).detail;
-      if (!step?.documentId || !step.changes) return;
-      const changes = changeSignature(step.changes);
-      // The newest matching cut: the undo re-inserts what it took, a redo removes it again.
-      const record = [...cuts.current].reverse().find(cut => cut.scope.documentId === step.documentId &&
-        cut.scope.libraryId === current.current.libraryId && cut.wanted === step.undo &&
-        (step.undo ? cut.restore : cut.cut) === changes);
-      if (!record) return;
-      record.wanted = !step.undo;
+      const step = (event as CustomEvent<PassageStep>).detail, libraryId = current.current.libraryId;
+      if (!step?.documentId || !libraryId) return;
       setHistory(null);
-      const run = cutSteps.current.then(() => replayRef.current(record));
-      cutSteps.current = run;
+      steps.current++;
+      // Words typed there meanwhile would be based on the text before this step and could not be saved.
+      const content = panel.current?.querySelector<HTMLElement>(".side-draft-content");
+      if (content) content.inert = true;
+      const run = followed.current.then(() => stepRef.current({libraryId,documentId:step.documentId},step)).finally(() => {
+        steps.current--;
+        if (content) requestAnimationFrame(() => { if (!steps.current) content.inert = false; });
+      });
+      followed.current = run;
       void trackSideOperation(run);
+    }
+    function passageAction(event: Event) {
+      const { documentId, action, ids, from, to } = (event as CustomEvent<PassageAction>).detail;
+      const { libraryId, owner } = current.current;
+      if (!libraryId) return;
+      if (action === "open") {
+        const passage = passagesOf(documentId,manuscript(documentId)).find(passage => ids.includes(passage.id));
+        if (passage) window.dispatchEvent(new CustomEvent<OpenSide>("thoughtrail:open-side-draft",
+          {detail:{documentId, libraryId, sideId:passage.sideId, passage:passage.id, from:from ?? 0, to}}));
+        return;
+      }
+      if (!owner) return;
+      if (action !== "locate") { void trackSideOperation(actionRef.current({libraryId,documentId:owner.id},{kind:action,ids})); return; }
+      const view = visibleDraftEditor(owner.id), passage = view?.state.field(passagesField).find(passage => ids.includes(passage.id));
+      if (!view || !passage) return;
+      view.dispatch({selection:{anchor:passage.from}, effects:EditorView.scrollIntoView(passage.from,{y:"center"}), userEvent:"select.pointer"});
+      view.focus();
     }
     function privacy(event: Event) {
       const d = (event as CustomEvent<SideScope & {hidden:boolean}>).detail;
@@ -533,7 +577,6 @@ export function SideDraftPanel(props: Props) {
       setSideOwnerHidden(d,d.hidden);
       if (d.hidden) {
         undo.current.delete(sideScopeKey(d));
-        cuts.current = cuts.current.filter(cut => sideScopeKey(cut.scope) !== sideScopeKey(d));
         knownRevisions.current.delete(sideScopeKey(d));
         tabBook.forget(sideScopeKey(d));
         if (current.current.owner?.id === d.documentId) {
@@ -549,7 +592,8 @@ export function SideDraftPanel(props: Props) {
     window.addEventListener("thoughtrail:side-excerpt",receiveExcerpt);
     window.addEventListener("thoughtrail:side-target",nameTarget);
     window.addEventListener("thoughtrail:privacy-changed",privacy);
-    window.addEventListener("thoughtrail:editor-history-step",historyStep);
+    window.addEventListener(PASSAGE_STEP,historyStep);
+    window.addEventListener(PASSAGE_ACTION,passageAction);
     window.addEventListener("keydown",shortcut,true);
     return () => {
       window.removeEventListener("thoughtrail:open-side-draft",requestSide);
@@ -557,7 +601,8 @@ export function SideDraftPanel(props: Props) {
       window.removeEventListener("thoughtrail:side-excerpt",receiveExcerpt);
       window.removeEventListener("thoughtrail:side-target",nameTarget);
       window.removeEventListener("thoughtrail:privacy-changed",privacy);
-      window.removeEventListener("thoughtrail:editor-history-step",historyStep);
+      window.removeEventListener(PASSAGE_STEP,historyStep);
+      window.removeEventListener(PASSAGE_ACTION,passageAction);
       window.removeEventListener("keydown",shortcut,true);
     };
   }, []);
@@ -567,7 +612,7 @@ export function SideDraftPanel(props: Props) {
     if (running.current) return;
     running.current = true;
     setBusy(true);
-    void trackSideOperation(saveSideConflictAsCopy(target,id).then(result => {
+    void trackSideOperation(saveSideConflictAsCopy(target,id,body => readable(id,body).text).then(result => {
       if (!isHere(target)) return;
       const ownerKey = sideScopeKey(target);
       tabBook.reconcile(ownerKey,result.state,id);
@@ -621,6 +666,7 @@ export function SideDraftPanel(props: Props) {
     requestAnimationFrame(() => deletionOpener.current?.focus({preventScroll:true}));
   }
   const activeRename = rename?.id === side?.id ? rename : null;
+  const shownSide = side && {...side,body:readable(side.id,side.body).text};
   const selectedRange = selection?.id === editorId ? selection : null;
   const reading = history?.key === key;
   // The menu it was opened from is gone by now, so the way back is named here.
@@ -656,7 +702,7 @@ export function SideDraftPanel(props: Props) {
       const fragment = view && titleFromFragments(view.state.doc,view.state.selection.ranges);
       startRename(side.id,fragment || undefined);
     } else if (title || polish) {
-      window.dispatchEvent(new CustomEvent("thoughtrail:side-ai-shortcut", {detail:{scope,side,kind:title ? "title" : "polish"}}));
+      window.dispatchEvent(new CustomEvent("thoughtrail:side-ai-shortcut", {detail:{scope,side:shownSide,kind:title ? "title" : "polish"}}));
     }
   }}>
     {/* While its history covers the side draft, nothing underneath can be typed into. */}
@@ -690,20 +736,22 @@ export function SideDraftPanel(props: Props) {
           <button type="button" role="menuitemcheckbox" aria-checked={quick} onClick={() => { setQuickMode(!quick); more.setOpen(false); }}>
             专注 {quick && <Icon name="check" size={14} />}</button>
           {props.onTransferAll && <button type="button" role="menuitem" disabled={busy} title="原正文会清空，可以撤回" onClick={() => { more.setOpen(false); props.onTransferAll!(); }}>把正文全部移过来</button>}
-          {side && <SideDraftAiMenu scope={scope} side={side} renderMenu={more.open} />}
+          {side && shownSide && <SideDraftAiMenu scope={scope} side={shownSide} stored={side.body} flushOwner={() => props.flushDocument(scope.documentId)} renderMenu={more.open} />}
+          <button type="button" role="menuitemcheckbox" aria-checked={hiddenShown} title="以半透明显示，位置和文字都不变"
+            onClick={() => { props.onToggleHiddenShown(); more.setOpen(false); }}>在正文里显示收起的段落 {hiddenShown && <Icon name="check" size={14} />}</button>
           <button type="button" role="menuitemcheckbox" disabled={!state || busy} aria-checked={state?.separators ?? false}
             onClick={()=>{
               if (state) run({kind:"separators",enabled:!state.separators},false);
               more.setOpen(false);
             }}>
-            摘录自动插入分隔线 {state?.separators && <Icon name="check" size={14} />}
+            复制时插入分隔线 {state?.separators && <Icon name="check" size={14} />}
           </button>
         </div>
       </div>
     </header>
     {tabMenu && <ContextActionMenu label="侧稿页签操作" position={tabMenu} onClose={()=>setTabMenu(null)}
       actions={[command("改名",()=>startRename(tabMenu.draft.id)),command("删除…",()=>requestDelete(tabMenu.draft,tabMenu.opener),{danger:true})]}/>}
-    {deletion?.key === key && <SideDraftDeleteDialog draft={deletion.draft} onCancel={cancelDelete} onDelete={()=>{
+    {deletion?.key === key && <SideDraftDeleteDialog draft={deletion.draft} passages={passagesOf(scope.documentId,manuscript(scope.documentId)).filter(passage => passage.sideId === deletion.draft.id).length} onCancel={cancelDelete} onDelete={()=>{
       setDeletion(null);
       run({kind:"delete",sideId:deletion.draft.id,expectedRevision:deletion.draft.revision},false);
     }}/>}
@@ -724,8 +772,8 @@ export function SideDraftPanel(props: Props) {
     {saveError && side && <div className="side-draft-warning" role="alert">{saveError}
       <button onClick={()=>void flushSideDraftWrites(scope)}>重试保存</button>
       <button disabled={busy} onClick={()=>recoverCopy(scope,side.id)}>另存为新侧稿</button></div>}
-    {side && raw && editorId ? <SingleDocumentView key={editorId} persistent
-      document={{id:editorId, title:side.name, body:side.body, kind:"侧稿", tags:[], createdAt:side.createdAt,
+    {side && raw && live && editorId ? <SingleDocumentView key={editorId} persistent
+      document={{id:editorId, title:side.name, body:live.text, kind:"侧稿", tags:[], createdAt:side.createdAt,
         updatedAt:side.updatedAt, updatedLabel:"", viewState:{documentId:editorId,anchor:selectedRange?.anchor ?? 0,
           head:selectedRange?.head ?? 0, scrollTop:0, updatedAt:0}}}
       sideDraft={{id:side.id, ownerId:scope.documentId, onFocus:()=>tabBook.remember(key,side.id)}}
@@ -741,7 +789,11 @@ export function SideDraftPanel(props: Props) {
       onEditTitle={()=>startRename(side.id)}
       onChange={(_id, body)=>{
         if (tabBook.last(key) !== side.id) tabBook.remember(key,side.id);
-        editSide(scope,raw,body);
+        // The manuscript first: once React reads both, they already agree.
+        const shown = passagesOf(editorId,body);
+        for (const passage of shown) if (passage.sideId) writePassage(scope.documentId,passage.id,body.slice(passage.from,passage.to));
+        const stored = collapseSide(body,shown);
+        if (stored !== displaySide(scope,raw).body.replace(/\r\n?/g,"\n")) editSide(scope,raw,stored);
       }}
       shortcuts={shortcuts} imageAssets={props.imageAssets} revealRequest={reveal}
       onImportImage={props.onImportImage} onFontScaleStep={props.onFontScaleStep}
@@ -750,6 +802,10 @@ export function SideDraftPanel(props: Props) {
         : <p className="side-draft-empty">正在读取侧稿…</p>)}
     </div>
     {reading && <SideDraftHistoryDialog scope={scope} sideId={history.sideId} onClose={closeHistory}
-      onRestored={()=>setRefresh(value=>value+1)}/>}
+      flushOwner={() => props.flushDocument(scope.documentId)} onRestored={()=>{
+        setRefresh(value=>value+1);
+        // Passages the earlier version did not have are back in the manuscript, in every window.
+        void broadcastVaultChange(scope.documentId,"body").catch(e => props.notice(String(e)));
+      }}/>}
   </aside>;
 }

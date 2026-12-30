@@ -1,5 +1,6 @@
 import { EditorSelection, findClusterBreak, type EditorState } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
+import { onShownText } from "../passageExtensions";
 
 let segmenter: Intl.Segmenter | null | undefined;
 function wordSegments(text: string): Array<{ from: number; to: number; whitespace: boolean }> {
@@ -44,13 +45,15 @@ export function wordBoundary(state: EditorState, position: number, direction: -1
 export function moveByWord(direction: -1 | 1, extend = false): Command {
   return view => {
     if (view.composing) return false;
-    const selection = EditorSelection.create(view.state.selection.ranges.map(range => {
+    // Words are those that can be seen: a hidden passage does not stop the caret.
+    const { state, dispatch } = onShownText(view.state, transaction => view.dispatch(transaction));
+    const selection = EditorSelection.create(state.selection.ranges.map(range => {
       const position = !extend && !range.empty
         ? (direction === 1 ? range.to : range.from)
-        : wordBoundary(view.state, range.head, direction);
+        : wordBoundary(state, range.head, direction);
       return extend ? EditorSelection.range(range.anchor, position) : EditorSelection.cursor(position);
-    }), view.state.selection.mainIndex);
-    view.dispatch({ selection, scrollIntoView: true, userEvent: "select" });
+    }), state.selection.mainIndex);
+    dispatch(state.update({ selection, scrollIntoView: true, userEvent: "select" }));
     return true;
   };
 }

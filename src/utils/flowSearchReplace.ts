@@ -1,3 +1,5 @@
+import { hiddenRanges } from "../services/passages";
+
 export interface FlowSearchDocument {
   id: string;
   body: string;
@@ -82,12 +84,14 @@ export function buildFlowSearchPreview(
       while (low < high) { const middle = (low + high) >> 1; if (breaks[middle] < position) low = middle + 1; else high = middle; }
       return position + low;
     };
+    const hidden = hiddenRanges(document);
     const found = (range?: [number, number]) => range ? body.slice(stored(range[0]), stored(range[1])) : "";
     for (const match of text.matchAll(pattern)) {
       const anchor = match.index, head = anchor + match[0].length;
       if (anchor === head) continue;
       if (options.wholeWord && (wordBefore(text, anchor) && wordAfter(text, anchor) || wordBefore(text, head) && wordAfter(text, head))) continue;
       if (selection && (anchor < selection.from || head > selection.to)) continue;
+      if (hidden.some(range => anchor < range.to && head > range.from)) continue;
       preview.matches.push({ documentId: document.id, anchor, head });
       edits.push({ from: stored(anchor), to: stored(head), insert: options.regexp ? expand(match, replacement, found) : replacement });
     }

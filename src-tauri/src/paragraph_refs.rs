@@ -1,3 +1,4 @@
+use crate::storage::side_drafts::passages;
 use crate::storage::{bound_library_id, ensure_vault_ready_at, now_millis, open_database};
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
@@ -336,16 +337,44 @@ fn capture(tx: &Transaction<'_>, input: CaptureInput) -> Result<CaptureReceipt, 
     let document_id = parent.as_deref().unwrap_or(&input.source_id);
     crate::privacy::require_public(tx, document_id)?;
     let (_, body) = source_body(tx, document_id, side)?.ok_or("引用来源不可用")?;
-    if body != input.expected_body {
+    let (shown, spans) = match side {
+        Some(side) => passages::expand(tx, side, &body)?,
+        None => (body.clone(), Vec::new()),
+    };
+    if shown != input.expected_body {
         return Err("原文已变化，请重新选取要引用的文字。".into());
     }
-    let from = byte_at_utf16(&body, input.from).ok_or("选区起点失效")?;
-    let to = byte_at_utf16(&body, input.to).ok_or("选区终点失效")?;
+    let from = byte_at_utf16(&shown, input.from).ok_or("选区起点失效")?;
+    let to = byte_at_utf16(&shown, input.to).ok_or("选区终点失效")?;
+    if side.is_none()
+        && passages::hidden_ranges(tx, document_id, &body)?
+            .iter()
+            .any(|range| from < range.end && to > range.start)
+    {
+        return Err("选中的文字之间有收进侧稿的段落，请分开选取。".into());
+    }
+    // A passage set aside is a part of the manuscript, so that is what the reference points to.
+    let passage = spans
+        .iter()
+        .find(|span| from >= span.shown.start && to <= span.shown.end);
+    let (side, body, from, to) = if let Some(span) = passage {
+        let (_, main) = source_body(tx, document_id, None)?.ok_or("引用来源不可用")?;
+        let start = passages::start_in_main(tx, document_id, &main, &span.id)?
+            .ok_or("原文已变化，请重新选取要引用的文字。")?;
+        let shift = |at: usize| at - span.shown.start + start;
+        (None, main, shift(from), shift(to))
+    } else {
+        if spans.iter().any(|s| from < s.shown.end && to > s.shown.start) {
+            return Err("请分别选取摘录的段落和自己写的文字。".into());
+        }
+        let raw = |at| passages::to_raw(&spans, at).ok_or("选区失效");
+        (side, body, raw(from)?, raw(to)?)
+    };
     let excerpt = body
         .get(from..to)
         .filter(|s| !s.trim().is_empty())
         .ok_or("请选择要引用的文字。")?;
-    sync_source(tx, &input.source_id, &body)?;
+    sync_source(tx, side.unwrap_or(document_id), &body)?;
     let (start, end) = (sql_offset(from)?, sql_offset(to)?);
     let existing: Option<String> = tx
         .query_row(
@@ -480,6 +509,16 @@ fn resolve(db: &Connection, id: &str, for_navigation: bool) -> Result<ParagraphR
     if body.get(start..end).is_none() {
         return Ok(result);
     }
+    // The editor shows a side draft with its passages in place of their markers.
+    let body = match side.as_deref() {
+        Some(side) => {
+            let (shown, spans) = passages::expand(db, side, &body)?;
+            start = passages::to_shown(&spans, start);
+            end = passages::to_shown(&spans, end);
+            shown
+        }
+        None => body,
+    };
     result.state = "available";
     result.from = Some(body[..start].encode_utf16().count());
     result.to = Some(result.from.unwrap_or(0) + body[start..end].encode_utf16().count());
@@ -608,6 +647,7 @@ mod tests {
                 cleanup_protected INTEGER, blank_draft_recyclable INTEGER, draft_visible INTEGER);").unwrap();
         db.execute_batch(crate::storage::side_drafts::MIGRATION)
             .unwrap();
+        db.execute_batch(passages::MIGRATION).unwrap();
         db.execute_batch(crate::storage::side_drafts::history::MIGRATION)
             .unwrap();
         db.execute_batch(crate::storage::side_drafts::archive::MIGRATION)

@@ -2,6 +2,7 @@
 mod tests;
 
 use super::*;
+use crate::storage::side_drafts::passages;
 use rusqlite::Transaction;
 
 #[derive(Debug, Deserialize)]
@@ -24,12 +25,23 @@ pub(crate) fn target(options: &Value) -> Result<Option<SideTarget>, String> {
 
 impl SideTarget {
     pub(crate) fn check(&self, db: &Connection, owner: &str) -> Result<String, String> {
-        db.query_row(
+        Ok(self.parts(db, owner)?.0)
+    }
+
+    /// The side draft as it is read, and where it shows passages of the manuscript.
+    pub(crate) fn parts(
+        &self,
+        db: &Connection,
+        owner: &str,
+    ) -> Result<(String, Vec<std::ops::Range<usize>>), String> {
+        let raw: String = db.query_row(
             "SELECT s.body FROM side_drafts s JOIN public_documents d ON d.id=s.document_id
              WHERE d.id=?1 AND s.id=?2 AND s.revision=?3 AND s.name=?4 AND s.archived_at IS NULL AND d.status!='trashed' AND trim(s.body)!=''",
             params![owner,self.id,self.revision,self.name], |r| r.get(0)
         ).optional().map_err(|e| e.to_string())?
-         .ok_or_else(|| "侧稿已变动或移走，请按当前侧稿重新发起任务".into())
+         .ok_or_else(|| "侧稿已变动或移走，请按当前侧稿重新发起任务".to_string())?;
+        let (shown, spans) = passages::expand(db, &self.id, &raw)?;
+        Ok((shown, spans.into_iter().map(|span| span.shown).collect()))
     }
 }
 
@@ -90,10 +102,14 @@ fn apply(tx: &Transaction<'_>, job: &AiJob, target: &SideTarget) -> Result<(), S
         _ => return Err("侧稿任务类型无效".into()),
     }
     crate::storage::side_drafts::history::checkpoint(tx, &target.id, now, "ai")?;
-    tx.execute("UPDATE side_drafts SET name=?1,body=?2,revision=revision+1,updated_at=?3 WHERE id=?4 AND document_id=?5",
-        params![name,body,now,target.id,job.document_id]).map_err(|e|e.to_string())?;
+    tx.execute("UPDATE side_drafts SET name=?1,revision=revision+1,updated_at=?2 WHERE id=?3 AND document_id=?4",
+        params![name,now,target.id,job.document_id]).map_err(|e|e.to_string())?;
     if job.kind == "polish" {
+        let body = passages::adopt(tx, &target.id, &body)?;
+        tx.execute("UPDATE side_drafts SET body=?1 WHERE id=?2", params![body, target.id])
+            .map_err(|e| e.to_string())?;
         crate::paragraph_refs::sync_source(tx, &target.id, &body)?;
+        passages::prune(tx, &job.document_id, &target.id, &body, now)?;
     }
     tx.execute(
         "UPDATE ai_jobs SET status='applied',finished_at=?1 WHERE id=?2",

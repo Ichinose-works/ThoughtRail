@@ -10,6 +10,7 @@ $node = "$PSScriptRoot\node.exe"
 $report = @{batch=$Batch; status='blocked'; checks=@(); completed=@(); stage='setup'}
 $journal = "$env:LOCALAPPDATA\com.thoughtrail.development\window-session-v1.json"
 $title = '摘录剪切练习'
+$focusName = "$title 正文"
 function Need($ok, $message) { if (!$ok) { throw $message } }
 function Expect($ok, $message) {
     if (!$ok) { $report.status='failed'; throw $message }
@@ -67,7 +68,7 @@ function Check-Focus {
     Need ((Get-Process -Id $app.Id).Path -eq $exe -and [SessionWindow]::GetForegroundWindow() -eq $hwnd) 'Wrong foreground window'
     $focused=[Windows.Automation.AutomationElement]::FocusedElement.Current.Name
     Need ([ImeProbe]::IsChinese($hwnd)) 'Select Microsoft Pinyin in the tested window'
-    Need ($focused -eq "$title 正文") "Editor lost focus ($focused)"
+    Need ($focused -eq $focusName) "Editor lost focus ($focused)"
 }
 function Read-Editor {
     Check-Focus
@@ -220,6 +221,63 @@ function Test-Cancel($mode) {
     Expect ((Stored).body -eq $source.body -and (Read-Editor).body -eq $beforeClose.body) "$mode cancellation changed reopened text"
     $report.completed+=$mode
 }
+# Composition beside a passage that the manuscript hides, and in that passage in its side draft.
+function Type-Ni($label) {
+    Tap 78
+    Tap 73
+    $ni=Observe $label
+    Need ($ni.hits -gt 2) "No ni candidate ($label)"
+}
+# The mark at a hidden passage is read out as its label or as an embedded object.
+function Words($state) { $state.body.Replace([string][char]0xFFFC,'').Replace('这里有一段收在侧稿里，点一下打开','') }
+function Test-Passages {
+    $report.stage='passages'
+    $script:mode='passages'
+    Focus-Editor
+    Type-Shortcut '^{HOME}{DOWN 2}{HOME}+{END}'
+    Need ((Read-Editor).selected.StartsWith('第二段：')) 'Could not select the second paragraph'
+    Type-Shortcut '^%j'
+    Start-Sleep -Milliseconds 1200
+    $hidden=Read-Editor
+    Expect (!$hidden.body.Contains('第二段')) 'The passage is still shown'
+    Expect ((Stored).body -eq $source.body) 'Hiding a passage changed the manuscript'
+    Type-Ni 'beside'
+    Tap 8
+    Tap 8
+    $cancel=Observe 'beside-cancel'
+    Need (!$cancel.hits) 'Input panel did not close'
+    Expect ((Words $cancel) -eq (Words $hidden)) 'Cancelling beside a passage changed the text'
+    Wait-Saved $source.body
+    Type-Ni 'beside-again'
+    Tap 49
+    Start-Sleep -Milliseconds 420
+    Expect ((Words (Observe 'beside-commit')) -eq (Words $hidden).Replace('第三段','你第三段')) 'Text was not put in front of the third paragraph'
+    Wait-Saved ($source.body.Replace('第三段','你第三段'))
+    Type-Shortcut '^z'
+    Expect ((Words (Read-Editor)) -eq (Words $hidden)) 'Undo beside a passage failed'
+    Wait-Saved $source.body
+    # The mark at the hidden passage opens it in its side draft, with the caret in it.
+    Click-Control (Find-Control '这里有一段收在侧稿里，点一下打开')
+    Start-Sleep -Milliseconds 900
+    $script:focusName='剪切收集侧稿编辑区'
+    Type-Shortcut '{END}'
+    Type-Ni 'side'
+    Tap 49
+    Start-Sleep -Milliseconds 420
+    # End stops where the line wraps, so the word lands inside the passage.
+    $passage=@($source.body -split '\n' | Where-Object { $_.StartsWith('第二段') })[0]
+    $edited=@((Observe 'side-commit').body -split '\n' | Where-Object { $_.StartsWith('第二段') })[0]
+    Expect ($edited -ne $passage -and $edited.Replace('你','') -eq $passage) 'Text was not added to the passage'
+    $changed=$source.body.Replace($passage,$edited)
+    Wait-Saved $changed
+    $script:focusName="$title 正文"
+    Stop-Sample
+    $report.stage='reopen'
+    Start-Sample
+    Focus-Editor
+    Expect ((Stored).body -eq $changed -and (Words (Read-Editor)) -eq (Words $hidden)) 'The passage did not stay hidden'
+    $report.completed+='passages'
+}
 function Start-Sample {
     Need (!(Get-Process -Name thoughtrail -ErrorAction Ignore)) 'Another sandbox app is running'
     if (Test-Path $journal) {
@@ -241,8 +299,13 @@ function Start-Sample {
         }
     }
     Need ($windows.Count -eq 1 -and [SessionWindow]::Focus($hwnd)) 'Expected one dedicated window'
-    $j=Get-Content -LiteralPath $journal -Raw -Encoding UTF8 | ConvertFrom-Json
-    $records=@($j.windows.psobject.Properties.Value)
+    # The window can be on screen shortly before its session record is written.
+    for ($i=0; $i -lt 20; $i++) {
+        $j=Get-Content -LiteralPath $journal -Raw -Encoding UTF8 | ConvertFrom-Json
+        $records=@($j.windows.psobject.Properties.Value)
+        if ($records.Count -eq 1) { break }
+        Start-Sleep -Milliseconds 250
+    }
     Need ($records.Count -eq 1 -and $records[0].libraryId -eq $library.vaultId -and
         $records[0].libraryPath.Replace('\\?\','') -eq $vault) 'Wrong bound library'
 }
@@ -329,12 +392,14 @@ public static class ImeProbe {
     Type-Shortcut '^%r'
     Start-Sleep -Milliseconds 1200
     Test-Cancel 'flow'
+    Test-Passages
     Stop-Sample
-    Need (($report.completed -join ',') -eq 'single,quick,flow') 'Incomplete coverage'
+    Need (($report.completed -join ',') -eq 'single,quick,flow,passages') 'Incomplete coverage'
     $report.status='passed'
 } catch {
     $report.error="$($report.stage): $($_.Exception.Message)"
     $report.trace=$_.ScriptStackTrace
+    try { Save-Screen 'stopped' } catch { }
 } finally {
     try { Stop-Sample } catch { $report.closeError=$_.Exception.Message }
     $report | ConvertTo-Json -Depth 6 | Set-Content "$out\result.json" -Encoding UTF8

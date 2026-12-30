@@ -174,7 +174,7 @@ try {
   primary.on("pageerror",error=>errors.push(error.message));
   await Promise.all([primary.goto(url),peer.goto(url)]);
   await primary.getByText("在旁边写一份侧稿").waitFor();
-  // The shortcut cuts since M37; repeated copies go through the right-click menu.
+  // The shortcut sets passages aside; copies go through the right-click menu.
   const copy=async()=>{
     await primary.evaluate(()=>window.sideFixture.range(0,2));
     await primary.locator(".workspace .single-view .cm-line").first().click({button:"right",position:{x:4,y:8}});
@@ -182,8 +182,8 @@ try {
     const items=await primary.getByRole("menuitem").allTextContents();
     // Once there is a side draft the menu names the one it will land in.
     const names=await primary.evaluate(()=>window.sideFixture.data().state.drafts.map(draft=>`《${draft.name}》`));
-    const commands=items.filter(name=>/^(移|复制)到/.test(name)), target=commands[0]?.replace(/^移到/,"");
-    assert.deepEqual(commands,[`移到${target}`,`复制到${target}`]);
+    const commands=items.filter(name=>/^(收进|复制到)/.test(name)), target=commands[0]?.replace(/^收进/,"");
+    assert.deepEqual(commands,[`收进${target}`,`复制到${target}`]);
     assert.ok(names.length?names.includes(target):target==="侧稿",`${target} / ${names}`);
     await primary.getByRole("menuitem",{name:/^复制到/}).click();
   };
@@ -192,7 +192,7 @@ try {
   await copy();
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[0]?.body==="开头\n\n---\n\n开头");
   await primary.getByRole("button",{name:"侧稿更多"}).click();
-  await primary.getByRole("menuitemcheckbox",{name:"摘录自动插入分隔线"}).click();
+  await primary.getByRole("menuitemcheckbox",{name:"复制时插入分隔线"}).click();
   await copy();
   await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[0].body.endsWith("开头\n开头"));
   await primary.getByRole("button",{name:"新建侧稿",exact:true}).click();
@@ -241,58 +241,97 @@ try {
   await archive.click();
   await primary.getByRole("menuitem",{name:"晚班提纲",exact:true}).click();
   await primary.getByRole("tab",{name:"晚班提纲",selected:true}).waitFor();
-  // Ctrl+Alt+J cuts the passage into the last side draft; Ctrl+Z puts it back and takes it out of
-  // the side draft again, Ctrl+Y cuts it once more (M37).
-  const beforeCut=await primary.evaluate(()=>window.sideFixture.status("main").text);
+  // Ctrl+Alt+J sets the passage aside: the text stays in the body, hidden, and is shown in the last side draft.
+  const main=()=>primary.evaluate(()=>window.sideFixture.status("main").text);
+  const settles=(read,expected)=>primary.waitForFunction(([name,text])=>(name==="side" ? window.sideFixture.status("side").text : window.sideFixture.visible())===text,
+    [read,expected],{timeout:5000}).catch(async()=>assert.equal(await primary.evaluate(name=>name==="side" ? window.sideFixture.status("side").text : window.sideFixture.visible(),read),expected,
+    await primary.locator("output").innerText()));
+  const visible=expected=>settles("main",expected), sideText=expected=>settles("side",expected);
+  const whole=await main();
+  // Reopening a side draft ends with the caret in it.
+  await primary.waitForFunction(()=>!document.querySelector(".side-draft-new").disabled && window.sideFixture.status("side").focus);
   await primary.evaluate(()=>window.sideFixture.range(0,2));
   await primary.keyboard.press("Control+Alt+j");
-  await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头" && window.sideFixture.status("main").text.startsWith("\n"));
-  await primary.getByText("选中文字已移到《晚班提纲》").first().waitFor();
+  await visible(whole.slice(3));
+  await sideText("开头\n\n开头\n");
+  await primary.getByText("选中文字已收进《晚班提纲》").first().waitFor();
+  assert.equal(await main(),whole);
   await primary.keyboard.press("Control+z");
-  await primary.waitForFunction(text=>window.sideFixture.status("main").text===text,beforeCut);
-  await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头" && window.sideFixture.status("side").text==="开头");
-  await primary.getByText("已放回正文，《晚班提纲》里的这段也已移除").first().waitFor();
+  await visible(whole);
+  await sideText("开头\n");
+  await primary.getByText("已放回正文").first().waitFor();
   await primary.keyboard.press("Control+y");
-  await primary.waitForFunction(()=>window.sideFixture.status("main").text.startsWith("\n"));
-  await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头" && window.sideFixture.status("side").text==="开头\n开头");
-  await primary.getByText("已重新移到《晚班提纲》").first().waitFor();
-  // Once the side draft was written in after the cut, Ctrl+Z restores only the body and says so.
-  await primary.locator(".side-draft-content .cm-content").click();
-  await primary.keyboard.press("Control+End");
-  await primary.keyboard.type("。");
-  await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头。");
+  await visible(whole.slice(3));
+  await sideText("开头\n\n开头\n");
+  await primary.getByText("已重新收进《晚班提纲》").first().waitFor();
+  // Written in the side draft, the passage changes where it stands. Undoing it there changes it back.
+  await primary.locator(".side-draft-content .tr-passage").click();
+  await primary.keyboard.press("End");
+  await primary.keyboard.type("改过");
+  await primary.waitForFunction(()=>window.sideFixture.hidden()[0]==="开头改过");
+  await sideText("开头\n\n开头改过\n");
+  assert.equal(await main(),"开头改过"+whole.slice(2));
+  await primary.keyboard.press("Control+z");
+  await primary.waitForFunction(()=>window.sideFixture.hidden()[0]==="开头");
+  // Nothing done to the body reaches it: not a line moved past it, nor clearing everything around it.
+  await primary.evaluate(()=>window.sideFixture.range(3,3));
+  await primary.keyboard.press("Control+a");
+  await primary.keyboard.type("重写");
+  await visible("重写");
+  assert.deepEqual(await primary.evaluate(()=>window.sideFixture.hidden()),["开头"]);
+  await primary.keyboard.press("Control+z");
+  await visible(whole.slice(3));
+  // Its rule leads back to the place, and the caret there shows a mark that opens it again.
+  await primary.locator(".side-draft-content .tr-passage-rule__locate").click();
+  await primary.waitForFunction(()=>window.sideFixture.status("main").focus);
+  await primary.getByRole("button",{name:"收起侧稿"}).click();
+  await primary.locator(".workspace .tr-hidden-passage button").click();
+  await primary.locator(".side-draft-content .tr-passage-rule").waitFor();
+  // Several passages go together, and each to its place in the order of the body.
+  const [fold,line,part]=[whole.indexOf("折叠内容"),whole.indexOf("手稿"),whole.lastIndexOf("手稿的")];
+  assert.equal(await primary.evaluate(pairs=>window.sideFixture.ranges(pairs),[[part,part+3],[line,line+7]]),2);
+  await primary.locator(".workspace .single-view .cm-line",{hasText:"手稿的一行正文"}).first().click({button:"right",position:{x:4,y:8}});
+  await primary.getByRole("menuitem",{name:/^收进《/}).click();
+  await sideText("开头\n\n开头\n\n手稿的一行正文\n\n手稿的\n");
+  await primary.evaluate(([from,to])=>window.sideFixture.range(from,to),[fold,fold+4]);
+  await primary.keyboard.press("Control+Alt+j");
+  await sideText("开头\n\n开头\n\n折叠内容\n\n手稿的一行正文\n\n手稿的\n");
+  // Shown faintly on request, the text is still where it was.
+  await primary.getByRole("button",{name:"侧稿更多",exact:true}).click();
+  await primary.getByRole("menuitemcheckbox",{name:"在正文里显示收起的段落"}).click();
+  await primary.locator(".workspace .cm-line.tr-passage-shown").filter({hasText:"折叠内容"}).waitFor();
+  assert.ok(Number(await primary.locator(".workspace .tr-passage-shown").first().evaluate(el=>getComputedStyle(el).opacity))<.7);
+  await primary.getByRole("button",{name:"侧稿更多",exact:true}).click();
+  await primary.getByRole("menuitemcheckbox",{name:"在正文里显示收起的段落"}).click();
+  assert.equal(await primary.locator(".workspace .tr-passage-shown").count(),0);
+  // Deleting a passage in the side draft gives it back; only the separate command removes the text.
+  await primary.locator(".side-draft-content .tr-passage",{hasText:"折叠内容"}).click({clickCount:3});
+  await primary.keyboard.press("Delete");
+  await sideText("开头\n\n开头\n\n手稿的一行正文\n\n手稿的\n");
+  assert.ok((await primary.evaluate(()=>window.sideFixture.visible())).includes("折叠内容"));
+  assert.equal(await main(),whole);
+  await primary.locator(".side-draft-content .tr-passage-rule").nth(1).hover();
+  await primary.getByRole("button",{name:"从原文删除"}).nth(1).click();
+  await sideText("开头\n\n开头\n\n手稿的\n");
+  assert.equal(await main(),whole.slice(0,line)+whole.slice(line+8));
   await primary.evaluate(()=>window.sideFixture.range(0,0));
   await primary.keyboard.press("Control+z");
-  await primary.waitForFunction(text=>window.sideFixture.status("main").text===text,beforeCut);
-  await primary.getByText("《晚班提纲》后来有改动，只恢复了正文；移过去的文字仍留在侧稿").first().waitFor();
-  assert.equal(await primary.evaluate(()=>window.sideFixture.data().state.drafts[1].body),"开头\n开头。");
-  // Redo cuts the body again without adding the text a second time.
-  await primary.keyboard.press("Control+y");
-  await primary.waitForFunction(()=>window.sideFixture.status("main").text.startsWith("\n"));
-  await primary.waitForTimeout(400);
-  assert.equal(await primary.evaluate(()=>window.sideFixture.data().state.drafts[1].body),"开头\n开头。");
-  // If the passage was edited out of the side draft after such an undo, redo says the body lost it.
-  await primary.keyboard.press("Control+z");
-  await primary.waitForFunction(text=>window.sideFixture.status("main").text===text,beforeCut);
-  await primary.locator(".side-draft-content .cm-content").click();
-  await primary.keyboard.press("Control+a");
-  await primary.keyboard.type("改写");
-  await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="改写");
+  await primary.waitForFunction(text=>window.sideFixture.status("main").text===text,whole);
+  await sideText("开头\n\n开头\n\n手稿的一行正文\n\n手稿的\n");
+  for (let left=3; left; left--) {
+    await primary.locator(".side-draft-content .tr-passage-rule").first().hover();
+    await primary.getByRole("button",{name:"放回正文"}).first().click();
+    await primary.waitForFunction(count=>window.sideFixture.hidden().length===count,left-1);
+  }
+  await visible(whole);
+  // Giving a passage back is one step of the body too.
   await primary.evaluate(()=>window.sideFixture.range(0,0));
+  await primary.keyboard.press("Control+z");
+  await primary.waitForFunction(()=>window.sideFixture.hidden().length===1);
+  await sideText("开头\n\n手稿的\n");
   await primary.keyboard.press("Control+y");
-  await primary.waitForFunction(()=>window.sideFixture.status("main").text.startsWith("\n"));
-  await primary.getByText("重做只删了正文：《晚班提纲》里已没有这段。按 Ctrl+Z 可以把它恢复到正文").first().waitFor();
-  await primary.locator(".side-draft-content .cm-content").click();
-  await primary.keyboard.press("Control+a");
-  await primary.keyboard.type("开头\n开头。");
-  await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头。");
-  // Several passages move together in document order, the later one selected first (M36).
-  assert.equal(await primary.evaluate(()=>window.sideFixture.ranges([[40,44],[21,23]])),2);
-  await primary.locator(".workspace .single-view .cm-line").first().click({button:"right",position:{x:4,y:8}});
-  await primary.getByRole("menuitem",{name:/^移到《/}).click();
-  await primary.waitForFunction(()=>window.sideFixture.data().state.drafts[1].body==="开头\n开头。\n手稿\n一行正文");
-  assert.ok((await primary.evaluate(()=>window.sideFixture.status("main").text)).startsWith("\n:::fold 样例\n折叠内容\n:::\n的一行正文\n手稿的一行正文\n手稿的\n"));
-  await primary.getByText("2 段选中文字已移到《晚班提纲》").first().waitFor();
+  await visible(whole);
+  await sideText("开头\n");
   await peer.evaluate(()=>window.sideFixture.remote());
   await primary.getByRole("button",{name:"正文转为新侧稿"}).click();
   await primary.getByRole("alert").filter({hasText:"正文已变化"}).waitFor();

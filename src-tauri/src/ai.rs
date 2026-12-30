@@ -13,7 +13,8 @@ use tauri::{State, WebviewWindow};
 use tokio::sync::Notify;
 use uuid::Uuid;
 
-use crate::storage::bound_library_id;
+use crate::storage::{bound_library_id, side_drafts::passages};
+use rusqlite::OptionalExtension;
 pub(crate) mod dispatch;
 pub(crate) mod private_title;
 pub(crate) mod reference_text;
@@ -1407,8 +1408,9 @@ fn public_scope<'a>(
         }
         if let Some(target) = side {
             if target.library_id != source.library_id { return Err("侧稿已切换想法库".into()); }
-            let body = target.check(db,&source.document_id)?;
-            if !(if selection { body.contains(text) } else { body == text }) {
+            let (body, set_aside) = target.parts(db,&source.document_id)?;
+            // A polish is sent without the passages of the manuscript that the side draft shows.
+            if !(if selection { passages::without(&body, 0..body.len(), &set_aside).contains(text) } else { body == text }) {
                 return Err("侧稿内容已变化，请重新发起任务".into());
             }
         } else {
@@ -1424,11 +1426,15 @@ fn public_scope<'a>(
 }
 
 fn check_public_text(db: &rusqlite::Connection, id: &str, text: &str, selection: bool) -> Result<(), String> {
-    let eligible: bool = db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM public_documents WHERE id=?1 AND status!='trashed'
-         AND (CASE WHEN ?3 THEN instr(body,?2)>0 ELSE body=?2 END))",
-        rusqlite::params![id, text, selection], |row| row.get(0),
-    ).map_err(|e| e.to_string())?;
+    let body: Option<String> = db.query_row(
+        "SELECT body FROM public_documents WHERE id=?1 AND status!='trashed'", [id], |row| row.get(0),
+    ).optional().map_err(|e| e.to_string())?;
+    // What is sent is the manuscript as it reads, whose editor counts every line break as one.
+    let body = body.map(|body| passages::visible(db, id, body)).transpose()?;
+    let eligible = body.is_some_and(|body| {
+        let (body, text) = (passages::lines(&body), passages::lines(text));
+        if selection { body.contains(text.as_ref()) } else { body == text }
+    });
     if eligible { Ok(()) } else { Err("文档已移走或正文有变动，请重新发起任务".into()) }
 }
 
@@ -1550,8 +1556,8 @@ pub async fn generate_polish_proposal(
     let selected_references = {
         let db = crate::storage::open_database(&root)?;
         if let Some(target) = &target {
-            let body = target.check(&db,&input.source.document_id)?;
-            ReferenceVisibility::for_polish_body(&db,&body,input.selection_start,&input.text)?
+            let (body, set_aside) = target.parts(&db,&input.source.document_id)?;
+            ReferenceVisibility::for_polish_body(&db,&body,input.selection_start,&input.text,&set_aside)?
         } else {
             ReferenceVisibility::for_polish(&db, &input.source.document_id, input.selection_start, &input.text)?
         }
@@ -2073,6 +2079,25 @@ mod tests {
             .cancel(library_b, &task_id)
             .expect("second library task should remain active"));
         registry.finish(library_b, &task_id);
+    }
+
+    #[test]
+    fn prepared_text_is_the_manuscript_without_the_passages_set_aside() {
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path();
+        let doc = crate::storage::create_document_at(root, "甲段\r\n\r\n乙段\r\n\r\n丙段").unwrap();
+        let db = crate::storage::open_database(root).unwrap();
+        db.execute_batch(&format!(
+            "INSERT INTO side_drafts(id,document_id,name,body,ordinal,created_at,updated_at) VALUES('s','{0}','一稿','',1,0,0);
+             INSERT INTO side_passages(id,document_id,side_id,start_at,end_at,tail,text) VALUES('p','{0}','s',4,6,2,'乙段')",
+            doc.id
+        )).unwrap();
+        // The window counts every line break as one once something is hidden.
+        assert!(check_public_text(&db, &doc.id, "甲段\n\n丙段", false).is_ok());
+        assert!(check_public_text(&db, &doc.id, "段\n\n丙", true).is_ok());
+        for (text, selection) in [("甲段\r\n\r\n乙段\r\n\r\n丙段", false), ("乙段", true)] {
+            assert!(check_public_text(&db, &doc.id, text, selection).is_err());
+        }
     }
 
     #[tokio::test]

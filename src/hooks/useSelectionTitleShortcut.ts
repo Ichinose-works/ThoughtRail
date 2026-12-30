@@ -3,6 +3,7 @@ import type { Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { validateInlineTitle } from "../components/InlineTitleEditor";
 import { shortcutMatchesEvent } from "../utils/shortcutPreferences";
+import { shownSelection } from "../passageExtensions";
 import {
   ADD_TITLE_SELECTION, TITLE_SOURCE_CHANGED, markTitleFragments, mergeTitleFragments,
   titleFromFragments, titleOutsideViewport, type TitleFragment
@@ -57,7 +58,7 @@ export function useSelectionTitleShortcut(options: {
       const id = view.dom.dataset.editorDocumentId;
       if (!id || !view.dom.isConnected || view.composing || current.current.blocked() ||
           current.current.available?.(id) === false) return;
-      const selected = view.state.selection.ranges.filter(range => !range.empty);
+      const selected = shownSelection(view.state);
       if (!selected.length) return;
       const meaningful = selected.filter(range => titleFromFragments(view.state.doc, [range]));
       if (!meaningful.length) { current.current.onError("请选择含有文字的片段。"); return; }
@@ -92,7 +93,7 @@ export function useSelectionTitleShortcut(options: {
       const editKey = shortcutMatchesEvent(state.shortcut, event);
       const cancelKey = target && event.key === "Escape";
       if (!addKey && !editKey && !cancelKey) return;
-      const ranges = mergeTitleFragments(view.state.selection.ranges);
+      const ranges = mergeTitleFragments(shownSelection(view.state));
       const atCaret = editKey && !target && !ranges.length && state.onEdit && titleOutsideViewport(view);
       if (!target && !ranges.length && !atCaret) return;
       event.preventDefault();

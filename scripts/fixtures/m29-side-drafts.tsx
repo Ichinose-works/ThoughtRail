@@ -16,18 +16,21 @@ import { DEFAULT_SHORTCUT_PREFERENCES } from "../../src/utils/shortcutPreference
 import { DEFAULT_EDITOR_DISPLAY_PREFERENCES } from "../../src/utils/editorDisplayPreferences";
 import { captureEditorScrollAnchor } from "../../src/utils/editorScrollAnchor";
 import type { SideAction, SideDrafts } from "../../src/services/sideDrafts";
+import { passagesOf, passagesShown, rememberPassages, showPassages, withoutRanges, extentOf, type Passage } from "../../src/services/passages";
+import { passagesField } from "../../src/passageExtensions";
 
 const ownerId = "00000000-0000-4000-8000-000000000011";
 const base = "开头\n:::fold 样例\n折叠内容\n:::\n" + "手稿的一行正文\n".repeat(85);
 const empty = (): SideDrafts => ({drafts:[], archived:[], lastUsedId:null, separators:true});
 function read() {
   return JSON.parse(localStorage.getItem("fixture-data") || "null") ??
-    {body:base, state:empty(), token:null, untouched:[], archivedBodies:{}, order:[]};
+    {body:base, version:1, passages:[], state:empty(), token:null, untouched:[], archivedBodies:{}, order:[]};
 }
 function write(value: unknown) { localStorage.setItem("fixture-data", JSON.stringify(value)); }
-function doc(body: string) {
+const marker=(id: string)=>`[[tr-excerpt:${id}]]`;
+function doc(body: string, version = 1, passages: Passage[] = []) {
   return { id:ownerId, title:"河岸手稿", body, folderId:"inbox", kind:"未分类", tags:[], updatedLabel:"现在",
-    updatedAt:1, sequence:0, viewState:{documentId:ownerId, anchor:0, head:0, scrollTop:0, updatedAt:0}};
+    updatedAt:version, passages, sequence:0, viewState:{documentId:ownerId, anchor:0, head:0, scrollTop:0, updatedAt:0}};
 }
 mockIPC(async (command,args: Record<string, any> = {}) => {
   const data=read(), state: SideDrafts=data.state;
@@ -42,7 +45,17 @@ mockIPC(async (command,args: Record<string, any> = {}) => {
   }
   if (command!=="mutate_side_draft") throw new Error(command);
   const a = args.action as SideAction;
-  let main=null, affectedId=null, transferToken=null, appended=null;
+  let main=null, affectedId=null, transferToken=null;
+  const added: string[]=[];
+  const manuscript=()=>doc(data.body,++data.version,data.passages);
+  /** The same bookkeeping as the library: rows end, their markers and lines go. */
+  function end(ids: string[]) {
+    for (const side of state.drafts) for (const id of ids) if (side.body.includes(marker(id))) {
+      side.body=side.body.replace(new RegExp(`\\[\\[tr-excerpt:${id}\\]\\]\\n{0,2}`),"").replace(/\n\n$/,"\n").trimStart(); side.revision++;
+    }
+    data.passages=data.passages.filter((passage: Passage)=>!ids.includes(passage.id));
+    main=manuscript();
+  }
   const separatorAfter=(body:string)=>body ? state.separators ? "\n\n---\n\n" : "\n" : "";
   function create(name:string,body:string) {
     const id=crypto.randomUUID();
@@ -96,6 +109,10 @@ mockIPC(async (command,args: Record<string, any> = {}) => {
       } else {
         delete data.archivedBodies[a.sideId];
       }
+      if (a.kind==="delete") {
+        const kept=data.passages.filter((passage: Passage)=>passage.sideId===a.sideId).map((passage: Passage)=>passage.id);
+        if (kept.length) end(kept);
+      }
       if (a.kind!=="reopen") {
         state.drafts=state.drafts.filter(d=>d.id!==a.sideId);
         if (state.lastUsedId===a.sideId) state.lastUsedId=null;
@@ -109,31 +126,37 @@ mockIPC(async (command,args: Record<string, any> = {}) => {
       const side=state.drafts.find(d=>d.id===affectedId)!;
       data.untouched=data.untouched.filter((id:string)=>id!==side.id);
       state.lastUsedId=side.id;
-      const separator=separatorAfter(side.body), text=a.ranges.map(r=>data.body.slice(r.from,r.to)).join("\n");
-      side.body+=separator+text; appended={separator,text};
       side.revision++;
-      if(a.moveText) {for (const r of [...a.ranges].reverse()) data.body=data.body.slice(0,r.from)+data.body.slice(r.to);main=doc(data.body);}
+      if(!a.moveText) { side.body+=separatorAfter(side.body)+a.ranges.map(r=>data.body.slice(r.from,r.to)).join("\n"); break; }
+      a.ranges.forEach((r,index)=>{
+        const id=a.ids?.[index] ?? crypto.randomUUID();
+        const whole=(!r.from || data.body[r.from-1]==="\n") && data.body[r.to]==="\n";
+        added.push(id);
+        const next=data.passages.find((passage: Passage)=>passage.sideId===side.id && passage.from>r.from);
+        data.passages.push({id,sideId:side.id,...r,lead:0,tail:whole?1:0});
+        data.passages.sort((left: Passage,right: Passage)=>left.from-right.from);
+        if (next) side.body=side.body.replace(marker(next.id),`${marker(id)}\n\n${marker(next.id)}`);
+        else side.body=(side.body ? side.body.replace(/\n*$/,"\n\n") : "")+marker(id)+"\n";
+      });
+      main=manuscript();
       break;
     }
-    case "withdrawExcerpt": {
-      const side=state.drafts.find(d=>d.id===a.sideId), added=a.separator+a.text;
-      if (!side) throw new Error("SIDE_EXCERPT_MISSING");
-      if (side.revision!==a.expectedRevision || !side.body.endsWith(added)) throw new Error("SIDE_EXCERPT_CHANGED");
-      side.body=side.body.slice(0,side.body.length-added.length); side.revision++; affectedId=side.id; break;
-    }
-    case "restoreExcerpt": {
-      const side=state.drafts.find(d=>d.id===a.sideId);
-      if (!side) throw new Error("本篇中找不到打开的指定侧稿");
-      const separator=separatorAfter(side.body);
-      side.body+=separator+a.text; side.revision++; affectedId=side.id; appended={separator,text:a.text}; break;
+    case "release": end(a.ids); break;
+    case "erase": {
+      for (const passage of [...data.passages].reverse() as Passage[]) if (a.ids.includes(passage.id)) {
+        const {from,to}=extentOf(passage); data.body=data.body.slice(0,from)+data.body.slice(to);
+        for (const other of data.passages) if (other.from>=to) {other.from-=to-from;other.to-=to-from;}
+      }
+      end(a.ids); break;
     }
   }
   write(data);
-  return {state,main,affectedId,transferToken,appended};
+  return {state,main,affectedId,transferToken,passages:added};
 });
 
 function App() {
-  const [owner,setOwner]=useState(()=>doc(read().body));
+  const [owner,setOwner]=useState(()=>{ const {body,version,passages}=read(); rememberPassages(ownerId,body,passages,version); return doc(body); });
+  const latest=useRef(owner.body);
   const [open,setOpen]=useState(true);
   const [directoryHidden,setDirectoryHidden]=useState(false);
   const [message,setMessage]=useState("");
@@ -153,7 +176,7 @@ function App() {
           {undo ? "撤回整稿转移" : "正文转为新侧稿"}</button>)}</header>
       <div className="side-draft-workspace"><div className="side-draft-primary"><main className="single-view" style={{padding:12}}>
         <MarkdownEditor documentId={ownerId} value={owner.body} ariaLabel="正文" onChange={body=>{
-          dirty.current=true; setOwner(old=>({...old,body}));
+          dirty.current=true; latest.current=body; setOwner(old=>({...old,body}));
         }}/></main></div></div><output>{message}</output></section>
         <PanelToggle side="right" name="侧稿" open={open} onToggle={()=>setOpen(old=>!old)}/>
         {open && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH} width={layout.width}
@@ -163,9 +186,15 @@ function App() {
           displayPreferences={{...DEFAULT_EDITOR_DISPLAY_PREFERENCES, quickIdeaTitleVisible:false}} onTransferUndoChange={(_id,available)=>setCanUndo(available)}
           onTransferred={(_id,name)=>setMessage(`全文已移到《${name}》`)}
           onActivate={()=>{}} flushDocument={async()=>{
-            if(dirty.current) {const state=read();state.body=owner.body;write(state);dirty.current=false;}
+            if(dirty.current) {const state=read();state.body=latest.current;
+              // A save moves the passages the library knows; it does not add any.
+              const at=passagesOf(ownerId,latest.current);
+              state.passages=state.passages.map((passage: Passage)=>at.find(other=>other.id===passage.id) ?? passage);write(state);dirty.current=false;}
             return true;
-          }} applyDocument={stored=>{dirty.current=false;setOwner(stored as ReturnType<typeof doc>);}}
+          }} applyDocument={stored=>{dirty.current=false;latest.current=stored.body;setOwner({...stored} as ReturnType<typeof doc>);}}
+          readBody={()=>latest.current} onOwnerChange={(_id,body)=>{dirty.current=true;latest.current=body;setOwner(old=>({...old,body}));}}
+          refreshDocument={async()=>{const {body,version,passages}=read();rememberPassages(ownerId,body,passages,version);latest.current=body;setOwner(doc(body));}}
+          onToggleHiddenShown={()=>showPassages(!passagesShown())}
           onPosition={()=>{}} notice={setMessage} imageAssets={[]} onImportImage={async()=>{throw new Error("fixture");}}
           shortcuts={DEFAULT_SHORTCUT_PREFERENCES}/>
     </div>;
@@ -192,6 +221,9 @@ Object.assign(window,{sideFixture:{
     return v.state.doc.toString();
   },
   redo:(where:"main"|"side")=>redo(view(where)),
+  /** The manuscript as it reads, and the text of what it hides. */
+  visible:()=>{const {state}=view("main");return withoutRanges(state.doc.toString(),state.field(passagesField).map(extentOf));},
+  hidden:()=>{const {state}=view("main");return state.field(passagesField).map(p=>state.sliceDoc(p.from,p.to));},
   range:(from:number,to:number)=>{const v=view("main");v.dispatch({selection:{anchor:from,head:to}});v.focus();},
   ranges:(pairs:[number,number][])=>{const v=view("main");v.dispatch({selection:EditorSelection.create(pairs.map(([a,b])=>EditorSelection.range(a,b)))});v.focus();return v.state.selection.ranges.length;},
   data:read,

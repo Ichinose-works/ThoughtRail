@@ -20,7 +20,7 @@ mod blank_draft_tests;
 #[path = "privacy_storage_tests.rs"]
 mod privacy_storage_tests;
 
-pub(crate) const SCHEMA_VERSION: i64 = 37;
+pub(crate) const SCHEMA_VERSION: i64 = 38;
 
 pub(crate) mod aggregate_merge;
 mod readiness;
@@ -1180,6 +1180,9 @@ pub struct StoredDocument {
     sequence: i64,
     tree_rank: i64,
     view_state: DocumentViewState,
+    /// Passages of the body that are set aside in side drafts.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    passages: Vec<side_drafts::passages::Passage>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -1512,11 +1515,15 @@ pub struct SaveDocumentCheckedInput {
     expected_body: String,
     #[serde(default)]
     force: bool,
+    /// Where this window's editor holds the passages set aside.
+    #[serde(default)]
+    passages: Vec<side_drafts::passages::Position>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveReceipt {
+    passages: Vec<side_drafts::passages::Passage>,
     visibility_changed: bool,
     id: String,
     updated_at: i64,
@@ -2070,6 +2077,9 @@ fn apply_migrations(connection: &mut Connection) -> Result<(), String> {
     if current_version < 37 {
         run_migration(connection, 37, side_drafts::archive::MIGRATION)?;
     }
+    if current_version < 38 {
+        run_migration(connection, 38, side_drafts::passages::MIGRATION)?;
+    }
     Ok(())
 }
 
@@ -2447,7 +2457,29 @@ fn stored_document_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredD
             scroll_top: row.get(16)?,
             updated_at: row.get(17)?,
         },
+        passages: Vec::new(),
     })
+}
+
+fn attach_side_passages(
+    connection: &Connection,
+    documents: &mut [StoredDocument],
+) -> Result<(), String> {
+    if let [document] = documents {
+        document.passages =
+            side_drafts::passages::of_document(connection, &document.id, &document.body)?;
+        return Ok(());
+    }
+    let mut passages = side_drafts::passages::of_documents(
+        connection,
+        documents
+            .iter()
+            .map(|document| (document.id.as_str(), document.body.as_str())),
+    )?;
+    for document in documents {
+        document.passages = passages.remove(&document.id).unwrap_or_default();
+    }
+    Ok(())
 }
 
 fn attach_document_tags(
@@ -2500,6 +2532,7 @@ pub(crate) fn get_document(
         .ok_or_else(|| "文档不存在".to_string())?;
     let mut documents = vec![document];
     attach_document_tags(connection, &mut documents)?;
+    attach_side_passages(connection, &mut documents)?;
     Ok(documents.remove(0))
 }
 
@@ -2527,6 +2560,7 @@ fn list_documents_at(vault_path: &Path) -> Result<Vec<StoredDocument>, String> {
     })?;
     drop(statement);
     attach_document_tags(&connection, &mut documents)?;
+    attach_side_passages(&connection, &mut documents)?;
     Ok(documents)
 }
 
@@ -6574,6 +6608,7 @@ fn list_trashed_documents_at(vault_path: &Path) -> Result<Vec<StoredDocument>, S
         .map_err(|error| format!("无法解析回收站文档：{error}"))?;
     drop(statement);
     attach_document_tags(&connection, &mut documents)?;
+    attach_side_passages(&connection, &mut documents)?;
     Ok(documents)
 }
 
@@ -7217,7 +7252,7 @@ fn restore_revision_at(
         .execute(
             "UPDATE documents SET title = ?1, title_origin = 'manual', title_locked = 1, \
              body = ?2, document_type = ?3, type_locked = 1, folder_id = ?4, status = ?5, \
-             trashed_at = NULL, updated_at = ?6, content_hash = ?7, sequence = ?8 WHERE id = ?9",
+             trashed_at = NULL, updated_at = MAX(updated_at + 1, ?6), content_hash = ?7, sequence = ?8 WHERE id = ?9",
             params![
                 title,
                 body,
@@ -7329,6 +7364,7 @@ fn save_document_with_connection<F>(
     input: &SaveDocumentInput,
     expected_content_hash: Option<&str>,
     force: bool,
+    positions: &[side_drafts::passages::Position],
     before_commit: F,
 ) -> Result<SaveReceipt, String>
 where
@@ -7376,6 +7412,8 @@ where
                 .to_string(),
         );
     }
+    // Windows tell a later state from an earlier one by this time, so it never stands still.
+    let saved_at = timestamp.max(existing_updated_at + 1);
     let persisted_updated_at = if existing_hash != hash {
         if content_conflict {
             insert_revision(
@@ -7390,16 +7428,17 @@ where
         transaction
             .execute(
                 "UPDATE documents SET body = ?1, updated_at = ?2, content_hash = ?3 WHERE id = ?4",
-                params![input.body, timestamp, hash, input.id],
+                params![input.body, saved_at, hash, input.id],
             )
             .map_err(|error| {
                 crate::diagnostics::sqlite_error("save_document_with_connection", &error);
                 format!("无法保存正文：{error}")
             })?;
-        timestamp
+        saved_at
     } else {
         existing_updated_at
     };
+    side_drafts::passages::take_positions(&transaction, &input.id, &input.body, positions)?;
     crate::asset::sync_document_asset_links(&transaction, &input.id, &input.body)?;
     transaction
         .execute(
@@ -7411,12 +7450,14 @@ where
             format!("无法保存草稿显示状态：{error}")
         })?;
     before_commit(&transaction)?;
+    let passages = side_drafts::passages::of_document(&transaction, &input.id, &input.body)?;
     crate::diagnostics::sql("save.commit", || transaction.commit()).map_err(|error| {
         crate::diagnostics::sqlite_error("save_document_with_connection", &error);
         format!("无法提交正文：{error}")
     })?;
     crate::diagnostics::document_result("save.result", "committed", persisted_updated_at);
     Ok(SaveReceipt {
+        passages,
         visibility_changed: !was_visible,
         id: input.id.clone(),
         updated_at: persisted_updated_at,
@@ -7433,7 +7474,7 @@ pub(crate) fn save_document_at(
     crate::diagnostics::document(&input.id);
     crate::storage::ensure_vault_ready_at(vault_path)?;
     let mut connection = open_database(vault_path)?;
-    save_document_with_connection(&mut connection, input, None, false, |_| Ok(()))
+    save_document_with_connection(&mut connection, input, None, false, &[], |_| Ok(()))
 }
 
 pub(crate) fn save_document_checked_at(
@@ -7454,6 +7495,7 @@ pub(crate) fn save_document_checked_at(
         &save_input,
         Some(&expected_hash),
         input.force,
+        &input.passages,
         |_| Ok(()),
     )
 }
@@ -7468,7 +7510,7 @@ pub(crate) fn replace_document_body_in_transaction(
     insert_revision(transaction, document_id, history_reason, timestamp)?;
     transaction
         .execute(
-            "UPDATE documents SET body = ?1, updated_at = ?2, content_hash = ?3 WHERE id = ?4",
+            "UPDATE documents SET body = ?1, updated_at = MAX(updated_at, ?2), content_hash = ?3 WHERE id = ?4",
             params![body, timestamp, content_hash(body), document_id],
         )
         .map_err(|error| format!("无法批量替换正文：{error}"))?;
@@ -9603,7 +9645,7 @@ fn apply_ai_polish_at(
     let hash = content_hash(&input.new_body);
     transaction
         .execute(
-            "UPDATE documents SET body = ?1, updated_at = ?2, content_hash = ?3 WHERE id = ?4",
+            "UPDATE documents SET body = ?1, updated_at = MAX(updated_at + 1, ?2), content_hash = ?3 WHERE id = ?4",
             params![&input.new_body, timestamp, hash, &input.document_id],
         )
         .map_err(|error| format!("无法应用润色：{error}"))?;
@@ -9684,7 +9726,7 @@ fn reapply_polish_candidate_at(
     let hash = content_hash(&input.new_body);
     transaction
         .execute(
-            "UPDATE documents SET body = ?1, updated_at = ?2, content_hash = ?3 WHERE id = ?4",
+            "UPDATE documents SET body = ?1, updated_at = MAX(updated_at + 1, ?2), content_hash = ?3 WHERE id = ?4",
             params![&input.new_body, timestamp, hash, &document_id],
         )
         .map_err(|error| format!("无法重新应用润色选择：{error}"))?;
@@ -10929,6 +10971,7 @@ mod tests {
             &input,
             Some(&content_hash("first")),
             false,
+            &[],
             |_| Ok(()),
         )
         .unwrap();
@@ -10943,6 +10986,7 @@ mod tests {
             &stale,
             Some(&content_hash("first")),
             false,
+            &[],
             |_| Ok(()),
         )
         .unwrap_err();
@@ -11094,6 +11138,7 @@ mod tests {
                             body: body.clone(),
                             expected_body: expected.clone(),
                             force: false,
+                            passages: Vec::new(),
                         },
                     ) {
                         failed
@@ -14508,6 +14553,7 @@ mod tests {
                 body: "窗口 A 已保存".to_string(),
                 expected_body: "共同起点".to_string(),
                 force: false,
+                passages: Vec::new(),
             },
         )
         .unwrap();
@@ -14519,6 +14565,7 @@ mod tests {
                 body: "窗口 B 的未保存文字".to_string(),
                 expected_body: "共同起点".to_string(),
                 force: false,
+                passages: Vec::new(),
             },
         )
         .unwrap_err();
@@ -14537,6 +14584,7 @@ mod tests {
                 body: "窗口 B 的未保存文字".to_string(),
                 expected_body: "共同起点".to_string(),
                 force: true,
+                passages: Vec::new(),
             },
         )
         .unwrap();
@@ -16415,6 +16463,7 @@ mod tests {
             },
             None,
             false,
+            &[],
             |_| Ok(()),
         )
         .expect_err("query-only database must reject writes");
@@ -16450,6 +16499,7 @@ mod tests {
             },
             None,
             false,
+            &[],
             |_| Ok(()),
         )
         .expect_err("locked database must reject the competing write");
@@ -16483,6 +16533,7 @@ mod tests {
             },
             None,
             false,
+            &[],
             |_| Err("模拟磁盘提交失败".to_string()),
         )
         .expect_err("injected commit gate must fail");
@@ -16516,6 +16567,7 @@ mod tests {
             },
             None,
             false,
+            &[],
             |_| Ok(()),
         )
         .expect("committed checkpoint should save");

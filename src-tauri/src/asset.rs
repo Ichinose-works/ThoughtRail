@@ -235,6 +235,7 @@ pub(crate) fn sync_document_asset_links(
             .map_err(|error| format!("无法记录文档图片关联：{error}"))?;
     }
     crate::file_snapshot::sync_links(transaction, document_id, body)?;
+    crate::storage::side_drafts::passages::sync(transaction, document_id, body)?;
     crate::paragraph_refs::sync_source(transaction, document_id, body)
 }
 

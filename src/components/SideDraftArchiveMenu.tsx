@@ -45,8 +45,8 @@ export function SideDraftArchiveMenu({ archived, ready, onReopen, onDelete }: Ar
   </div>;
 }
 
-export function SideDraftDeleteDialog({ draft, onDelete, onCancel }: {
-  draft: SideDraftEntry; onDelete: () => void; onCancel: () => void;
+export function SideDraftDeleteDialog({ draft, passages = 0, onDelete, onCancel }: {
+  draft: SideDraftEntry; passages?: number; onDelete: () => void; onCancel: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -58,7 +58,7 @@ export function SideDraftDeleteDialog({ draft, onDelete, onCancel }: {
     aria-labelledby="side-draft-delete-title" aria-describedby="side-draft-delete-detail"
     onCancel={event => { event.preventDefault(); onCancel(); }}>
     <h2 id="side-draft-delete-title">删除侧稿《{draft.name}》？</h2>
-    <p id="side-draft-delete-detail">它的历史也会一起删除，不能恢复。</p>
+    <p id="side-draft-delete-detail">它的历史也会一起删除，不能恢复。{passages > 0 && `从正文收来的 ${passages} 段会回到正文。`}</p>
     <footer>
       <button type="button" className="secondary-dialog-action" autoFocus onClick={onCancel}>取消</button>
       <button type="button" className="primary-dialog-action is-danger" onClick={onDelete}>删除</button>
