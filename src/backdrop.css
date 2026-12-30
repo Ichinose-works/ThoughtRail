@@ -1,0 +1,96 @@
+/* A picture behind the page. Without `data-backdrop` nothing here applies and every surface stays opaque. */
+.app-shell[data-backdrop] {
+  --picture: var(--backdrop-image) var(--backdrop-position) / var(--backdrop-size) no-repeat;
+  --plain-sidebar-panel: var(--sidebar-panel);
+  background: var(--picture) var(--canvas);
+}
+.app-shell[data-backdrop] > .workspace { background: var(--backdrop-page); }
+.app-shell[data-backdrop] :is(.workspace-toolbar, .title-draft-notice, .workspace-empty-state) { background: var(--backdrop-paper); }
+.app-shell[data-backdrop] .flow-view { background: transparent; }
+/* The narrow side column is text from edge to edge, so one paper lies under all of it. */
+.app-shell[data-backdrop] > .side-draft-panel { background: linear-gradient(var(--backdrop-paper), var(--backdrop-paper)) var(--backdrop-page); }
+.app-shell[data-backdrop] .side-draft-toolbar { background: transparent; }
+
+/* One sheet as wide as the text and its margins, fixed while the text scrolls over it.
+   Where less than 60px of picture would be left at the sides, the sheet takes the whole width.
+   The first two layers carry the information line on under the scrollbar gutter beside it. */
+.app-shell[data-backdrop] :is(.single-view, .flow-scroll) {
+  --sheet: calc(var(--text-column, 100%) / 2 + 44px);
+  --reach: max(var(--sheet), (var(--sheet) + 60px - 50%) * 999);
+  --middle: calc(50% - 7px);
+  --line: 0 100% / 100% var(--information-line, 0px) no-repeat;
+  background:
+    linear-gradient(var(--backdrop-cover), var(--backdrop-cover)) var(--line),
+    linear-gradient(var(--backdrop-paper), var(--backdrop-paper)) var(--line),
+    linear-gradient(90deg, transparent calc(var(--middle) - var(--reach)),
+      var(--backdrop-paper) calc(var(--middle) - var(--reach)) calc(var(--middle) + var(--reach)), transparent calc(var(--middle) + var(--reach)))
+      0 0 / 100% calc(100% - var(--information-line, 0px)) no-repeat;
+}
+.app-shell[data-backdrop] .flow-scroll { --text-column: calc(min(980px, 100% - 46px) - 68px); }
+.app-shell[data-backdrop] > .side-draft-panel .single-view { background: linear-gradient(var(--backdrop-cover), var(--backdrop-cover)) var(--line); }
+
+.app-shell[data-backdrop] .single-view:has(> .statusbar) { --information-line: 33px; }
+.app-shell[data-backdrop] .single-view > .statusbar { box-sizing: border-box; min-height: var(--information-line); background: var(--editor-background); }
+.app-shell[data-backdrop] .single-view > .statusbar::before { content: none; }
+
+.app-shell[data-backdrop] :is(.single-view, .flow-scroll)::-webkit-scrollbar-track { background: transparent; }
+.app-shell[data-backdrop] :is(.single-view, .flow-scroll)::-webkit-scrollbar-thumb { border-color: transparent; background-clip: padding-box; }
+
+/* Surfaces with text passing or lying underneath join in on request. Each paints the same picture again
+   in the same place, so the picture carries on through it and the text does not. Menus stay plain. */
+.app-shell[data-backdrop="through"] .single-view > .statusbar {
+  background: linear-gradient(var(--backdrop-cover), var(--backdrop-cover)), linear-gradient(var(--backdrop-paper), var(--backdrop-paper)),
+    linear-gradient(var(--backdrop-page), var(--backdrop-page)), var(--picture) fixed var(--canvas);
+}
+.app-shell[data-backdrop="through"] .flow-statusbar { background: linear-gradient(var(--backdrop-cover), var(--backdrop-cover)) var(--backdrop-paper); }
+.app-shell[data-backdrop="through"] :is(.history-view, .vault-dialog:not(.settings-embedded-dialog)) {
+  background: linear-gradient(var(--backdrop-sheet), var(--backdrop-sheet)), var(--picture) fixed var(--canvas);
+}
+.app-shell[data-backdrop="through"] .vault-dialog :is(.vault-dialog__header, .vault-dialog__body, .vault-dialog__footer, .settings-detail-header, .settings-detail-pane, .settings-embedded-dialog, .editor-display-preview) { background: transparent; }
+.app-shell[data-backdrop="through"] .settings-master-pane { background: color-mix(in srgb, var(--surface-secondary) var(--backdrop-raised), transparent); }
+.app-shell[data-backdrop="through"] .settings-rows { background: color-mix(in srgb, var(--surface-raised) var(--backdrop-raised), transparent); }
+
+.app-shell[data-backdrop] :is(.tab.is-active, .document-tags > :is(span, button), .flow-switch) {
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+.app-shell[data-backdrop] .overview-rail { background: color-mix(in srgb, var(--body-muted) 12%, var(--backdrop-paper)); }
+
+/* Everything mixed with the directory's ground becomes a tint over the picture. */
+.app-shell[data-backdrop] > .sidebar {
+  --sidebar: transparent;
+  --sidebar-panel: color-mix(in srgb, var(--sidebar-text) 6%, transparent);
+  --active-document-background: color-mix(in srgb, var(--sidebar-text) 15%, transparent);
+  --folder-focus-background: var(--active-document-background);
+  --sidebar-hover-background: color-mix(in srgb, var(--sidebar-text) 9%, transparent);
+  background: var(--backdrop-sidebar);
+}
+.app-shell[data-backdrop] > .sidebar option { background-color: var(--plain-sidebar-panel); }
+
+/* Settings */
+.backdrop-sample:not(:has(> i)) { grid-template-columns: 1fr; place-items: center; }
+.backdrop-sample:has(> i) { background: var(--backdrop-image) center / cover; }
+.backdrop-sample > i { background: var(--backdrop-sidebar); }
+.backdrop-sample > span { display: grid; align-self: stretch; justify-self: stretch; place-items: center; background: var(--backdrop-page); }
+
+.backdrop-frame {
+  display: flex;
+  overflow: hidden;
+  max-width: 100%;
+  border-radius: 9px;
+  background: var(--backdrop-image) var(--backdrop-position) / var(--backdrop-size) no-repeat;
+  box-shadow: 0 0 0 1px var(--border-strong);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.backdrop-frame:active { cursor: grabbing; }
+.backdrop-frame:focus-visible { outline: 2px solid var(--keyboard-focus); outline-offset: 2px; }
+.backdrop-frame > i { flex: none; background: var(--backdrop-sidebar); }
+.backdrop-frame > div { flex: 1; background: var(--backdrop-page); }
+.backdrop-frame b { display: grid; height: 100%; margin-inline: auto; place-items: center; background: var(--backdrop-paper); font: 600 20px var(--manuscript-title-default); }
+.backdrop-picture { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; padding: 14px 16px; font-size: 13px; }
+.backdrop-picture__actions { display: flex; gap: 8px; margin-inline-start: auto; }
+.backdrop-palettes { display: flex; gap: 14px; justify-self: end; }
+.backdrop-palettes button { display: flex; overflow: hidden; width: 66px; height: 28px; padding: 0; border: 0; border-radius: 7px; box-shadow: 0 0 0 1px var(--border-strong); cursor: pointer; }
+.backdrop-palettes button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--accent); }
+.backdrop-palettes i { flex: 1; align-self: stretch; }

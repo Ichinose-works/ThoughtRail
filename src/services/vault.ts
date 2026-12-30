@@ -190,7 +190,7 @@ export function toThoughtDocument(document: StoredDocumentDto): ThoughtDocument 
   };
 }
 
-function fileAsBase64(file: File): Promise<string> {
+export function fileAsBase64(file: Blob & { name?: string }): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error(`无法读取图片 ${file.name || "剪贴板图片"}`));

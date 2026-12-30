@@ -158,7 +158,7 @@ const proseTheme = EditorView.theme({
     textDecorationLine: "underline line-through"
   },
   ".tr-comment": {
-    color: "#2f8a55"
+    color: "var(--comment, #2f8a55)"
   },
   ".tr-footnote-reference": {
     color: "var(--accent)",

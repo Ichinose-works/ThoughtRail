@@ -11,24 +11,23 @@ import {
   type TitleFontFamily
 } from "../utils/editorDisplayPreferences";
 import type { ThemePreferences } from "../utils/themePreferences";
+import type { Backdrop } from "../hooks/useBackdrop";
 import { DialogPresentation } from "./DialogPresentation";
 import { ThemeSettings } from "./ThemeSettings";
+import { BackdropSettings } from "./BackdropSettings";
 import { LocalFontPicker } from "./LocalFontPicker";
 import { AppIconSettings } from "./AppIconSettings";
 import { COMPACT_IMAGE_HEIGHT, DEFAULT_IMAGE_HEIGHT_PERCENT, MIN_IMAGE_HEIGHT_PERCENT, TALL_IMAGE_HEIGHT } from "../utils/imageDimensions";
 import { EDITOR_BOLD_STYLE, editorHeadingStyle } from "../utils/editorTypography";
 import { Icon } from "./Icon";
-import { SettingsGroup, ToggleRow } from "./SettingsRows";
-
-/** Lets the stylesheet colour the part of the track up to the thumb. */
-const rangeFill = (value: number, min: number, max: number) =>
-  ({ "--range-fill": `${(value - min) / (max - min) * 100}%` }) as CSSProperties;
+import { SettingsGroup, ToggleRow, rangeFill } from "./SettingsRows";
 
 interface EditorDisplayDialogProps {
   preferences: EditorDisplayPreferences;
   themePreferences: ThemePreferences;
   onChange: (preferences: EditorDisplayPreferences) => void;
   onThemeChange: (preferences: ThemePreferences) => void;
+  backdrop?: Backdrop;
   onClose: () => void;
   embedded?: boolean;
   onReassignFolderColors?: () => void;
@@ -38,6 +37,7 @@ export function EditorDisplayDialog({
   themePreferences,
   onChange,
   onThemeChange,
+  backdrop,
   onClose,
   onReassignFolderColors,
   embedded = false
@@ -75,7 +75,8 @@ export function EditorDisplayDialog({
         </header>
         <div className="vault-dialog__body editor-display-body">
           <SettingsGroup title="主题">
-            <ThemeSettings preferences={themePreferences} onChange={onThemeChange} />
+            {backdrop ? <BackdropSettings backdrop={backdrop} colors={themePreferences} onColorsChange={onThemeChange} />
+              : <ThemeSettings preferences={themePreferences} onChange={onThemeChange} />}
             {onReassignFolderColors && <section className="editor-display-setting">
               <div><strong>文件夹颜色</strong>{colorNotice && <span role="status">{colorNotice}</span>}</div>
               <button type="button" onClick={() => { try { onReassignFolderColors(); setColorNotice("已重新分配"); }
