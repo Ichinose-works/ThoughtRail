@@ -5975,13 +5975,11 @@ export function DesktopApp({
               foldedCommands,
               documentCommands,
               [pairCommand, ...sideTransferCommands.slice(1)],
-              sidebarHidden ? [
-                { label: "回收站", icon: "trash", run: () => setTrashOpen(true) },
-                { label: "设置", icon: "settings", run: openSettings }
-              ] : [],
               [!quickToolbarHidden("more") && closeWindowsCommand,
                 { label: "窗口…", icon: "windows", disabled: !workspaceWindows.available, run: () => workspaceWindows.setOpened(true) },
-                { label: "全部命令", icon: "command", run: () => setPaletteOpen("commands") }]
+                sidebarHidden && { label: "回收站", icon: "trash", run: () => setTrashOpen(true) },
+                { label: "全部命令", icon: "command", run: () => setPaletteOpen("commands") },
+                { label: "设置", icon: "settings", run: openSettings }]
             ]}
             onTogglePin={toggleToolbarItem} />
         </header>

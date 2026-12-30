@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
+
+/** Changes each time a row is looked up from the settings search. */
+export const SettingLookup = createContext<object | null>(null);
 
 /** A titled block of settings; its rows share one surface and hairline dividers. */
 export function SettingsGroup({ title, children }: { title?: string; children: ReactNode }) {

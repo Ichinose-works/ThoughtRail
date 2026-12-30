@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_SHORTCUT_PREFERENCES,
   DEFAULT_LINE_PREFIX_PRESETS,
@@ -13,7 +13,7 @@ import {
   type ShortcutPreferences
 } from "../utils/shortcutPreferences";
 import { DialogPresentation } from "./DialogPresentation";
-import { SettingsGroup } from "./SettingsRows";
+import { SettingLookup, SettingsGroup } from "./SettingsRows";
 import { Icon } from "./Icon";
 
 interface ShortcutSettingsDialogProps {
@@ -86,6 +86,10 @@ export function ShortcutSettingsDialog({
   }, [valid, dirty, draft, folderDraft]);
   const [beforeReset, setBeforeReset] = useState<{ draft: ShortcutPreferences; folders: FolderMoveShortcutBinding[] } | null>(null);
   const [filter, setFilter] = useState("");
+  // A shortcut looked up from the settings search must not stay hidden behind this page's own filter.
+  const lookup = useContext(SettingLookup);
+  const [seenLookup, setSeenLookup] = useState(lookup);
+  if (lookup !== seenLookup) { setSeenLookup(lookup); setFilter(""); }
   const needle = filter.trim().toLocaleLowerCase();
   const folderRows = useMemo(() => {
     const targets = new Map(folderMoveTargets.map(target => [getFolderMoveShortcutId(target), target]));
