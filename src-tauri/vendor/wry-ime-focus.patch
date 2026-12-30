@@ -1,0 +1,53 @@
+--- crates.io-0.55.1/webview2/mod.rs
++++ patched/webview2/mod.rs
+@@ -22,7 +22,11 @@
+     Globalization::*,
+     Graphics::Gdi::*,
+     System::{Com::*, LibraryLoader::GetModuleHandleW},
+-    UI::{Input::KeyboardAndMouse::SetFocus, Shell::*, WindowsAndMessaging::*},
++    UI::{
++      Input::KeyboardAndMouse::{GetFocus, SetFocus},
++      Shell::*,
++      WindowsAndMessaging::*,
++    },
+   },
+ };
+ 
+@@ -40,6 +44,10 @@
+ const PARENT_DESTROY_MESSAGE: u32 = WM_USER + 0x65;
+ const MAIN_THREAD_DISPATCHER_SUBCLASS_ID: u32 = WM_USER + 0x66;
+ static EXEC_MSG_ID: Lazy<u32> = Lazy::new(|| unsafe { RegisterWindowMessageA(s!("Wry::ExecMsg")) });
++/// Posted by the parent window subclass to itself on `WM_SETFOCUS`, see
++/// [`InnerWebView::parent_subclass_proc`].
++static PARENT_FOCUS_MSG_ID: Lazy<u32> =
++  Lazy::new(|| unsafe { RegisterWindowMessageA(s!("Wry::ParentSetFocus")) });
+ 
+ impl From<webview2_com::Error> for Error {
+   fn from(err: webview2_com::Error) -> Self {
+@@ -1251,9 +1259,23 @@
+         }
+       }
+ 
+-      WM_SETFOCUS | WM_ENTERSIZEMOVE => {
+-        let controller = dwrefdata as *mut ICoreWebView2Controller;
+-        let _ = (*controller).MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
++      // `WM_SETFOCUS` arrives while Windows is still activating the window. Moving the focus into
++      // the webview right here lets TSF replace WebView2's text document a few milliseconds later
++      // when another window of the same browser process had the focus, so the IME loses the caret.
++      // Move it once the activation has finished instead. ThoughtRail patch, see
++      // src-tauri/vendor/README.md; from https://github.com/tauri-apps/wry/pull/1924
++      WM_SETFOCUS => {
++        let _ = PostMessageW(Some(hwnd), *PARENT_FOCUS_MSG_ID, WPARAM(0), LPARAM(0));
++      }
++
++      _ if msg == *PARENT_FOCUS_MSG_ID => {
++        // Leave the focus alone if the webview or anything else took it in the meantime, and do
++        // nothing if the webview was dropped, which leaves `dwrefdata` null.
++        if dwrefdata != 0 && GetFocus() == hwnd {
++          let controller = dwrefdata as *mut ICoreWebView2Controller;
++          let _ = (*controller).MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
++        }
++        return LRESULT(0);
+       }
+ 
+       msg if msg == WM_MOVE || msg == WM_MOVING => {

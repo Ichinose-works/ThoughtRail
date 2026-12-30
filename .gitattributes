@@ -1,5 +1,6 @@
 # Keep published third-party sources byte-identical except the documented patch.
 /src-tauri/vendor/libsqlite3-sys/** -text -whitespace
+/src-tauri/vendor/wry/** -text -whitespace
 # These files already use CRLF. Keep the bytes and check whitespace before the CR.
 /package*.json whitespace=cr-at-eol
 /src-tauri/src/resource_maintenance.rs whitespace=cr-at-eol
