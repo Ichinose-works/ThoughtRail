@@ -5437,14 +5437,15 @@ kbd {
   border: 4px solid var(--editor-background);
   border-radius: 7px;
 }
-.single-view::-webkit-scrollbar-thumb:hover, .flow-scroll::-webkit-scrollbar-thumb:hover,
-.single-view::-webkit-scrollbar-thumb:active, .flow-scroll::-webkit-scrollbar-thumb:active {
+.single-view::-webkit-scrollbar-thumb:hover,
+.single-view::-webkit-scrollbar-thumb:active {
   background: var(--body-muted);
   border-width: 3px;
 }
 /* In a flow it stands beside the overview rail and is often short, so it is drawn as strongly as the rail. */
 .flow-scroll::-webkit-scrollbar-thumb { background: var(--body-muted); border-width: 3px; }
-.flow-scroll::-webkit-scrollbar-thumb:is(:hover, :active) { background: var(--body-color); }
+.flow-scroll::-webkit-scrollbar-thumb:hover,
+.flow-scroll::-webkit-scrollbar-thumb:active { background: var(--body-color); }
 
 /* No space past the end: the last card only keeps a small margin from the bottom edge. */
 .flow-end-space {
