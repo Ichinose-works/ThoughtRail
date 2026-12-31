@@ -36,6 +36,7 @@ describe("a picture behind the page", () => {
           const paper = mixColors(theme.editorBackground, page, shown(layers["--backdrop-paper"]));
           // Rounding a colour to eight bits may cost a little.
           expect(themeContrastRatio(colors["--body-color"], paper)).toBeGreaterThan(6.8);
+          expect(themeContrastRatio(colors["--caret"], paper)).toBeGreaterThan(6.8);
           expect(themeContrastRatio(colors["--text-secondary"], paper)).toBeGreaterThan(4.4);
           const directory = mixColors(theme.sidebarBackground, tone, shown(layers["--backdrop-sidebar"]));
           expect(themeContrastRatio(colors["--sidebar-muted"], directory)).toBeGreaterThan(4.4);

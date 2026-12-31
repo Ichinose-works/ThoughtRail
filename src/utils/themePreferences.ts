@@ -453,6 +453,7 @@ export function themeCssVariables(preferences: ThemePreferences): Record<string,
   const roles = preset?.roles ?? deriveCustomThemeRoles(preferences);
   return {
     "--theme-scheme": isDarkTheme(preferences) ? "dark" : "light",
+    "--caret": isDarkTheme(preferences) ? preferences.bodyColor : "#000000",
     "--comment": isDarkTheme(preferences) ? readableAccent("#2f8a55", preferences.editorBackground) : "#2f8a55",
     "--accent": preferences.accentColor,
     "--accent-strong": roles.accentStrong,
