@@ -88,7 +88,8 @@ export function backdropPlacement({ fit, ratio, zoom, x, y, sidebar }: BackdropP
   const left = sidebar ? "0px" : directory, room = `(${width} - ${left})`;
   const across = `${fit === "fill" ? "max" : "min"}(${room}, ${height} * ${ratio}) * ${zoom}`;
   return {
-    "--backdrop-size": `calc(${across})`,
+    // Both lengths: the reduced copy is rounded to whole pixels, so its own ratio is slightly off for a long picture.
+    "--backdrop-size": `calc(${across}) calc(${across} / ${ratio})`,
     "--backdrop-position": `calc(${left} + (${room} - ${across}) * ${x / 100}) calc((${height} - ${across} / ${ratio}) * ${y / 100})`,
     "--backdrop-repeat": fit === "tile" ? "repeat" : "no-repeat"
   };

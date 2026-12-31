@@ -61,8 +61,8 @@ describe("a picture behind the page", () => {
       const { "--backdrop-size": size, "--backdrop-position": position } =
         backdropPlacement(preferences(PICTURES.print, { ratio: 0.5, ...changes }), "1600", "900", "300");
       const number = (css: string) => Function("max", "min", `return ${css.replaceAll("calc", "").replaceAll("0px", "0")}`)(Math.max, Math.min) as number;
-      const [left, top] = position.split(/ (?=calc)/u).map(number), width = number(size);
-      return { left, top, right: left + width, bottom: top + width / 0.5 };
+      const [[left, top], [width, height]] = [position, size].map(pair => pair.split(/ (?=calc)/u).map(number));
+      return { left, top, right: left + width, bottom: top + height };
     };
     expect(placed({ fit: "fill", sidebar: false })).toEqual({ left: 300, top: -850, right: 1600, bottom: 1750 });
     expect(placed({ fit: "fill", sidebar: true, y: 100 })).toEqual({ left: 0, top: -2300, right: 1600, bottom: 900 });
