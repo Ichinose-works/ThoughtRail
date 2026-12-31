@@ -653,7 +653,7 @@ fn validate_prompt_core_version(value: &str, expected: &str, label: &str) -> Res
 fn task_instruction_section(value: &str, label: &str, english: bool) -> Result<String, String> {
     let instruction = validate_task_instruction(value, label)?;
     let quoted =
-        serde_json::to_string(&instruction).map_err(|_| format!("无法编码{label}任务指令"))?;
+        serde_json::to_string(prompts::instruction(&instruction, english)).map_err(|_| format!("无法编码{label}任务指令"))?;
     Ok(prompts::instruction_section(&quoted, english))
 }
 

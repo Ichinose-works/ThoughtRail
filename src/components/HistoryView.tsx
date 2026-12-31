@@ -5,6 +5,7 @@ import { useEscapeKey } from "../hooks/useEscapeKey";
 import { Icon } from "./Icon";
 import { documentTypeLabel, UNCATEGORIZED } from "../utils/documentTypes";
 import { dateLocale } from "../i18n/language";
+import { shownTitle } from "../utils/documentDisplayTitle";
 
 export interface HistoryItem {
   id: string;
@@ -175,7 +176,7 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
         title: revision.occurrences.length > 1 ? `相同正文记录了 ${revision.occurrences.length} 次：\n${revision.occurrences.map(item =>
           versionTime(item.createdAt)).join("\n")}` : undefined };
     }),
-    ...titleRevisions.map(revision => ({ id: revision.id, at: revision.createdAt, label: `《${revision.title}》`, reason: reasonText(revision.reason) })),
+    ...titleRevisions.map(revision => ({ id: revision.id, at: revision.createdAt, label: `《${shownTitle(revision.title)}》`, reason: reasonText(revision.reason) })),
     ...organizationRevisions.map(revision => ({ id: revision.id, at: revision.createdAt, reason: reasonText(revision.reason),
       label: revision.tags.map(tag => `#${tag.name}`).join(" ") || revision.seriesName || "无标签" }))
   ].sort((a, b) => b.at - a.at), [revisions, titleRevisions, organizationRevisions]);
@@ -211,6 +212,6 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
     {labels ? <article className="history-page"><h1>{title}</h1>
       <p className="history-page__labels">{now === then ? then : <><del>{now}</del><ins>{then}</ins></>}</p>
       <div className="history-page__text">{body}</div></article>
-      : <HistoryPage title={revision?.title ?? oldTitle?.title ?? title} currentTitle={revision || oldTitle ? formalTitle : title} changes={changes} diff={diff} />}
+      : <HistoryPage title={shownTitle(revision?.title ?? oldTitle?.title ?? title)} currentTitle={shownTitle(revision || oldTitle ? formalTitle : title)} changes={changes} diff={diff} />}
   </HistoryView>;
 }

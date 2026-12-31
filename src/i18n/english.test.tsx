@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import { DocumentStatistics } from "../components/DocumentStatistics";
 import { DOCUMENT_TYPES, documentTypeLabel } from "../utils/documentTypes";
+import { shortcutMoveTargets } from "../utils/documentCreation";
 import { shownTitle, storedTitle } from "../utils/documentDisplayTitle";
 import { countWords } from "../utils/textStatistics";
 import { invoke, sourceMessage } from "../services/ipc";
@@ -43,6 +44,9 @@ it("translates labels without changing what the library stores", () => {
   expect(shownTitle("无标题 3")).toBe("Untitled 3");
   expect(storedTitle("Untitled 3")).toBe("无标题 3");
   expect(shownTitle("无标题的信")).toBe("无标题的信");
+  // The desktop side compares these paths with the library when settings are imported.
+  expect(shortcutMoveTargets([{ id: "inbox", name: "收件箱", parentId: null }], [])).toEqual([
+    { folderId: "inbox", operation: "library", path: ["未整理"], label: "Library / Unsorted" }]);
 });
 
 it("translates problems from the desktop side and leaves the writer's text alone", async () => {
@@ -52,6 +56,10 @@ it("translates problems from the desktop side and leaves the writer's text alone
 
   desktop.invoke.mockRejectedValueOnce("数据库迁移 38 失败：无法读取文档：database is locked");
   await expect(invoke("open")).rejects.toBe("Database upgrade 38 failed: Couldn’t read the document: database is locked");
+
+  // A folder that is called what the interface calls something else keeps its name.
+  desktop.invoke.mockRejectedValueOnce("库内普通文件夹路径不存在：文档/标题（未找到 标题）");
+  await expect(invoke("launch")).rejects.toBe("The folder path isn’t in the library: “文档/标题” (“标题” not found)");
 
   desktop.invoke.mockRejectedValueOnce("AI 任务已取消，可以重新生成");
   const problem = await invoke("generate").catch(error => new Error(String(error)));

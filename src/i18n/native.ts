@@ -29,14 +29,15 @@ export function translateNative(text: string): string {
   if (Object.hasOwn(catalog, text)) return catalog[text];
   for (const { start, matcher, english } of patterns ??= compile()) {
     const values = text.startsWith(start) && matcher.exec(text)?.slice(1);
-    if (values) return fill(english, values.map(translateNative)).join("");
+    // A value is usually another problem or a term. Names the writer chose stand in “quotes” and stay as they are.
+    if (values) return fill(english, values.map((value, index) => english.includes(`“{${index}}”`) ? value : translateNative(value))).join("");
   }
-  // Several messages joined, or a name followed by its problem.
+  // Several problems joined, or the name of a file or window followed by its problem.
   for (const [mark, joined] of [["；", "; "], ["：", ": "]]) {
     const at = text.indexOf(mark);
     if (at < 0) continue;
     const head = text.slice(0, at), tail = text.slice(at + 1).trimStart();
-    const shownHead = translateNative(head), shownTail = translateNative(tail);
+    const shownHead = mark === "；" ? translateNative(head) : head, shownTail = translateNative(tail);
     if (shownHead !== head || shownTail !== tail) return shownHead + joined + shownTail;
   }
   return text;

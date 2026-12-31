@@ -89,7 +89,7 @@ import { SaveFailureAlert } from "./components/SaveFailureAlert";
 import { ShortcutSettingsDialog } from "./components/ShortcutSettingsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { SidebarExpansionSession, publishSidebarWindowSeed, receiveSidebarWindowSeed } from "./utils/sidebarExpansionPreferences";
-import { documentFolderPath, resolveCreationFolder, documentFolderNames } from "./utils/documentCreation";
+import { documentFolderPath, resolveCreationFolder, documentFolderNames, shortcutMoveTargets } from "./utils/documentCreation";
 import { SidebarResizeHandle } from "./components/SidebarResizeHandle";
 import { SingleDocumentView } from "./components/SingleDocumentView";
 import { documentDisplayTitle } from "./utils/documentDisplayTitle";
@@ -239,7 +239,6 @@ import {
   folderMoveStorageKey,
   persistFolderMoveShortcutBindings,
   findFolderMoveShortcutBinding,
-  type FolderMoveShortcutTarget,
   persistShortcutPreferences,
   previewShortcutReleasedByKeyboardEvent,
   shortcutMatchesEvent,
@@ -3328,29 +3327,7 @@ export function DesktopApp({
   );
 
   const documentMoveBusyRef = useRef(false);
-  const folderMoveTargets = useMemo<FolderMoveShortcutTarget[]>(() => {
-    const pathFor = (id: string, items: readonly { id: string; name: string; parentId: string | null }[]) => {
-      const segments: string[] = [];
-      const visited = new Set<string>();
-      let current = items.find(item => item.id === id);
-      while (current && !visited.has(current.id)) {
-        segments.unshift(current.id === ROOT_FOLDER_ID ? ROOT_FOLDER_LABEL : current.name);
-        visited.add(current.id);
-        current = items.find(item => item.id === current?.parentId);
-      }
-      return segments;
-    };
-    return [
-      ...folders.map(folder => {
-        const path = pathFor(folder.id, folders);
-        return { folderId: folder.id, operation: "library" as const, path, label: `想法库 / ${path.join(" / ")}` };
-      }),
-      ...(aggregateSnapshot?.folders ?? []).map(folder => {
-        const path = pathFor(folder.id, aggregateSnapshot!.folders);
-        return { folderId: folder.id, operation: "aggregate" as const, path, label: `总集归属 / ${path.join(" / ")}` };
-      })
-    ];
-  }, [folders, aggregateSnapshot]);
+  const folderMoveTargets = useMemo(() => shortcutMoveTargets(folders, aggregateSnapshot?.folders ?? []), [folders, aggregateSnapshot]);
   const commitDocumentMove = useCallback(async (input: MoveDocumentsInput, destinationNotice?: string) => {
     if (documentMoveBusyRef.current || !input.documents.length) return;
     documentMoveBusyRef.current = true;

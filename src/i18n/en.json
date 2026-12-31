@@ -1677,7 +1677,7 @@
  "标题 字体大小": "title heading font size",
  "标题{0}": "Title{0}",
  "标题不能为空。": "Enter a title.",
- "标题不能超过 40 个字符。": "The title can’t be longer than 40 characters.",
+ "标题不能超过 40 个字符。": "The title is too long. Use up to 80 letters.",
  "标题与 AI": "Titles and AI",
  "标题尚未提交：{0}": "Title not saved yet: {0}",
  "标题必须是单行文字。": "The title must be a single line.",

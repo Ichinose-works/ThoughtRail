@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { documentDisplayTitle } from "../utils/documentDisplayTitle";
+import { documentDisplayTitle, shownTitle } from "../utils/documentDisplayTitle";
 import { branch, command, ContextActionMenu, type MenuEntries } from "./ContextActionMenu";
 import type { WorkspaceAction, WorkspaceDocument, WorkspaceOverview, WorkspaceWindow } from "../services/workspaceOrganizer";
 import "./WorkspaceWindows.css";
@@ -23,7 +23,7 @@ function matches(text: string | null | undefined, needle: string) {
   return Boolean(text?.toLocaleLowerCase().includes(needle));
 }
 function matchesDocument(doc: WorkspaceDocument, needle: string) {
-  return matches(doc.title, needle) || matches(doc.proposedTitle, needle);
+  return matches(shownTitle(doc.title), needle) || matches(doc.proposedTitle, needle);
 }
 function matchesWindow(item: WorkspaceWindow, needle: string) {
   return !needle || matches(item.libraryName, needle) || matches(item.scope, needle) || item.docs.some(doc => matchesDocument(doc, needle));

@@ -1,4 +1,5 @@
 import { measuredInvoke as invoke, carryDiagnosticReceipt } from "./diagnostics";
+import { sourceMessage } from "./ipc";
 import { documentModifiedLabel } from "../utils/documentTime";
 import { folderAccent } from "../utils/folderAccents";
 import type {
@@ -1028,7 +1029,7 @@ export async function failVaultAiJob(
   error: string,
   cancelled = false
 ): Promise<AiJob> {
-  return invoke<AiJob>("fail_ai_job", { input: { id, attemptCount, error, ...(cancelled ? { cancelled } : {}) } });
+  return invoke<AiJob>("fail_ai_job", { input: { id, attemptCount, error: sourceMessage(error), ...(cancelled ? { cancelled } : {}) } });
 }
 
 export async function retryVaultAiJob(id: string): Promise<AiJob> {

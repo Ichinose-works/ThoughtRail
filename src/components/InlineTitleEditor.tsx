@@ -47,7 +47,7 @@ export function InlineTitleEditor({
   focusRequested = true,
   onFocusHandled,
   inputLabel = "文档标题",
-  maxLength
+  maxLength = 80
 }: InlineTitleEditorProps) {
   const [draft, setDraft] = useState(currentTitle);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export function InlineTitleEditor({
       <input
         ref={inputRef}
         value={draftValue ?? draft}
-        maxLength={maxLength ?? (WIDE.test(draftValue ?? draft) ? 40 : 80)}
+        maxLength={maxLength}
         aria-label={inputLabel}
         aria-invalid={Boolean(validationError || error)}
         disabled={saving}
