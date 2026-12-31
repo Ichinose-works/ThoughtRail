@@ -6,6 +6,10 @@ The MIT license at the repository root covers the original ThoughtRail code. The
 
 The source tree includes [libsqlite3-sys](src-tauri/vendor/libsqlite3-sys/LICENSE) and its bundled [SQLCipher sources](src-tauri/vendor/libsqlite3-sys/sqlcipher/LICENSE). The default build uses bundled SQLite. See [the patch notes](src-tauri/vendor/README.md).
 
+## wry
+
+The source tree includes [wry](src-tauri/vendor/wry/LICENSE-MIT) 0.55.1 with one change, under its MIT option. See [the patch notes](src-tauri/vendor/README.md).
+
 ## Tauri
 
 The [installer template](src-tauri/installer.nsi) is adapted from Tauri CLI 2.11.4. The MIT option is reproduced below.
