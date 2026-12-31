@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   THEME_PRESETS,
   matchingThemePreset,
@@ -10,6 +10,8 @@ import {
 interface ThemeSettingsProps {
   preferences: ThemePreferences;
   onChange: (preferences: ThemePreferences) => void;
+  /** The theme made from a picture stands beside the built-in ones; choosing one of those leaves it. */
+  picture?: { tile: ReactNode; on: boolean; onLeave: () => void };
 }
 
 const COLOR_FIELDS: ReadonlyArray<{
@@ -23,13 +25,13 @@ const COLOR_FIELDS: ReadonlyArray<{
   { key: "selectionBackground", label: "选中" }
 ];
 
-export function ThemeSettings({ preferences, onChange }: ThemeSettingsProps) {
+export function ThemeSettings({ preferences, onChange, picture }: ThemeSettingsProps) {
   // Colours that would leave text unreadable stay here with their reason; the last readable set stays in use.
   const [rejected, setRejected] = useState<ThemePreferences | null>(null);
   useEffect(() => setRejected(null), [preferences]);
   const shown = rejected ?? preferences;
   const issues = rejected ? validateThemePreferences(rejected) : [];
-  const presetId = matchingThemePreset(preferences);
+  const presetId = picture?.on ? null : matchingThemePreset(preferences);
   const choose = (next: ThemePreferences) => {
     if (validateThemePreferences(next).length) setRejected(next);
     else { setRejected(null); if (!themePreferencesEqual(next, preferences)) onChange(next); }
@@ -45,7 +47,7 @@ export function ThemeSettings({ preferences, onChange }: ThemeSettingsProps) {
             className={presetId === preset.id ? "is-active" : ""}
             aria-pressed={presetId === preset.id}
             title={preset.description}
-            onClick={() => choose({ ...preset.colors })}
+            onClick={() => { if (picture?.on) picture.onLeave(); choose({ ...preset.colors }); }}
           >
             <span className="theme-preset-list__sample" aria-hidden="true" style={{ background: preset.colors.editorBackground, color: preset.colors.bodyColor }}>
               <i style={{ background: preset.colors.sidebarBackground }}><b style={{ background: preset.colors.accentColor }} /></i>
@@ -54,8 +56,9 @@ export function ThemeSettings({ preferences, onChange }: ThemeSettingsProps) {
             <strong>{preset.label}</strong>
           </button>
         ))}
+        {picture?.tile}
       </div>
-      <details className="theme-custom" open={presetId ? undefined : true}>
+      <details className="theme-custom" open={presetId || picture?.on ? undefined : true}>
         <summary>自定义颜色</summary>
         <div className="theme-color-grid">
           {COLOR_FIELDS.map((field) => (

@@ -102,6 +102,7 @@ pub(crate) fn close_requested(window: &tauri::Window) -> bool {
 pub(crate) fn install(window: &tauri::WebviewWindow) {
     #[cfg(windows)]
     {
+        crate::webview_scale::install(window);
         use webview2_com::{Microsoft::Web::WebView2::Win32::*, ProcessFailedEventHandler};
         use windows::core::{Interface, PWSTR};
         let app = window.app_handle().clone();

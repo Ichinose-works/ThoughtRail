@@ -44,6 +44,8 @@ png = "0.18.1"
 # Preserve the published binding and backport only the released 3.53.3 fix.
 [patch.crates-io]
 libsqlite3-sys = { path = "vendor/libsqlite3-sys" }
+# wry 0.55.1 with the IME focus fix for several windows. See vendor/README.md.
+wry = { path = "vendor/wry" }
 
 [target.'cfg(windows)'.dependencies]
 dirs = { version = "6", optional = true }
