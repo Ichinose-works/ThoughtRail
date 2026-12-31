@@ -36,7 +36,7 @@ it("keeps unsaved input recoverable when another window archives or deletes the 
   await expect(flushSideDraftWrite(scope,draft.id)).resolves.toBe(false);
   expect(displacedSideWrites(scope,noneOpen)).toEqual([{id:draft.id,name:draft.name}]);
   vi.mocked(invoke).mockResolvedValueOnce({state:noneOpen,affectedId:"copy",main:null,transferToken:null});
-  await saveSideConflictAsCopy(scope,draft.id);
+  await saveSideConflictAsCopy(scope,draft.id,body => body);
   expect(invoke).toHaveBeenLastCalledWith("mutate_side_draft",{
     ...scope,action:{kind:"create",name:"草稿 1（本窗副本）",body:"保留这段文字"}
   });

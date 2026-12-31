@@ -72,7 +72,7 @@ export function ExcerptHandle({ shortcut }: { shortcut?: string }) {
     window.dispatchEvent(new CustomEvent("thoughtrail:side-excerpt", { detail: { documentId: id, ranges: excerptRanges(selection.ranges), body: doc.toString(), move } }));
   };
   return <div ref={bar} className="excerpt-handle" role="toolbar" aria-label="摘录到侧稿" style={{ top: passage.top }} onMouseDown={event => event.preventDefault()}>
-    <button type="button" title={shortcut && `从正文移走，放进侧稿（${shortcut}）`} onClick={() => send(true)}>移到{passage.name ? `《${passage.name}》` : "侧稿"}</button>
+    <button type="button" title={`在正文里隐藏，位置不变，随时可以放回${shortcut ? `（${shortcut}）` : ""}`} onClick={() => send(true)}>收进{passage.name ? `《${passage.name}》` : "侧稿"}</button>
     <button type="button" title="正文不变，侧稿里多一份" onClick={() => send(false)}>复制到侧稿</button>
   </div>;
 }

@@ -7,13 +7,15 @@ import { HistoryPage, HistoryView } from "./HistoryView";
 interface Props {
   scope: SideScope;
   sideId: string;
+  /** Saves the manuscript, whose passages this draft shows. */
+  flushOwner: () => Promise<boolean>;
   onClose: () => void;
   onRestored: () => void;
 }
 
 const reasons: Record<string,string> = {
   baseline: "最早的版本", rename: "改名前", excerpt: "摘录前",
-  restore: "恢复其他版本前", ai: "应用 AI 结果前", withdraw: "撤回剪切前"
+  restore: "恢复其他版本前", ai: "应用 AI 结果前", withdraw: "撤回剪切前", release: "放回正文前"
 };
 
 export function SideDraftHistoryDialog(props: Props) {
@@ -21,7 +23,7 @@ export function SideDraftHistoryDialog(props: Props) {
   return <HistoryPanel key={JSON.stringify([scope.libraryId, scope.documentId, sideId])} {...props} />;
 }
 
-function HistoryPanel({ scope, sideId, onClose, onRestored }: Props) {
+function HistoryPanel({ scope, sideId, flushOwner, onClose, onRestored }: Props) {
   const [revision, select] = useState<number | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [history, setHistory] = useState<SideDraftHistory & { shown: number | null } | null>(null);
@@ -35,7 +37,10 @@ function HistoryPanel({ scope, sideId, onClose, onRestored }: Props) {
   useEffect(() => {
     let cancelled = false;
     setError("");
-    void readSideDraftHistory({ libraryId, documentId }, sideId, revision).then(data => {
+    void flushOwner().then(saved => {
+      if (!saved) throw new Error("请先处理正文的保存提示");
+      return readSideDraftHistory({ libraryId, documentId }, sideId, revision);
+    }).then(data => {
       if (cancelled) return;
       setHistory({ ...data, shown: revision });
       // The list opens on its newest version instead of on an empty page.
@@ -53,6 +58,7 @@ function HistoryPanel({ scope, sideId, onClose, onRestored }: Props) {
     restoring.current = true;
     setSaving(true);
     try {
+      if (!(await flushOwner())) throw new Error("请先处理正文的保存提示");
       await restoreSideDraftRevision(scope, sideId, selected.revision, history.current.revision);
       if (active.current) { onRestored(); onClose(); }
     } catch (e) {

@@ -31,17 +31,27 @@ export const SideAiContext = createContext<{
   queue: Queue;
   openQueue: (jobId?: string) => void;
   review: (job: AiJob) => void;
+  flushDocument: (id: string) => Promise<boolean>;
+  refreshDocument: (id: string) => Promise<unknown>;
   manage: (provider: AiProvider) => void;
   report: (message: string) => void;
 } | null>(null);
 
-export function SideDraftAiMenu({ scope, side, renderMenu }: { scope: SideScope; side: SideDraft; renderMenu: boolean }) {
+interface MenuProps {
+  scope: SideScope;
+  /** The side draft as it reads, with the text of the passages it shows. */
+  side: SideDraft;
+  /** Its body as it is stored. */
+  stored: string;
+  flushOwner: () => Promise<boolean>;
+}
+export function SideDraftAiMenu({ renderMenu, ...props }: MenuProps & { renderMenu: boolean }) {
   const context = useContext(SideAiContext);
-  return context && <Menu scope={scope} side={side} visible={renderMenu} context={context}/>;
+  return context && <Menu {...props} visible={renderMenu} context={context}/>;
 }
 
-function Menu({scope,side,visible,context}: {
-  scope: SideScope; side: SideDraft; visible: boolean; context: NonNullable<React.ContextType<typeof SideAiContext>>
+function Menu({scope,side,stored,flushOwner,visible,context}: MenuProps & {
+  visible: boolean; context: NonNullable<React.ContextType<typeof SideAiContext>>
 }) {
   const {ai,queue,openQueue,review,manage,report} = context;
   const scopeKey = sideScopeKey(scope) + "." + side.id;
@@ -74,9 +84,10 @@ function Menu({scope,side,visible,context}: {
       const configurationError = ai.taskConfigurationError(kind,selection);
       if (configurationError) { report(configurationError); manage(selection.provider); return; }
       if (!(await flushSideDraftWrite(scope,side.id))) throw new Error("请先处理侧稿的保存提示");
+      if (!(await flushOwner())) throw new Error("请先处理正文的保存提示");
       const revision = savedSideRevision(scope,side.id,side.revision);
       const latest = (await listSideDrafts(scope)).drafts.find(d => d.id===side.id);
-      if (!latest || latest.revision!==revision || latest.body!==side.body || latest.name!==side.name) {
+      if (!latest || latest.revision!==revision || latest.body!==stored || latest.name!==side.name) {
         throw new Error("侧稿已经变化，请按当前内容重新发起任务");
       }
       const [task] = buildAiJobTasks({title:kind==="title", polish:kind==="polish", organization:false, executionMode:"continuous"},
@@ -142,12 +153,18 @@ export function SideAiReview({job,close}: {job:AiJob;close:()=>void}) {
     try {
       if (apply) {
         if (!(await flushSideDraftWrite(scope,target.id))) throw new Error("请先处理侧稿的保存提示");
+        if (!(await context.flushDocument(job.documentId))) throw new Error("请先处理正文的保存提示");
         await invoke("apply_side_ai_job",{libraryId:scope.libraryId,jobId:job.id});
         signalSettingChange(key);
         window.dispatchEvent(new CustomEvent("thoughtrail:side-ai-applied",{detail:scope}));
         window.dispatchEvent(new Event("thoughtrail:paragraph-references-changed"));
         await context.queue.refresh();
         await broadcastVaultChange(null,"aiQueue");
+        if (job.kind==="polish") {
+          // A passage may be back in the manuscript; a window does not hear its own notice.
+          await context.refreshDocument(job.documentId);
+          await broadcastVaultChange(job.documentId,"body");
+        }
       } else { await context.queue.resolve(job.id,"rejected"); }
       close();
     } catch (e) { setError(String(e)); }

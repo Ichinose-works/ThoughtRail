@@ -1,4 +1,4 @@
-use super::{check_owner, checked_path, get_side, sql, SideDraft};
+use super::{check_owner, checked_path, get_side, passages, sql, SideDraft};
 use crate::storage::{
     insert_revision_snapshot, now_millis, open_database, PERIODIC_REVISION_INTERVAL_MS,
 };
@@ -26,11 +26,20 @@ pub(crate) fn checkpoint(
     now: i64,
     reason: &str,
 ) -> Result<(), String> {
+    // A version keeps the words themselves: a passage it held may since have changed or gone.
+    let raw: String = tx
+        .query_row(
+            "SELECT body FROM side_drafts WHERE id=?1",
+            [side_id],
+            |row| row.get(0),
+        )
+        .map_err(sql)?;
+    let (body, _) = passages::expand(tx, side_id, &raw)?;
     tx.execute(
         "INSERT INTO side_draft_revisions(side_id,revision,name,body,created_at,reason)
-         SELECT id,revision,name,body,?2,?3 FROM side_drafts WHERE id=?1
+         SELECT id,revision,name,?4,?2,?3 FROM side_drafts WHERE id=?1
          ON CONFLICT(side_id,revision) DO NOTHING",
-        params![side_id, now, reason],
+        params![side_id, now, reason, body],
     )
     .map_err(sql)?;
     Ok(())
@@ -100,7 +109,8 @@ fn read(
     selected: Option<i64>,
 ) -> Result<History, String> {
     check_owner(db, owner)?;
-    let current = get_side(db, owner, side_id)?;
+    let mut current = get_side(db, owner, side_id)?;
+    current.body = passages::expand(db, side_id, &current.body)?.0;
     let mut query = db
         .prepare(
             "SELECT revision,created_at,reason,name,substr(body,1,100)
@@ -154,7 +164,7 @@ pub async fn read_side_draft_history(
     .await
 }
 
-fn restore_at(
+pub(super) fn restore_at(
     path: &Path,
     owner: &str,
     side_id: &str,
@@ -179,6 +189,7 @@ fn restore_at(
         .optional()
         .map_err(sql)?
         .ok_or("本侧稿中找不到这个版本")?;
+    let body = passages::adopt(&tx, side_id, &body)?;
     if current.body != body || current.name != name {
         let now = now_millis()?;
         checkpoint(&tx, side_id, now, "restore")?;
@@ -188,6 +199,7 @@ fn restore_at(
         )
         .map_err(sql)?;
         crate::paragraph_refs::sync_source(&tx, side_id, &body)?;
+        passages::prune(&tx, owner, side_id, &body, now)?;
     }
     tx.commit().map_err(sql)
 }

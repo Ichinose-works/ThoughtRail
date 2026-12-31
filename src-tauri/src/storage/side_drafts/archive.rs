@@ -55,7 +55,7 @@ pub(super) fn close(
         .map_err(sql)?
         .ok_or("侧稿已变化，请重新核对后再关闭")?;
     if untouched {
-        return delete(tx, owner, id, revision, now);
+        return delete(tx, owner, id, now);
     }
     tx.execute("UPDATE side_drafts SET archived_at=?1,revision=revision+1,discard_if_untouched=0 WHERE id=?2",
         params![now,id]).map_err(sql)?;
@@ -83,22 +83,31 @@ pub(super) fn reopen(
     Ok(())
 }
 
-pub(super) fn delete(
+pub(super) fn check_revision(
     tx: &Transaction<'_>,
     owner: &str,
     id: &str,
     revision: i64,
-    now: i64,
 ) -> Result<(), String> {
-    let changed = tx
-        .execute(
-            "DELETE FROM side_drafts WHERE document_id=?1 AND id=?2 AND revision=?3",
+    let current: bool = tx
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM side_drafts WHERE document_id=?1 AND id=?2 AND revision=?3)",
             params![owner, id, revision],
+            |row| row.get(0),
         )
         .map_err(sql)?;
-    if changed != 1 {
+    if !current {
         return Err("侧稿已变化，请重新核对后再删除".into());
     }
+    Ok(())
+}
+
+pub(super) fn delete(tx: &Transaction<'_>, owner: &str, id: &str, now: i64) -> Result<(), String> {
+    tx.execute(
+        "DELETE FROM side_drafts WHERE document_id=?1 AND id=?2",
+        params![owner, id],
+    )
+    .map_err(sql)?;
     end_jobs(tx, owner, id, now, "目标侧稿已删除，任务已跳过。")
 }
 
@@ -167,7 +176,7 @@ mod tests {
             "DROP INDEX side_draft_archive;
             ALTER TABLE side_drafts DROP COLUMN archived_at;
             ALTER TABLE side_drafts DROP COLUMN discard_if_untouched;
-            DELETE FROM schema_migrations WHERE version=37;",
+            DELETE FROM schema_migrations WHERE version>=37;",
         )
         .unwrap();
         db.execute(
@@ -375,6 +384,7 @@ mod tests {
             expected_body: "正文段落".into(),
             ranges: vec![ExcerptRange { from: 0, to: 2 }],
             move_text,
+            ids: Vec::new(),
         };
         let first = mutate_at(path, &owner, excerpt(None, None, false)).unwrap();
         let side = &first.state.drafts[0];

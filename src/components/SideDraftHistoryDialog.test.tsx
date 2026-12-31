@@ -14,7 +14,7 @@ it("restores only the version whose text is on the page", async () => {
   const host = document.body.appendChild(document.createElement("div")), root = createRoot(host);
   let arrive!: (history: SideDraftHistory) => void;
   vi.mocked(readSideDraftHistory).mockImplementation(async (_scope, _id, revision) => revision === 1 ? new Promise(resolve => { arrive = resolve; }) : read(2, "新一些的字"));
-  await act(async () => root.render(<SideDraftHistoryDialog scope={{ libraryId: "l", documentId: "d" }} sideId="s" onClose={vi.fn()} onRestored={vi.fn()} />));
+  await act(async () => root.render(<SideDraftHistoryDialog scope={{ libraryId: "l", documentId: "d" }} sideId="s" flushOwner={async () => true} onClose={vi.fn()} onRestored={vi.fn()} />));
   const button = () => [...host.querySelectorAll("button")].find(item => item.textContent === "恢复这一版")!;
   expect([host.querySelector(".history-page")!.textContent, button().disabled]).toEqual([expect.stringContaining("新一些"), false]);
   await act(async () => host.querySelector<HTMLElement>("#history-1")!.click());

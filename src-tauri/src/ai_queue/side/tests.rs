@@ -84,6 +84,31 @@ fn side_queue_uses_side_even_with_blank_main_and_preserves_unicode_range_across_
 }
 
 #[test]
+fn naming_a_side_draft_leaves_its_passages_where_they_are() {
+    const PASSAGE: &str = "00000000-0000-4000-8000-000000000001";
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let owner = crate::storage::create_document_at(root, "开头\n旧事\n结尾").unwrap().id;
+    let db = open_database(root).unwrap();
+    let a = side(&db, &owner, "提纲", 1);
+    // The writer's own words repeat the passage, so its text alone would not say which is which.
+    let stored = format!("旧事\n\n[[tr-excerpt:{PASSAGE}]]\n");
+    db.execute("UPDATE side_drafts SET body=?1 WHERE id=?2", params![stored, a]).unwrap();
+    db.execute("INSERT INTO side_passages(id,document_id,side_id,start_at,end_at,tail,text) VALUES(?1,?2,?3,3,5,1,'旧事')",
+        params![PASSAGE, owner, a]).unwrap();
+    enqueue(root, &owner, &a, "提纲", "title");
+    let claim = claim_next_ai_job_at(root).unwrap().unwrap();
+    assert_eq!(claim.side_body.as_deref(), Some("旧事\n\n旧事\n"));
+    assert_eq!((claim.side_passages[0].from, claim.side_passages[0].to), (4, 6));
+    let result = json!({"candidate":{"title":"采访计划"}});
+    complete_ai_job_at(root, &CompleteAiJobInput { id: claim.job.id.clone(), attempt_count: 1, result }).unwrap();
+    apply_at(root, LIB, &claim.job.id).unwrap();
+    assert_eq!(text(&db, &a), stored);
+    let name: String = db.query_row("SELECT name FROM side_drafts WHERE id=?1", [&a], |r| r.get(0)).unwrap();
+    assert_eq!(name, "采访计划");
+}
+
+#[test]
 fn side_candidate_cannot_apply_to_main_or_overwrite_another_windows_edits() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();

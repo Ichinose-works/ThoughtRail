@@ -2,6 +2,7 @@ import {ChangeSet,EditorState} from "@codemirror/state";
 import {isolateHistory} from "@codemirror/commands";
 import {type Command} from "@codemirror/view";
 import {parseThoughtRailFootnotes} from "./utils/footnotes";
+import {onShownText} from "./passageExtensions";
 import type {LinePrefixPreset} from "./utils/shortcutPreferences";
 
 const escape=(value:string)=>value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -38,5 +39,6 @@ export function buildLinePrefixTransaction(state:EditorState,preset:LinePrefixPr
 }
 export const applyLinePrefix=(preset:LinePrefixPreset,known:readonly LinePrefixPreset[]):Command=>view=>{
   if(view.state.readOnly||view.composing||view.compositionStarted) return false;
-  view.dispatch(buildLinePrefixTransaction(view.state,preset,known));return true;
+  const shown=onShownText(view.state,transaction=>view.dispatch(transaction));
+  shown.dispatch(buildLinePrefixTransaction(shown.state,preset,known));return true;
 };

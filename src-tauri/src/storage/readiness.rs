@@ -233,6 +233,7 @@ mod tests {
                     body: next.clone(),
                     expected_body: previous,
                     force: false,
+                    passages: Vec::new(),
                 },
             )
             .unwrap();
@@ -252,7 +253,8 @@ mod tests {
                 id: doc.id.clone(),
                 body: "stale".into(),
                 expected_body: String::new(),
-                force: false
+                force: false,
+                passages: Vec::new(),
             }
         )
         .unwrap_err()

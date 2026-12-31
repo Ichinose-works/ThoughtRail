@@ -3,6 +3,7 @@ use rusqlite::{Connection, OptionalExtension};
 use std::{
     borrow::Cow,
     collections::{BTreeMap, BTreeSet},
+    ops::Range,
     path::Path,
 };
 
@@ -106,18 +107,34 @@ impl ReferenceVisibility {
                 r.get(0)
             })
             .map_err(|_| "润色来源已变动，请重新选择")?;
-        Self::for_polish_body(db, &body, at, selected)
+        let set_aside = crate::storage::side_drafts::passages::hidden_ranges(db, id, &body)?;
+        Self::for_polish_body(db, &body, at, selected, &set_aside)
     }
 
-    pub(super) fn for_polish_body(db:&Connection, body:&str, at:usize, selected:&str) -> Result<Self,String> {
+    /// `selected` is what is sent: the text from `at` on without the passages in `skipped`.
+    pub(super) fn for_polish_body(db:&Connection, body:&str, at:usize, selected:&str, skipped:&[Range<usize>]) -> Result<Self,String> {
         let from = crate::paragraph_refs::byte_at_utf16(body, at).ok_or("润色范围已变动")?;
-        let to = from.checked_add(selected.len()).ok_or("润色范围无效")?;
-        if body.get(from..to) != Some(selected) {
-            return Err("润色范围已变动，请重新选择".into());
+        let mut to = from;
+        let mut rest = selected;
+        while !rest.is_empty() {
+            if let Some(range) = skipped.iter().find(|range| range.start <= to && to < range.end) {
+                to = range.end;
+                continue;
+            }
+            let end = skipped.iter().map(|range| range.start).filter(|start| *start > to).min().unwrap_or(body.len());
+            let length = rest.len().min(end - to);
+            let (Some(sent), Some(there)) = (rest.get(..length), body.get(to..to + length)) else {
+                return Err("润色范围无效".into());
+            };
+            if length == 0 || sent != there {
+                return Err("润色范围已变动，请重新选择".into());
+            }
+            rest = &rest[length..];
+            to += length;
         }
         let mut state = Self::default();
         visit_markers(body, |range, marker| {
-            if from < range.end && to > range.start {
+            if from < range.end && to > range.start && !skipped.iter().any(|other| other.start <= range.start && range.end <= other.end) {
                 if state.hidden(db, marker)? {
                     return Err("为保留原文中的私密段落引用，请选择引用前后的正文分别润色。".into());
                 }
@@ -152,6 +169,22 @@ mod tests {
     use super::*;
     use crate::ai::*;
     use std::io::{BufRead, Read, Write};
+
+    #[test]
+    fn polish_accepts_the_shown_text_around_passages_and_nothing_else() {
+        let directory = tempfile::tempdir().unwrap();
+        crate::storage::create_document_at(directory.path(), "").unwrap();
+        let db = crate::storage::open_database(directory.path()).unwrap();
+        let body = "开头🚆甲收起乙结尾";
+        let from = body.find("收起").unwrap();
+        let skipped = [from..from + "收起".len()];
+        let check = |at, sent| ReferenceVisibility::for_polish_body(&db, body, at, sent, &skipped).is_ok();
+        assert!(check(0, "开头🚆甲乙结尾"));
+        assert!(check(4, "甲乙"));
+        assert!(!check(4, "甲收起乙"));
+        assert!(!check(4, "甲丙"));
+        assert!(!check(4, "甲乙结尾以外"));
+    }
 
     #[tokio::test]
     async fn private_reference_is_masked_on_actual_title_wire_and_preserved_in_polish_source() {

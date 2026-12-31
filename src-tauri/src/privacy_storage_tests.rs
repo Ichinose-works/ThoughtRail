@@ -145,7 +145,8 @@ fn private_documents_hide_from_lists_relations_tags_history_and_stale_writes() {
             id: secret.id.clone(),
             body: "迟到的普通保存".into(),
             expected_body: title.body.clone(),
-            force: true
+            force: true,
+            passages: Vec::new(),
         }
     )
     .is_err());

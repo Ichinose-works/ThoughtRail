@@ -1,3 +1,4 @@
+import { visibleBody } from "../services/passages";
 import { useCallback, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { generateAiTitle } from "../services/ai";
@@ -36,7 +37,7 @@ export async function localTitle(settings: OllamaSettings, models: OllamaModel[]
   const url = localTitleEndpoint(settings);
   const model = request.model || localTitleModel(settings, models);
   if (!model) throw new Error("请先在设置中选择或连接本机文字模型");
-  const candidate = await generateAiTitle(request.taskId ?? crypto.randomUUID(), { libraryId: library, documentId: doc.id }, "ollama", url, model, doc.body,
+  const candidate = await generateAiTitle(request.taskId ?? crypto.randomUUID(), { libraryId: library, documentId: doc.id }, "ollama", url, model, visibleBody(doc),
     settings.titleControls, aiPromptSnapshot("title", settings.taskInstructions.title), undefined, library);
   return candidate.title;
 }

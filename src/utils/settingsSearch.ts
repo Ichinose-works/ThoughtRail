@@ -53,6 +53,7 @@ export const SETTINGS_ROWS: readonly SettingsEntry[] = [
   { section: "other", group: "专注", label: "显示标题", words: "快速记录" },
   { section: "other", group: "专注", label: "滚动时显示顶部分隔线", words: "快速记录" },
   { section: "other", group: "导出", label: "转换为通用 Markdown", words: "下划线 注释 折叠块" },
+  { section: "other", group: "导出", label: "包含收在侧稿里的段落", words: "隐藏 摘录 收进侧稿" },
 
   { section: "shortcuts", label: "行前缀", words: "列表 编号 预设" },
   { section: "shortcuts", label: "移动到文件夹", words: "归类 总集" },

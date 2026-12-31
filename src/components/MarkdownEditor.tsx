@@ -3,10 +3,11 @@ import { installResourceDropHandlers } from "../resourceDrop";
 import { runFileReferenceOperation } from "../services/fileSnapshots";
 import { copiedImageForPaste } from "../services/vault";
 import { editorSearchFeedback } from "../utils/searchFeedback";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { closeSearchPanel, openSearchPanel, search, searchPanelOpen, highlightSelectionMatches, getSearchQuery, replaceAll, replaceNext } from "@codemirror/search";
-import { Compartment, EditorSelection, EditorState, Prec } from "@codemirror/state";
-import { isolateHistory } from "@codemirror/commands";
+import { Compartment, EditorSelection, EditorState, Prec, Transaction } from "@codemirror/state";
+import { dispatchBesidePassages, passageExtensions, passagesField, requestPassageAction, resetPassages, showHidden, touchesHidden } from "../passageExtensions";
+import { extentOf, observePassagesShown, passagesOf, passagesShown, samePassages, textChange } from "../services/passages";
 import { hiddenFormat } from "../hiddenFormat";
 import { EditorView, keymap, panels } from "@codemirror/view";
 import { FloatingSearchPanel } from "./FloatingSearchPanel";
@@ -253,6 +254,8 @@ export function MarkdownEditor({
   autoCompletion = true
 }: MarkdownEditorProps) {
   const value = storedValue.includes("\r") ? storedValue.replace(/\r\n?/g, "\n") : storedValue;
+  const passages = passagesOf(documentId, value);
+  const hiddenShown = useSyncExternalStore(observePassagesShown, passagesShown, passagesShown);
   const [searchFeedback, setSearchFeedback] = useState("");
   const [replacementFeedback, setReplacementFeedback] = useState("");
   const hostRef = useRef<HTMLDivElement>(null);
@@ -396,6 +399,7 @@ export function MarkdownEditor({
         paragraphReferenceExtension,
         previousCursorFlashField,
         searchHitExtension,
+        passageExtensions(documentId),
         EditorView.lineWrapping,
         EditorView.scrollMargins.of(view => {
           const footer = view.dom.closest(".single-view")?.querySelector(".statusbar");
@@ -453,12 +457,6 @@ export function MarkdownEditor({
           if (update.docChanged && !applyingExternalValueRef.current) {
             onChangeRef.current(update.state.doc.toString());
           }
-          // The side draft panel takes a cut passage back out of its side draft when the cut is undone.
-          for (const transaction of update.transactions) {
-            const undo = transaction.isUserEvent("undo");
-            if (transaction.docChanged && (undo || transaction.isUserEvent("redo"))) window.dispatchEvent(new CustomEvent(
-              "thoughtrail:editor-history-step", { detail: { documentId, undo, changes: transaction.changes } }));
-          }
           if (update.selectionSet) {
             const { anchor: nextAnchor, head: nextHead } = update.state.selection.main;
             onSelectionChangeRef.current?.({ anchor: nextAnchor, head: nextHead });
@@ -467,7 +465,7 @@ export function MarkdownEditor({
       ];
     const state = createEditorStateWithHistory(documentId, value, extensions);
 
-    const view = new ThoughtRailEditorView({ state, parent: hostRef.current });
+    const view = new ThoughtRailEditorView({ state, parent: hostRef.current, dispatchTransactions: dispatchBesidePassages });
     viewRef.current = view;
     const releaseDrop = installResourceDropHandlers(view, () => onImportImageRef.current);
     const unregisterSearch = registerSelectionSearchEditor(documentId, view);
@@ -481,17 +479,6 @@ export function MarkdownEditor({
       view.dispatch({ effects: [...configured, setThoughtRailImageAssets.of(currentImageAssets.current)] });
     };
     view.dom.addEventListener("thoughtrail:reset-editor-session", resetSession);
-    const applyCommittedCut = (event: Event) => {
-      const { before, ranges } = (event as CustomEvent<{ before: string; ranges: { from: number; to: number }[] }>).detail;
-      if (view.state.doc.toString() !== before || !ranges.length) return;
-      applyingExternalValueRef.current = true;
-      // Every moved passage leaves at once; the cursor stays where the first one was.
-      const changes = ranges.map(({ from, to }) => ({ from, to, insert: "" }));
-      // Its own undo step, so Ctrl+Z restores exactly the cut and the side draft can follow it.
-      try { view.dispatch({ changes, selection: { anchor: ranges[0].from }, userEvent: "delete.cut", annotations: isolateHistory.of("full") }); }
-      finally { applyingExternalValueRef.current = false; }
-    };
-    view.dom.addEventListener("thoughtrail:committed-side-cut", applyCommittedCut);
     view.dispatch({ effects: setThoughtRailImageAssets.of(imageAssets) });
     let flashTimer: number | null = null;
     if (selection && (selection.updatedAt ?? 0) > 0) {
@@ -506,7 +493,6 @@ export function MarkdownEditor({
     return () => {
       if (flashTimer !== null) window.clearTimeout(flashTimer);
       view.dom.removeEventListener("thoughtrail:reset-editor-session", resetSession);
-      view.dom.removeEventListener("thoughtrail:committed-side-cut", applyCommittedCut);
       editorHistoryCache.set(documentId, captureEditorHistory(view.state, documentId.startsWith("side:")));
       unregisterSearch();
       releaseDrop();
@@ -532,16 +518,28 @@ export function MarkdownEditor({
     ) });
   }, [autoCompletion]);
 
-  useEffect(() => {
+  // At once when the page takes a value in: put off, it would find keys typed since and take them back.
+  useLayoutEffect(() => {
     const view = viewRef.current;
-    if (!view || view.state.doc.toString() === value) return;
+    // While the document changes, the editor of the one before is still here.
+    if (!view || view.dom.dataset.editorDocumentId !== documentId) return;
+    const before = view.state.doc.toString(), held = view.state.field(passagesField);
+    if (before === value && samePassages(held, passages)) return;
     applyingExternalValueRef.current = true;
     try {
-      view.dispatch(externalSearchDocumentUpdate(view, value));
+      if (!held.length && !passages.length) view.dispatch(externalSearchDocumentUpdate(view, value));
+      // Only what differs changes, so that the caret and earlier undo steps keep their place. An undo in a
+      // side draft must not take back a passage the manuscript gave it.
+      else view.dispatch({
+        ...before === value ? {} : { changes: textChange(before, value) }, effects: resetPassages.of(passages), filter: false,
+        annotations: Transaction.addToHistory.of(before !== value && !documentId.startsWith("side:"))
+      });
     } finally {
       applyingExternalValueRef.current = false;
     }
-  }, [value]);
+  }, [value, passages, documentId]);
+
+  useEffect(() => { viewRef.current?.dispatch({ effects: showHidden.of(hiddenShown) }); }, [hiddenShown]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -641,7 +639,13 @@ export function MarkdownEditor({
     if (!view || !revealSelection || revealSelection.documentId !== documentId) return;
     const range = resolveEditorReveal(revealSelection, view.state.doc.toString());
     if (!range) { revealSelection.onStale?.(); return; }
-    const { anchor, head } = range;
+    const { anchor, head } = range, from = Math.min(anchor, head), to = Math.max(anchor, head);
+    if (touchesHidden(view.state, from, to)) {
+      // What was found is out of sight here, so it is shown where it can be read.
+      const passage = view.state.field(passagesField).find(passage => from < extentOf(passage).to && to > extentOf(passage).from);
+      if (passage) requestPassageAction({ documentId, action: "open", ids: [passage.id],
+        from: Math.max(0, from - passage.from), to: Math.min(to, passage.to) - passage.from });
+    }
     view.dispatch({
       selection: { anchor, head },
       effects: EditorView.scrollIntoView(Math.min(anchor, head), { y: "center" })

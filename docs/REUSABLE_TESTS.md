@@ -24,7 +24,8 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-accep
 | Windows 中文输入 | [微软拼音实测](WINDOWS_SANDBOX.md#微软拼音取消替换) | 真实候选窗、取消后原文和选区、重输上屏与保存重开。用独立桌面。 |
 | 行内格式、斜体、换行 | `node scripts/check-m23-syntax.mjs` | 格式记号、字形倾斜、滚动和撤销。 |
 | 中文粗体 | `node scripts/check-m12-fonts.mjs --simhei` | 需已安装黑体。核对实际字体和合成前后的中文字形像素。去掉参数只检查基础样例。 |
-| 侧稿 | `node scripts/check-m29-side-drafts.mjs` | 创建、切换、关闭重开、删除和窄窗布局。 |
+| 侧稿 | `node scripts/check-m29-side-drafts.mjs` | 创建、切换、关闭重开、删除和窄窗布局，段落收进侧稿、改写、撤销和放回。约需两分钟。 |
+| 收进侧稿的段落 | `pwsh -File scripts/test-reusable-native.ps1 -Passages` | 用真实库和单独标识核对隐藏、写回、清空正文、关闭重开和放回。 |
 | 资源快照 | `cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-acceptance resource_maintenance::tests` | 批量释放后核对原件、工作库和备份的文件与记录、正文和修订，并做恢复演练。 |
 | 窗口还原 | [沙盒会话恢复](WINDOWS_SANDBOX.md#会话恢复) | 三窗叠放、进程重开、显示区域变化和备份。仅核对宿主窗口顺序可用下方脚本。 |
 
@@ -36,7 +37,7 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-accep
 
 - 先关闭其他工作树启动的开发窗口，避免单实例转交。不要把正式库或私人备份放到项目目录。
 - 启动器使用 `.local/manual-acceptance/` 下可重建的合成库。旧样本库可能升级。只有明确附加 `-ImportPreferences` 才会尝试从已安装版本的本地存储复制部分偏好到验收目录。已有偏好快照可能继续生效。不要分享该目录或使用私人账号测试。
-- 从「开发批次」进入 [M37](../scripts/manual-acceptance/m37.md)，可以试窗口叠放、同库粘图和剪切撤销。测试多窗口时留意最前窗口与键盘焦点。剪贴板和输入法验证应在专用环境用虚构内容完成。
+- 从「开发批次」进入 [M37](../scripts/manual-acceptance/m37.md)，可以试窗口叠放、同库粘图和收进侧稿。测试多窗口时留意最前窗口与键盘焦点。剪贴板和输入法验证应在专用环境用虚构内容完成。
 - 需要复现开发版与正式版差异时，分开确认应用标识、库路径和构建。构建成功只说明产生了可执行文件。
 
 M31 里用于比较工作区布局的两张图片来自独立 Windows 沙盒中的旧版样本库。该场景包含五篇虚构稿件和一张示意图。构建验收工具时需要 [单篇](assets/m31-workspace/before-quiet.png) 和 [三篇展开](assets/m31-workspace/before-dense.png) 两个对照样本。

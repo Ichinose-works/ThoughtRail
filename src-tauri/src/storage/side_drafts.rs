@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 pub(crate) mod archive;
 pub(crate) mod history;
+pub(crate) mod passages;
 
 pub(crate) const MIGRATION: &str = "
 CREATE TABLE side_drafts (
@@ -117,21 +118,19 @@ pub enum SideAction {
         expected_body: String,
         /// Selected passages as UTF-16 offsets of the main body.
         ranges: Vec<ExcerptRange>,
+        /// The passages are set aside: hidden in the main body and shown here. Otherwise copied.
         move_text: bool,
+        /// Names of the passages when an undone excerpt is repeated.
+        #[serde(default)]
+        ids: Vec<String>,
     },
-    /// Undoing a cut takes its text back out of the side draft, but only while the draft is
-    /// exactly as the cut left it.
-    WithdrawExcerpt {
-        side_id: String,
-        expected_revision: i64,
-        separator: String,
-        text: String,
+    /// Shows passages in the main body again.
+    Release {
+        ids: Vec<String>,
     },
-    /// Redoing a withdrawn cut appends its text again. The redo has already removed it from the
-    /// main body, so this never refuses a draft that changed in between.
-    RestoreExcerpt {
-        side_id: String,
-        text: String,
+    /// Removes passages from the main body too.
+    Erase {
+        ids: Vec<String>,
     },
 }
 
@@ -171,14 +170,8 @@ pub struct SideReceipt {
     affected_id: Option<String>,
     transfer_token: Option<String>,
     main: Option<super::StoredDocument>,
-    /// What an excerpt added to the end of its side draft, for undo and redo.
-    appended: Option<Appended>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Appended {
-    separator: String,
-    text: String,
+    /// The passages an excerpt set aside.
+    passages: Vec<String>,
 }
 
 fn separator_after(body: &str, separators: bool) -> &'static str {
@@ -314,6 +307,7 @@ fn update_side(
     tx.execute("UPDATE side_drafts SET body=?1,discard_if_untouched=0,revision=revision+1,updated_at=?2 WHERE document_id=?3 AND id=?4",
         params![body,now,owner,id]).map_err(sql)?;
     crate::paragraph_refs::sync_source(tx, id, body)?;
+    passages::prune(tx, owner, id, body, now)?;
     get_side(tx, owner, id)
 }
 
@@ -350,7 +344,8 @@ pub(crate) fn append_annotation(
     let separator = if side.body.is_empty() { "" } else { "\n\n" };
     let body = format!("{}{separator}{marker}\n", side.body);
     update_side(tx, owner, &id, side.revision, &body, now)?;
-    Ok((id, body))
+    let (shown, _) = passages::expand(tx, &id, &body)?;
+    Ok((id, shown))
 }
 
 fn check_main(tx: &Transaction<'_>, owner: &str, expected: &str) -> Result<String, String> {
@@ -365,6 +360,14 @@ fn check_main(tx: &Transaction<'_>, owner: &str, expected: &str) -> Result<Strin
         return Err("正文已变化，请核对当前内容后重试".into());
     }
     Ok(stored)
+}
+
+/// A body moved as a whole would leave the passages of other side drafts without their place.
+fn check_no_passages(db: &Connection, owner: &str) -> Result<(), String> {
+    if passages::any(db, owner)? {
+        return Err("正文里还有收进侧稿的段落，请先把它们放回正文".into());
+    }
+    Ok(())
 }
 
 fn write_main(tx: &Transaction<'_>, owner: &str, body: &str, now: i64) -> Result<(), String> {
@@ -443,7 +446,7 @@ fn mutate_at(path: &Path, owner: &str, action: SideAction) -> Result<SideReceipt
     let now = now_millis()?;
     let mut owner_changed = matches!(&action, SideAction::Create { .. });
     let mut transfer_token = None;
-    let mut appended = None;
+    let mut set_aside = Vec::new();
     let affected_id = match action {
         SideAction::Create { name, body } => {
             let id = create(
@@ -480,7 +483,14 @@ fn mutate_at(path: &Path, owner: &str, action: SideAction) -> Result<SideReceipt
             side_id,
             expected_revision,
         } => {
-            archive::delete(&tx, owner, &side_id, expected_revision, now)?;
+            // Deleting a side draft never deletes a passage of the main body.
+            let kept = passages::of_side(&tx, &side_id)?;
+            archive::check_revision(&tx, owner, &side_id, expected_revision)?;
+            if !kept.is_empty() {
+                passages::release(&tx, owner, &kept, now)?;
+                owner_changed = true;
+            }
+            archive::delete(&tx, owner, &side_id, now)?;
             None
         }
         SideAction::Rename {
@@ -509,6 +519,7 @@ fn mutate_at(path: &Path, owner: &str, action: SideAction) -> Result<SideReceipt
             if expected_body.is_empty() {
                 return Err("正文目前为空".into());
             }
+            check_no_passages(&tx, owner)?;
             let stored = check_main(&tx, owner, &expected_body)?;
             let id = create(&tx, owner, None, &stored, now)?;
             let token = Uuid::now_v7().to_string();
@@ -556,6 +567,7 @@ fn mutate_at(path: &Path, owner: &str, action: SideAction) -> Result<SideReceipt
             {
                 return Err("SIDE_RESTORE_CHANGED".into());
             }
+            check_no_passages(&tx, owner)?;
             let id = create(&tx, owner, None, &main.body, now)?;
             tx.execute(
                 "UPDATE side_drafts SET name='恢复前正文 ' || ordinal WHERE id=?1",
@@ -573,9 +585,12 @@ fn mutate_at(path: &Path, owner: &str, action: SideAction) -> Result<SideReceipt
             expected_body,
             ranges,
             move_text,
+            ids,
         } => {
             let stored = check_main(&tx, owner, &expected_body)?;
-            let passages = excerpt_byte_ranges(&stored, &ranges)?;
+            // Passages are kept by editor positions, copies by the text as it is stored.
+            let text = if move_text { passages::lines(&stored) } else { stored.as_str().into() };
+            let selected = excerpt_byte_ranges(&text, &ranges)?;
             let (previous, separators) = preferences(&tx, owner)?;
             let id = if let Some(id) = side_id.or(previous) {
                 id
@@ -595,73 +610,36 @@ fn mutate_at(path: &Path, owner: &str, action: SideAction) -> Result<SideReceipt
                 return Err("目标侧稿已变化，请重新打开核对后再移入".into());
             }
             remember_side(&tx, owner, &id)?;
-            let separator = separator_after(&side.body, separators);
-            // Several passages join like a multi-range copy: one per line, in document order.
-            let text = passages
-                .iter()
-                .map(|&(start, end)| &stored[start..end])
-                .collect::<Vec<_>>()
-                .join("\n");
-            let body = format!("{}{separator}{text}", side.body);
-            history::checkpoint(&tx, &id, now, "excerpt")?;
-            update_side(&tx, owner, &id, side.revision, &body, now)?;
             if move_text {
-                let mut next = stored;
-                for &(start, end) in passages.iter().rev() {
-                    next.replace_range(start..end, "");
-                }
-                write_main(&tx, owner, &next, now)?;
+                set_aside = passages::hide(&tx, owner, &id, &text, &selected, &ids, now)?;
                 owner_changed = true;
+            } else {
+                let separator = separator_after(&side.body, separators);
+                // Several passages join like a multi-range copy: one per line, in document order.
+                let hidden = passages::hidden_ranges(&tx, owner, &stored)?;
+                let text = selected
+                    .iter()
+                    .map(|&(start, end)| passages::without(&text, start..end, &hidden))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                if text.trim().is_empty() {
+                    return Err("选中的文字已经收在侧稿里".into());
+                }
+                let body = format!("{}{separator}{text}", side.body);
+                history::checkpoint(&tx, &id, now, "excerpt")?;
+                update_side(&tx, owner, &id, side.revision, &body, now)?;
             }
-            appended = Some(Appended {
-                separator: separator.into(),
-                text,
-            });
             Some(id)
         }
-        SideAction::WithdrawExcerpt {
-            side_id,
-            expected_revision,
-            separator,
-            text,
-        } => {
-            // An archived or deleted target keeps whatever it held; the caller says so on redo.
-            let open: bool = tx
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM side_drafts WHERE document_id=?1 AND id=?2 AND archived_at IS NULL)",
-                    params![owner, side_id],
-                    |row| row.get(0),
-                )
-                .map_err(sql)?;
-            if !open {
-                return Err("SIDE_EXCERPT_MISSING".into());
-            }
-            let side = get_side(&tx, owner, &side_id)?;
-            let added = format!("{separator}{text}");
-            let Some(body) = side.body.strip_suffix(&added) else {
-                return Err("SIDE_EXCERPT_CHANGED".into());
-            };
-            if side.revision != expected_revision || text.is_empty() {
-                return Err("SIDE_EXCERPT_CHANGED".into());
-            }
-            history::checkpoint(&tx, &side_id, now, "withdraw")?;
-            update_side(&tx, owner, &side_id, side.revision, body, now)?;
-            Some(side_id)
+        SideAction::Release { ids } => {
+            passages::release(&tx, owner, &ids, now)?;
+            owner_changed = true;
+            None
         }
-        SideAction::RestoreExcerpt { side_id, text } => {
-            if text.is_empty() {
-                return Err("没有要放回侧稿的文字".into());
-            }
-            let side = get_side(&tx, owner, &side_id)?;
-            let separator = separator_after(&side.body, preferences(&tx, owner)?.1);
-            let body = format!("{}{separator}{text}", side.body);
-            history::checkpoint(&tx, &side_id, now, "excerpt")?;
-            update_side(&tx, owner, &side_id, side.revision, &body, now)?;
-            appended = Some(Appended {
-                separator: separator.into(),
-                text,
-            });
-            Some(side_id)
+        SideAction::Erase { ids } => {
+            passages::erase(&tx, owner, &ids, now)?;
+            owner_changed = true;
+            None
         }
     };
     let state = list(&tx, owner)?;
@@ -674,7 +652,7 @@ fn mutate_at(path: &Path, owner: &str, action: SideAction) -> Result<SideReceipt
         affected_id,
         transfer_token,
         main,
-        appended,
+        passages: set_aside,
     })
 }
 
@@ -812,6 +790,7 @@ mod tests {
             expected_body: body.into(),
             ranges: vec![ExcerptRange { from, to }],
             move_text,
+            ids: Vec::new(),
         };
         assert!(mutate_at(path, &doc.id, select(1, 2, false)).is_err());
         let copy = mutate_at(path, &doc.id, select(1, 3, false)).unwrap();
@@ -837,16 +816,20 @@ mod tests {
             expected_body: body.into(),
             ranges: vec![ExcerptRange { from: 1, to: 3 }],
             move_text: true,
+            ids: Vec::new(),
         };
         let revision = get_side(&open_database(path).unwrap(), &doc.id, &target)
             .unwrap()
             .revision;
         assert!(mutate_at(path, &doc.id, cut(revision - 1)).is_err());
         let moved = mutate_at(path, &doc.id, cut(revision)).unwrap();
-        assert_eq!(moved.main.unwrap().body, "甲乙丙");
+        assert_eq!(moved.main.unwrap().body, body, "the text itself stays where it is");
         let db = open_database(path).unwrap();
-        assert_eq!(get_side(&db, &doc.id, &target).unwrap().body, "开头\n🚆");
-        assert!(mutate_at(path, &doc.id, select(0, 1, true)).is_err());
+        let raw = get_side(&db, &doc.id, &target).unwrap().body;
+        assert_eq!(
+            passages::expand(&db, &target, &raw).unwrap().0,
+            "开头\n\n🚆\n"
+        );
         assert_eq!(preferences(&db, &doc.id).unwrap(), (Some(target), false));
     }
 
@@ -868,6 +851,7 @@ mod tests {
             expected_body: body.into(),
             ranges: ranges(pairs),
             move_text,
+            ids: Vec::new(),
         };
         // Selected last-to-first, with an empty cursor range among them.
         let copied = mutate_at(
@@ -883,136 +867,14 @@ mod tests {
             .contains("重叠"));
         assert!(mutate_at(path, &doc.id, excerpt(&[(2, 2), (6, 6)], false)).is_err());
         let moved = mutate_at(path, &doc.id, excerpt(&[(9, 11), (0, 1)], true)).unwrap();
-        assert_eq!(moved.main.unwrap().body, "🚆二\n三四五\n");
+        assert_eq!(moved.passages.len(), 2);
+        assert_eq!(moved.main.unwrap().body, body);
+        let db = open_database(path).unwrap();
+        let side = &moved.state.drafts[0];
         assert_eq!(
-            moved.state.drafts[0].body,
-            "🚆\n三四\n六七\n\n---\n\n一\n六七"
+            passages::expand(&db, &side.id, &side.body).unwrap().0,
+            "🚆\n三四\n六七\n\n一\n\n六七\n"
         );
-    }
-
-    #[test]
-    fn undoing_a_cut_withdraws_its_text_only_from_an_unchanged_side_draft() {
-        let root = tempdir().unwrap();
-        let path = root.path();
-        let body = "甲乙丙\n丁戊";
-        let doc = create_document_at(path, body).unwrap();
-        let existing = mutate_at(
-            path,
-            &doc.id,
-            SideAction::Create {
-                name: None,
-                body: Some("旧摘录".into()),
-            },
-        )
-        .unwrap()
-        .affected_id
-        .unwrap();
-        let cut = mutate_at(
-            path,
-            &doc.id,
-            SideAction::Excerpt {
-                side_id: Some(existing.clone()),
-                expected_side_revision: None,
-                expected_body: body.into(),
-                ranges: vec![ExcerptRange { from: 4, to: 6 }],
-                move_text: true,
-            },
-        )
-        .unwrap();
-        let added = cut.appended.unwrap();
-        assert_eq!(
-            (added.separator.as_str(), added.text.as_str()),
-            ("\n\n---\n\n", "丁戊")
-        );
-        let revision = cut.state.drafts[0].revision;
-        let withdraw = |expected_revision| SideAction::WithdrawExcerpt {
-            side_id: existing.clone(),
-            expected_revision,
-            separator: added.separator.clone(),
-            text: added.text.clone(),
-        };
-        assert!(mutate_at(path, &doc.id, withdraw(revision - 1))
-            .unwrap_err()
-            .contains("SIDE_EXCERPT_CHANGED"));
-        let undone = mutate_at(path, &doc.id, withdraw(revision)).unwrap();
-        assert_eq!(undone.state.drafts[0].body, "旧摘录");
-        assert!(
-            undone.main.is_none(),
-            "the editor's own undo restores the body"
-        );
-        // A second undo finds the text gone and leaves the draft alone.
-        let after = undone.state.drafts[0].revision;
-        assert!(mutate_at(path, &doc.id, withdraw(after)).is_err());
-        // Redo puts it back even after the draft moved on, with the separator it needs now.
-        let mut db = open_database(path).unwrap();
-        let tx = db.transaction().unwrap();
-        update_side(&tx, &doc.id, &existing, after, "", 20).unwrap();
-        tx.commit().unwrap();
-        let redone = mutate_at(
-            path,
-            &doc.id,
-            SideAction::RestoreExcerpt {
-                side_id: existing.clone(),
-                text: added.text.clone(),
-            },
-        )
-        .unwrap();
-        assert_eq!(redone.state.drafts[0].body, "丁戊");
-        assert_eq!(redone.appended.unwrap().separator, "");
-        // Writing after the cut means undo restores only the body.
-        let tx = db.transaction().unwrap();
-        let edited = update_side(
-            &tx,
-            &doc.id,
-            &existing,
-            redone.state.drafts[0].revision,
-            "丁戊。续写",
-            30,
-        )
-        .unwrap();
-        tx.commit().unwrap();
-        let kept = mutate_at(
-            path,
-            &doc.id,
-            SideAction::WithdrawExcerpt {
-                side_id: existing.clone(),
-                expected_revision: edited.revision,
-                separator: String::new(),
-                text: "丁戊".into(),
-            },
-        );
-        assert!(kept.unwrap_err().contains("SIDE_EXCERPT_CHANGED"));
-        let reasons: Vec<String> = db
-            .prepare("SELECT reason FROM side_draft_revisions WHERE side_id=?1 ORDER BY revision")
-            .unwrap()
-            .query_map([&existing], |row| row.get(0))
-            .unwrap()
-            .collect::<Result<_, _>>()
-            .unwrap();
-        assert!(reasons.iter().any(|reason| reason == "withdraw"));
-        // A target closed after the cut keeps the passage and reports that it is gone.
-        let current = list(&db.transaction().unwrap(), &doc.id).unwrap();
-        let revision = current.drafts[0].revision;
-        mutate_at(
-            path,
-            &doc.id,
-            SideAction::Close {
-                side_id: existing.clone(),
-                expected_revision: revision,
-            },
-        )
-        .unwrap();
-        let missing = mutate_at(
-            path,
-            &doc.id,
-            SideAction::WithdrawExcerpt {
-                side_id: existing.clone(),
-                expected_revision: revision,
-                separator: String::new(),
-                text: "丁戊。续写".into(),
-            },
-        );
-        assert!(missing.unwrap_err().contains("SIDE_EXCERPT_MISSING"));
     }
 
     #[test]
@@ -1161,13 +1023,18 @@ mod tests {
                 side_id: None,
                 expected_side_revision: None,
                 expected_body: displayed.into(),
-                ranges: vec![ExcerptRange { from: 1, to: 4 }],
+                ranges: vec![ExcerptRange { from: 2, to: 5 }],
                 move_text: true,
+                ids: Vec::new(),
             },
         )
         .unwrap();
-        assert_eq!(result.state.drafts[0].body, "\r\n🚆");
-        assert_eq!(result.main.unwrap().body, "甲乙\r丙");
+        assert_eq!(result.main.unwrap().body, original);
+        let db = open_database(path).unwrap();
+        assert_eq!(
+            passages::visible(&db, &doc.id, original.into()).unwrap(),
+            "甲\r\n丙"
+        );
     }
 
     #[test]

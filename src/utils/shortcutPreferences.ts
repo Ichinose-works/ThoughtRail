@@ -106,7 +106,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   { id: "nameByDate", label: "用文件夹名和日期命名", description: "使用文档创建日写入正式标题", group: "标题与 AI" },
   { id: "toggleDraftTitles", label: "显示或隐藏拟定标题", description: "切换文档显示名，编辑拟题后保存即可正式命名", group: "标题与 AI" },
   { id: "insertFold", label: "插入折叠块", description: "包裹选区或插入空块", group: "编辑器", editorOnly: true },
-  { id: "collectSideExcerpt", label: "把选区移到侧稿", description: "将选中文字移到本篇最近使用的侧稿末尾，并从正文删除", group: "编辑器", editorOnly: true },
+  { id: "collectSideExcerpt", label: "把选区收进侧稿", description: "选中文字在正文里隐藏，位置不变，改在本篇最近使用的侧稿里显示", group: "编辑器", editorOnly: true },
   { id: "pasteTxt", label: "粘贴为 TXT 附件", description: "将剪贴板文本保存至当前库", group: "编辑器", editorOnly: true },
   { id: "pasteMarkdown", label: "粘贴为 Markdown 附件", description: "将剪贴板文本保存至当前库", group: "编辑器", editorOnly: true },
   { id: "generateTitle", label: "生成标题", description: "为当前文档生成标题建议", group: "标题与 AI" },

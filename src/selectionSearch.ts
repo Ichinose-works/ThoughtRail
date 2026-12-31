@@ -1,6 +1,7 @@
 import { ChangeSet, EditorState, StateEffect, StateField, type TransactionSpec } from "@codemirror/state";
 import { getSearchQuery, searchPanelOpen, SearchQuery, setSearchQuery } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
+import { passagesField, touchesHidden } from "./passageExtensions";
 
 export interface SearchSelectionRange { from: number; to: number }
 export interface SelectionSearchState { enabled: boolean; range: SearchSelectionRange | null }
@@ -41,16 +42,18 @@ export const selectionSearchState = StateField.define<SelectionSearchState>({
 });
 
 // Apply the scope to CodeMirror's own query, including its navigation and replacement commands.
+// Text a manuscript hides is neither found nor replaced.
 export const selectionSearchExtension = [selectionSearchState, EditorState.transactionExtender.of(tr => {
   const scope = tr.state.field(selectionSearchState), before = tr.startState.field(selectionSearchState);
   const query = getSearchQuery(tr.state);
+  const hides = Boolean(tr.state.field(passagesField, false)?.length), hid = Boolean(tr.startState.field(passagesField, false)?.length);
   if (!tr.effects.some(effect => effect.is(setSearchQuery)) && scope.enabled === before.enabled &&
-      scope.range === before.range) return null;
-  if (!scope.enabled && !before.enabled) return null;
+      scope.range === before.range && hides === hid) return null;
+  if (!scope.enabled && !before.enabled && !hides && !hid) return null;
   return { effects: setSearchQuery.of(new SearchQuery({ ...query,
-    test: scope.enabled ? (_match, state, from, to) => {
+    test: scope.enabled || hides ? (_match, state, from, to) => {
       const current = state.field(selectionSearchState).range;
-      return Boolean(current && from >= current.from && to <= current.to);
+      return !touchesHidden(state, from, to) && (!scope.enabled || Boolean(current && from >= current.from && to <= current.to));
     } : undefined
   })) };
 })];

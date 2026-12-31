@@ -1,10 +1,10 @@
 # Windows Tauri/WebView2 acceptance, independent of the daily development build.
-param([switch]$Manual, [switch]$Privacy)
+param([switch]$Manual, [switch]$Privacy, [switch]$Passages)
 $ErrorActionPreference = 'Stop'
 $workspace = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$suiteDirectory = if ($Privacy) { 'm29-private-native' } else { 'reusable-tests' }
+$suiteDirectory = if ($Privacy) { 'm29-private-native' } elseif ($Passages) { 'passages-native' } else { 'reusable-tests' }
 $root = Join-Path (Join-Path $workspace '.local') $suiteDirectory
-$identifier = if ($Privacy) { 'com.thoughtrail.development.reusabletests.privacy' } else { 'com.thoughtrail.development.reusabletests' }
+$identifier = if ($Privacy) { 'com.thoughtrail.development.reusabletests.privacy' } elseif ($Passages) { 'com.thoughtrail.development.reusabletests.passages' } else { 'com.thoughtrail.development.reusabletests' }
 $target = Join-Path $root 'cargo-output'
 $exe = Join-Path $target 'debug/thoughtrail.exe'
 $mutexName = if ($Privacy) { 'Local\ThoughtRailPrivateAcceptance' } else { 'Local\ThoughtRailReusableAcceptance' }
@@ -62,7 +62,7 @@ try {
 
     $localData = [Environment]::GetFolderPath('LocalApplicationData')
     $roamingData = [Environment]::GetFolderPath('ApplicationData')
-    $mode = if ($Privacy) { 'privacy' } elseif ($Manual) { 'manual' } else { 'check' }
+    $mode = if ($Privacy) { 'privacy' } elseif ($Manual) { 'manual' } elseif ($Passages) { 'passages' } else { 'check' }
     & node $checker $run $localData $roamingData $mode
     if ($LASTEXITCODE -ne 0) { throw "Native regression failed. See $run." }
 } finally {

@@ -10,9 +10,10 @@ import {
   formatByteSize,
   type TextStatistics
 } from "../utils/textStatistics";
+import { hiddenRanges, passagesOf, visibleBody, visiblePosition } from "../services/passages";
 import { Icon } from "./Icon";
 
-type StatisticsDocument = Pick<ThoughtDocument, "title" | "proposedTitle" | "titleLocked" | "titleOrigin" |
+type StatisticsDocument = Pick<ThoughtDocument, "id" | "title" | "proposedTitle" | "titleLocked" | "titleOrigin" |
   "body" | "viewState" | "createdAt" | "updatedAt">;
 
 interface DocumentStatisticsProps {
@@ -24,6 +25,19 @@ interface DocumentStatisticsPanelProps {
   document: StatisticsDocument;
   panelId: string;
   onClose: () => void;
+}
+
+/** Counts what the manuscript shows, and apart from it what is set aside in side drafts. */
+function useStatistics(document: StatisticsDocument) {
+  const { id, body } = document, { anchor, head } = document.viewState, passages = passagesOf(id, body);
+  const text = useMemo(() => {
+    const hidden = hiddenRanges({ id, body }), shown = visibleBody({ id, body });
+    return { hidden, shown, full: calculateTextStatistics(shown),
+      setAside: hidden.length ? calculateTextStatistics(body).nonWhitespaceGraphemes - calculateTextStatistics(shown).nonWhitespaceGraphemes : 0 };
+  }, [id, body, passages]);
+  const selection = useMemo(() => calculateSelectionStatistics(text.shown,
+    visiblePosition(text.hidden, anchor), visiblePosition(text.hidden, head)), [text, anchor, head]);
+  return { fullStatistics: text.full, setAside: text.setAside, selection };
 }
 
 function formatTimestamp(value: number | undefined): string {
@@ -66,18 +80,7 @@ export function DocumentStatisticsPanel({
 }: DocumentStatisticsPanelProps) {
   const displayTitle = useDocumentTitleDisplay();
   const floating = useFloatingPanelPosition(STATISTICS_PANEL_POSITION_KEY);
-  const fullStatistics = useMemo(
-    () => calculateTextStatistics(document.body),
-    [document.body]
-  );
-  const selection = useMemo(
-    () => calculateSelectionStatistics(
-      document.body,
-      document.viewState.anchor,
-      document.viewState.head
-    ),
-    [document.body, document.viewState.anchor, document.viewState.head]
-  );
+  const { fullStatistics, setAside, selection } = useStatistics(document);
 
   return (
     <section
@@ -109,6 +112,7 @@ export function DocumentStatisticsPanel({
             <span>{displayTitle(document)}</span>
           </div>
           <StatisticsGrid statistics={fullStatistics} />
+          {setAside > 0 && <p className="document-statistics-set-aside">另有 {setAside.toLocaleString()} 字收在侧稿里</p>}
         </section>
         {selection.hasSelection && <section>
           <div className="document-statistics-heading"><strong>选区</strong></div>
@@ -127,22 +131,11 @@ export function DocumentStatistics({ document, className = "" }: DocumentStatist
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const fullStatistics = useMemo(
-    () => calculateTextStatistics(document.body),
-    [document.body]
-  );
-  const selection = useMemo(
-    () => calculateSelectionStatistics(
-      document.body,
-      document.viewState.anchor,
-      document.viewState.head
-    ),
-    [document.body, document.viewState.anchor, document.viewState.head]
-  );
+  const { fullStatistics, setAside, selection } = useStatistics(document);
   const triggerText = documentStatisticsTriggerText(
     fullStatistics.nonWhitespaceGraphemes,
     selection.hasSelection ? selection.statistics.nonWhitespaceGraphemes : null
-  );
+  ) + (setAside ? `，另有 ${setAside.toLocaleString()} 字在侧稿` : "");
 
   useEffect(() => {
     if (!open) return;

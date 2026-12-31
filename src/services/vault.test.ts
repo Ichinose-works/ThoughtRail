@@ -238,16 +238,16 @@ describe("vault command DTOs", () => {
     await exportMarkdownScope({ kind: "library" });
 
     expect(invokeMock).toHaveBeenNthCalledWith(1, "export_markdown_scope", {
-      input: { kind: "folder", id: "folder-a", convertExtensions: true }
+      input: { kind: "folder", id: "folder-a", convertExtensions: true, includeSetAside: false }
     });
     expect(invokeMock).toHaveBeenNthCalledWith(2, "export_markdown_scope", {
-      input: { kind: "aggregate", id: null, convertExtensions: true }
+      input: { kind: "aggregate", id: null, convertExtensions: true, includeSetAside: false }
     });
     expect(invokeMock).toHaveBeenNthCalledWith(3, "export_markdown_scope", {
-      input: { kind: "tag", id: "列车", convertExtensions: true }
+      input: { kind: "tag", id: "列车", convertExtensions: true, includeSetAside: false }
     });
     expect(invokeMock).toHaveBeenNthCalledWith(4, "export_markdown_scope", {
-      input: { kind: "library", id: undefined, convertExtensions: true }
+      input: { kind: "library", id: undefined, convertExtensions: true, includeSetAside: false }
     });
   });
 

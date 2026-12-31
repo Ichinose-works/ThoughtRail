@@ -50,7 +50,7 @@ if ($Ime -and ($record.batch -ne $batch -or $record.status -eq 'blocked')) {
     throw "IME check incomplete: $($record.error). Evidence: $result"
 }
 if (($reply | ConvertFrom-Json).ExitCode -ne 0 -or $record.status -ne 'passed' -or $record.sha256 -ne $ExpectedSha256) { throw "Guest regression failed: $($record.error). Evidence: $result" }
-if ($Ime -and (($record.completed -join ',') -ne 'single,quick,flow' -or $record.stage -ne 'reopen' -or $record.undoSteps -notin 1,2)) {
+if ($Ime -and (($record.completed -join ',') -ne 'single,quick,flow,passages' -or $record.stage -ne 'reopen' -or $record.undoSteps -notin 1,2)) {
     throw "Missing IME checks. Evidence: $result"
 }
 $record

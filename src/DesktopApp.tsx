@@ -26,6 +26,7 @@ import { SideDraftPanel } from "./components/SideDraftPanel";
 import { SideAiContext, SideAiReview, sideAiTarget } from "./components/SideDraftAiMenu";
 import { DEFAULT_SIDE_DRAFT_WIDTH, useSideDraftLayout } from "./hooks/useSideDraftLayout";
 import { settleSideDrafts } from "./services/sideDrafts";
+import { restoreRanges, showPassages, storedHiddenRanges, visibleBody, withoutRanges } from "./services/passages";
 import { ResourceObjectMenu } from "./components/ResourceObjectMenu";
 import { insertFileReference } from "./fileReferenceExtensions";
 import { dispatchEditorSearchRequest } from "./utils/editorSearch";
@@ -706,6 +707,8 @@ export function DesktopApp({
     loadError,
     createDraft,
     updateBody,
+    readBody,
+    syncChangedDocument,
     recoveryBodies,
     reloadDocuments,
     hideFromPublicList,
@@ -1104,12 +1107,14 @@ export function DesktopApp({
     if (job.options.sideDraft && (!sideTarget || sideTarget.libraryId !== claimed.libraryId || claimed.sideBody === undefined))
       throw new Error("侧稿任务已失去原来的目标");
     const body = claimed.sideBody ?? document.body;
+    // Passages set aside are not part of the manuscript, and a side draft only shows them.
+    const apart = sideTarget ? claimed.sidePassages ?? [] : storedHiddenRanges(document);
     const source = { libraryId: claimed.libraryId, documentId: document.id };
     const controls = generationControlsFromAiJob(job);
     const promptSnapshot = aiPromptSnapshotFromJob(job);
     if (job.kind === "title") {
       const candidate = await ai.generateTitle(
-        body,
+        sideTarget ? body : visibleBody(document),
         { source, provider: job.provider, model: job.model, controls, promptSnapshot, queue: job },
         true
       );
@@ -1119,8 +1124,13 @@ export function DesktopApp({
     if (job.kind === "polish") {
       const options = polishOptionsFromAiJob(job);
       const selection = await queuedPolishSelection(job, body);
-      const proposal = await ai.proposePolish(
-        selection.originalText,
+      const kept = apart.filter(range => range.from < selection.selectionEnd && range.to > selection.selectionStart).map(range => ({
+        from: Math.max(range.from, selection.selectionStart) - selection.selectionStart,
+        to: Math.min(range.to, selection.selectionEnd) - selection.selectionStart }));
+      const sent = withoutRanges(selection.originalText, kept);
+      if (!sent.trim()) throw new Error(sideTarget ? "这里只有从正文收来的段落；放回正文后可以在正文里润色。" : "这里没有显示中的文字可以润色。");
+      const revision = await ai.proposePolish(
+        sent,
         {
           source: { ...source, selectionStart: selection.selectionStart },
           provider: job.provider,
@@ -1132,7 +1142,8 @@ export function DesktopApp({
         },
         true
       );
-      if (!proposal) throw new Error("润色模型没有返回有效候选。");
+      if (!revision) throw new Error("润色模型没有返回有效候选。");
+      const proposal = { ...revision, revisedText: restoreRanges(selection.originalText, kept, revision.revisedText) };
       if (sideTarget) return { proposal, originalText: selection.originalText, summary: proposal.summary,
         noChange: proposal.revisedText === selection.originalText };
       const stored = await saveVaultPolishCandidate({
@@ -1159,7 +1170,7 @@ export function DesktopApp({
       throw new Error("文档在队列任务领取后已经变化；本次结果未生成，请重试以使用最新内容。");
     }
     const proposal = await ai.proposeOrganization(
-      preparation.document,
+      { ...preparation.document, body: visibleBody(preparation.document) },
       { source, provider: job.provider, model: job.model, controls, promptSnapshot, queue: job },
       true
     );
@@ -1954,6 +1965,8 @@ export function DesktopApp({
     return { ...current, quickToolbarHidden: hidden.includes(id) ? hidden.filter(item => item !== id) : [...hidden, id] };
   });
   const toggleDirectory = useCallback(() => setSidebarHidden(hidden => !hidden), []);
+  const toggleSetAsideShown = () => setEditorDisplayPreferences(current => ({ ...current, showSetAside: !current.showSetAside }));
+  useEffect(() => showPassages(editorDisplayPreferences.showSetAside === true), [editorDisplayPreferences.showSetAside]);
   creationFolderRef.current = resolveCreationFolder(folders, documentMap,
     peekOriginRef.current ? peekOriginRef.current.documentId : activeDocumentId,
     editorDisplayPreferences.createOutsideResolved);
@@ -4103,12 +4116,12 @@ export function DesktopApp({
     try {
       const saved = await flushDocument(activeDocument.id);
       if (!saved) throw new Error("当前文档尚未保存，暂不能导出。");
-      const report = await exportDocumentMarkdown(activeDocument.id, editorDisplayPreferences.convertMarkdownExtensions !== false);
+      const report = await exportDocumentMarkdown(activeDocument.id, editorDisplayPreferences.convertMarkdownExtensions !== false, editorDisplayPreferences.exportSetAside);
       if (visibility === transferVisibility.current && !report.cancelled) setExportNotice(exportSummary(report));
     } catch (error) {
       if (visibility === transferVisibility.current) setWindowActionError(`导出失败：${String(error)}`);
     }
-  }, [activeDocument, flushDocument, editorDisplayPreferences.convertMarkdownExtensions]);
+  }, [activeDocument, flushDocument, editorDisplayPreferences.convertMarkdownExtensions, editorDisplayPreferences.exportSetAside]);
 
   const runFolderAction = useCallback(async (input: FolderActionInput) => {
     if (documentMoveBusyRef.current || windowTransitionRef.current) return;
@@ -4343,13 +4356,13 @@ export function DesktopApp({
     });
     if (validIds.length === 0 || !(await flushAll())) return;
     try {
-      const report = await exportDocumentsMarkdown(validIds, editorDisplayPreferences.convertMarkdownExtensions !== false);
+      const report = await exportDocumentsMarkdown(validIds, editorDisplayPreferences.convertMarkdownExtensions !== false, editorDisplayPreferences.exportSetAside);
       if (report.cancelled || visibility !== transferVisibility.current) return;
       announceExport({ ...report, directoryIssues: [] });
     } catch (error) {
       if (visibility === transferVisibility.current) setWindowActionError(`导出失败：${String(error)}`);
     }
-  }, [documentMap, flushAll, announceExport, editorDisplayPreferences.convertMarkdownExtensions]);
+  }, [documentMap, flushAll, announceExport, editorDisplayPreferences.convertMarkdownExtensions, editorDisplayPreferences.exportSetAside]);
 
   const exportLibraryScope = useCallback(async (
     scope: MarkdownExportScope,
@@ -4360,7 +4373,7 @@ export function DesktopApp({
     setLibraryExportBusy(true);
     setLibraryExportError(null);
     try {
-      const report = await exportMarkdownScope(scope, editorDisplayPreferences.convertMarkdownExtensions !== false);
+      const report = await exportMarkdownScope(scope, editorDisplayPreferences.convertMarkdownExtensions !== false, editorDisplayPreferences.exportSetAside);
       if (report.cancelled || visibility !== transferVisibility.current) return;
       setLibraryExportReport(report);
       if (announce) announceExport({ ...report, directory: report.rootDirectory });
@@ -4372,7 +4385,7 @@ export function DesktopApp({
     } finally {
       setLibraryExportBusy(false);
     }
-  }, [flushAll, libraryExportBusy, announceExport, editorDisplayPreferences.convertMarkdownExtensions]);
+  }, [flushAll, libraryExportBusy, announceExport, editorDisplayPreferences.convertMarkdownExtensions, editorDisplayPreferences.exportSetAside]);
 
   const moveLibraryDocuments = useCallback((documentIds: string[], folderId: string) =>
     moveSelectedDocuments("library", documentIds, folderId), [moveSelectedDocuments]);
@@ -5601,6 +5614,7 @@ export function DesktopApp({
     { label: "新建并专注", icon: "quick", words: "快速记录 记一条", run: captureInFocus },
     { label: quickPage ? "退出专注" : "专注", icon: quickPage ? "exitQuick" : "focus", words: "快速记录模式 全屏", shortcut: shortcutPreferences.focusMode, disabled: !activeDocument, run: () => void (quickPage ? leaveFocus() : enterFocus()) },
     { label: sideShown ? "收起侧稿" : "打开侧稿", icon: "panelRight", shortcut: shortcutPreferences.toggleSideDraft, disabled: documentActionsDisabled || !documentLeases.ready, run: toggleSideDrafts },
+    { label: editorDisplayPreferences.showSetAside ? "隐藏收进侧稿的段落" : "显示收进侧稿的段落", icon: "panelRight", words: "半透明 隐藏 摘录 正文", run: toggleSetAsideShown },
     ...documentCommands.map(item => item.tool === "organize" ? { ...item, words: "整理 分类 系列 类型 续作" } : item.tool === "transfer" ? { ...item, words: "导出 markdown" } : item),
     { label: "导入…", icon: "import", words: "txt markdown word docx 文件夹", run: openToolbarTransfer },
     { label: "插入文件引用…", icon: "link", words: "附件", disabled: documentActionsDisabled, run: insertReference },
@@ -5650,6 +5664,7 @@ export function DesktopApp({
 
   return (
     <SideAiContext.Provider value={{ai, queue:aiQueue, review:job=>void openAiQueueReview(job), report:setWindowActionError,
+      flushDocument, refreshDocument:syncChangedDocument,
       openQueue:id=>{ setAiQueueFocusJobId(id ?? null); setAiQueueOpen(true); },
       manage:provider=>{setManageAiInterface({provider});setSettingsSection("ai");setSettingsOpen(true);} }}>
     <DocumentTitleDisplayPreference.Provider value={editorDisplayPreferences.showDraftTitles === true}>
@@ -6218,6 +6233,7 @@ export function DesktopApp({
           onTransferUndoChange={onTransferUndoChange} onTransferred={onSideTransferred}
           owner={documentLeases.ready ? activeDocument : null} ownerTitle={activeDocument ? documentDisplayTitle(activeDocument, editorDisplayPreferences.showDraftTitles) : ""}
           onActivate={activateDocument} flushDocument={flushDocument} applyDocument={applyStoredDocument}
+          readBody={readBody} onOwnerChange={editDocumentBody} refreshDocument={syncChangedDocument} onToggleHiddenShown={toggleSetAsideShown}
           onPosition={updateWindowViewState} notice={setFolderActionNotice} imageAssets={imageAssets}
           onImportImage={importEditorImage} onFontScaleStep={stepEditorFont} shortcuts={shortcutPreferences}
           autoCompletion={editorDisplayPreferences.autoCompletion} highlightMatchingSelection={editorDisplayPreferences.highlightMatchingSelection} />
