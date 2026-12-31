@@ -514,9 +514,11 @@ export function MarkdownEditor({
     ) });
   }, [autoCompletion]);
 
-  useEffect(() => {
+  // At once when the page takes a value in: put off, it would find keys typed since and take them back.
+  useLayoutEffect(() => {
     const view = viewRef.current;
-    if (!view) return;
+    // While the document changes, the editor of the one before is still here.
+    if (!view || view.dom.dataset.editorDocumentId !== documentId) return;
     const before = view.state.doc.toString(), held = view.state.field(passagesField);
     if (before === value && samePassages(held, passages)) return;
     applyingExternalValueRef.current = true;
