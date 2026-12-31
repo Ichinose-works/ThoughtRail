@@ -3,6 +3,7 @@ import type { ThoughtDocument, ThoughtFolder } from "../types";
 import { displayedProposal } from "../utils/documentDisplayTitle";
 import "./proposedTitleReview.css";
 import { Icon } from "./Icon";
+import { shownTitle } from "../utils/documentDisplayTitle";
 
 /** Visible documents whose current proposal can still be adopted, most recently modified first. */
 export function adoptableProposals(documents: readonly ThoughtDocument[]) {
@@ -115,7 +116,7 @@ export function ProposedTitleReviewDialog({ documents, folders, showDraftTitles,
                   })} />
                 <div className="proposed-title-review__text">
                   <strong>{doc.proposedTitle}</strong>
-                  <small>{doc.title}{folderNames.get(doc.folderId) ? ` · ${folderNames.get(doc.folderId)}` : ""}</small>
+                  <small>{shownTitle(doc.title)}{folderNames.get(doc.folderId) ? ` · ${folderNames.get(doc.folderId)}` : ""}</small>
                   <span>{excerptOf(doc.body)}</span>
                 </div>
                 <button type="button" className="secondary-dialog-action" disabled={busy}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../services/ipc";
 import { AI_PROVIDER_LABELS, loadSettings } from "../hooks/useLocalAi";
 import { cancelAiTask, listCloudAiModels, listOllamaModels } from "../services/ai";
 import type { AiProvider, AiProviderModel, TitleCandidate } from "../types";

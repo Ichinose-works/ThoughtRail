@@ -1,6 +1,7 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tauriConfig from "./src-tauri/tauri.conf.json";
+import { translateInterface } from "./scripts/i18n/transform.mjs";
 
 // Tauri cannot inject CSP into Vite's HTTP responses. Keep both servers on
 // the policy declared in tauri.conf.json; preview uses the production policy.
@@ -8,9 +9,10 @@ const cspHeader = (policy: Record<string, string>) => Object.entries(policy)
   .map(([directive, sources]) => `${directive} ${sources}`).join("; ");
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [translateInterface(), react()],
   clearScreen: false,
   test: {
+    env: { VITE_LANGUAGE: "zh-Hans" },
     setupFiles: ["./src/vitest.setup.ts"],
     exclude: [...configDefaults.exclude, "**/.local/**", "**/src-tauri/target/**"]
   },

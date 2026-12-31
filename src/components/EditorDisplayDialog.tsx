@@ -21,6 +21,7 @@ import { COMPACT_IMAGE_HEIGHT, DEFAULT_IMAGE_HEIGHT_PERCENT, MIN_IMAGE_HEIGHT_PE
 import { EDITOR_BOLD_STYLE, editorHeadingStyle } from "../utils/editorTypography";
 import { Icon } from "./Icon";
 import { SettingsGroup, ToggleRow, rangeFill } from "./SettingsRows";
+import { LanguageSetting } from "./LanguageSetting";
 
 interface EditorDisplayDialogProps {
   preferences: EditorDisplayPreferences;
@@ -71,9 +72,10 @@ export function EditorDisplayDialog({
           <div>
             <h2 id="editor-display-title">外观</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭正文显示设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
+          <button type="button" className={`dialog-close${embedded ? " is-back" : ""}`} aria-label={embedded ? "返回设置首页" : "关闭正文显示设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
         <div className="vault-dialog__body editor-display-body">
+          <SettingsGroup title="语言（Language）"><LanguageSetting /></SettingsGroup>
           <SettingsGroup title="主题">
             {backdrop ? <BackdropSettings backdrop={backdrop} colors={themePreferences} onColorsChange={onThemeChange} />
               : <ThemeSettings preferences={themePreferences} onChange={onThemeChange} />}

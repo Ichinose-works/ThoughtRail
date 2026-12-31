@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../services/ipc";
 import type { WindowLibraryContext } from "../services/windowing";
 
 // Serialize IPC in this WebView, including StrictMode and library remounts.

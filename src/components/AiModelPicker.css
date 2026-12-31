@@ -19,7 +19,7 @@
 .ai-model-picker > * + * { margin-top: 8px; }
 .ai-model-picker p { margin-bottom: 0; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .ai-model-picker p[role="alert"] { color: var(--danger); }
-.ai-model-picker input:is([type="search"], [aria-label="模型 ID"]) {
+.ai-model-picker :is(input[type="search"], .ai-model-picker__manual input) {
   box-sizing: border-box;
   min-width: 0;
   height: 32px;

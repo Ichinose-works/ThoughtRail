@@ -1,4 +1,5 @@
-import { invoke as tauriInvoke, type InvokeArgs, type InvokeOptions } from "@tauri-apps/api/core";
+import type { InvokeArgs, InvokeOptions } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "./ipc";
 import { WINDOW_CONCEALED_EVENT, watchWindowConcealment, windowConcealed } from "./windowVisibility";
 
 const measured = new Set([

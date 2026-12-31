@@ -144,8 +144,9 @@ pub(crate) fn install(window: &tauri::WebviewWindow) {
                         // One browser failure marks its whole group before prompting.
                         tauri::async_runtime::spawn_blocking(|| {
                             rfd::MessageDialog::new()
-                                .set_title("ThoughtRail 编辑界面已退出")
-                                .set_description("WebView 编辑界面进程已退出，受影响窗口无法继续编辑。\n\n已保存的正文仍在想法库；最后尚未保存的输入可能无法恢复。\n请关闭失效窗口，再重新打开 ThoughtRail。关闭这些失效窗口不会自动删除临时文档。\n\n故障类型已记录到本地诊断。")
+                                .set_title(crate::language::pick("ThoughtRail 编辑界面已退出", "The ThoughtRail editor stopped"))
+                                .set_description(crate::language::pick("WebView 编辑界面进程已退出，受影响窗口无法继续编辑。\n\n已保存的正文仍在想法库；最后尚未保存的输入可能无法恢复。\n请关闭失效窗口，再重新打开 ThoughtRail。关闭这些失效窗口不会自动删除临时文档。\n\n故障类型已记录到本地诊断。",
+                                    "The WebView process behind the editor stopped, so the affected windows can’t be edited anymore.\n\nSaved text is still in your library. The last unsaved words may be lost.\nClose the affected windows and open ThoughtRail again. Closing them doesn’t delete temporary documents.\n\nThe kind of failure was recorded in the local diagnostic log."))
                                 .set_level(rfd::MessageLevel::Error)
                                 .show();
                         });

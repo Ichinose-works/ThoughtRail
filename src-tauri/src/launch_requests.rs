@@ -155,11 +155,11 @@ fn resolve_folder_path_at(root: &std::path::Path, path: &str) -> Result<String, 
         let mut statement = transaction
             .prepare(
                 "SELECT id FROM folders WHERE parent_id IS ?1 AND \
-             (CASE WHEN id = 'inbox' THEN '未整理' ELSE name END) = ?2",
+             (CASE WHEN id = 'inbox' THEN ?2 IN (?3, ?4) ELSE name = ?2 END)",
             )
             .map_err(|error| error.to_string())?;
         let ids = statement
-            .query_map(rusqlite::params![parent, name], |row| {
+            .query_map(rusqlite::params![parent, name, crate::language::UNSORTED[0], crate::language::UNSORTED[1]], |row| {
                 row.get::<_, String>(0)
             })
             .map_err(|error| error.to_string())?

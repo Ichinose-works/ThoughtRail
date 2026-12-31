@@ -145,7 +145,7 @@ fn display_title(
         },
     );
     if temporary {
-        format!("[临时] {base}")
+        format!("[{}] {base}", crate::language::pick("临时", "Temporary"))
     } else {
         base
     }

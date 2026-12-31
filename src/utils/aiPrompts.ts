@@ -1,3 +1,5 @@
+import { language, type Language } from "../i18n/language";
+import { untranslated } from "../i18n/runtime";
 import type {
   AiJob,
   AiJobKind,
@@ -12,18 +14,34 @@ export interface AiPromptSpec {
   defaultInstruction: string;
 }
 
+/** Written in both languages here, because settings saved in one are read again after switching to the other. */
+const INSTRUCTIONS: Record<AiJobKind, Record<Language, string>> = {
+  title: {
+    "zh-Hans": untranslated("生成简短、具体、便于以后检索的标题，不添加书名号。"),
+    en: "Write a short, specific title that is easy to find later. Don’t wrap it in quotation marks."
+  },
+  polish: {
+    "zh-Hans": untranslated("只做必要的小幅修改，保留作者原有措辞、句式和节奏。"),
+    en: "Make only the small changes that are needed, and keep the author’s wording, sentences and rhythm."
+  },
+  organization: {
+    "zh-Hans": untranslated("给出少而有效、便于后续检索和批量浏览的分类与标签。"),
+    en: "Suggest a few useful categories and tags that make the text easy to find and browse later."
+  }
+};
+
 export const AI_PROMPT_SPECS: Record<AiJobKind, AiPromptSpec> = {
   title: {
     coreVersion: "title-core-v1",
-    defaultInstruction: "生成简短、具体、便于以后检索的标题，不添加书名号。"
+    defaultInstruction: INSTRUCTIONS.title[language]
   },
   polish: {
     coreVersion: "polish-core-v1",
-    defaultInstruction: "只做必要的小幅修改，保留作者原有措辞、句式和节奏。"
+    defaultInstruction: INSTRUCTIONS.polish[language]
   },
   organization: {
     coreVersion: "organization-core-v1",
-    defaultInstruction: "给出少而有效、便于后续检索和批量浏览的分类与标签。"
+    defaultInstruction: INSTRUCTIONS.organization[language]
   }
 };
 
@@ -33,8 +51,9 @@ export const DEFAULT_AI_TASK_INSTRUCTIONS: AiTaskInstructions = {
   organization: AI_PROMPT_SPECS.organization.defaultInstruction
 };
 
-function validInstruction(value: unknown): string | null {
+function validInstruction(value: unknown, kind: AiJobKind): string | null {
   if (typeof value !== "string") return null;
+  if (Object.values(INSTRUCTIONS[kind]).includes(value)) return INSTRUCTIONS[kind][language];
   return Array.from(value).slice(0, AI_TASK_INSTRUCTION_CHARACTER_LIMIT).join("");
 }
 
@@ -46,12 +65,12 @@ export function normalizeAiTaskInstructions(
     ? value as Partial<AiTaskInstructions>
     : {};
   return {
-    title: validInstruction(candidate.title) ?? DEFAULT_AI_TASK_INSTRUCTIONS.title,
-    polish: validInstruction(candidate.polish) ?? (
-      validInstruction(legacyPolishPrompt) || DEFAULT_AI_TASK_INSTRUCTIONS.polish
+    title: validInstruction(candidate.title, "title") ?? DEFAULT_AI_TASK_INSTRUCTIONS.title,
+    polish: validInstruction(candidate.polish, "polish") ?? (
+      validInstruction(legacyPolishPrompt, "polish") || DEFAULT_AI_TASK_INSTRUCTIONS.polish
     ),
     organization:
-      validInstruction(candidate.organization) ?? DEFAULT_AI_TASK_INSTRUCTIONS.organization
+      validInstruction(candidate.organization, "organization") ?? DEFAULT_AI_TASK_INSTRUCTIONS.organization
   };
 }
 

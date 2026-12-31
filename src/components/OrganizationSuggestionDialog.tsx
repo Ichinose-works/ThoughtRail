@@ -2,6 +2,7 @@ import type { OrganizationProposal, ThoughtDocument } from "../types";
 import { useEffect, useState } from "react";
 import { useDocumentTitleDisplay } from "../hooks/useDocumentTitleDisplay";
 import { Icon } from "./Icon";
+import { documentTypeLabel } from "../utils/documentTypes";
 
 interface OrganizationSuggestionDialogProps {
   document: ThoughtDocument;
@@ -87,7 +88,7 @@ export function OrganizationSuggestionDialog({
               <div className="organization-candidate-grid">
                 <div>
                   <span>文档类型</span>
-                  <strong>{candidate.documentType}</strong>
+                  <strong>{documentTypeLabel(candidate.documentType)}</strong>
                   {document.typeLocked && <small>人工已锁定，将保留「{document.kind}」</small>}
                 </div>
                 <div>

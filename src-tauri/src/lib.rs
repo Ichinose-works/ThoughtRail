@@ -17,6 +17,7 @@ mod file_drop;
 mod file_snapshot;
 mod file_times;
 mod fonts;
+mod language;
 mod launch_requests;
 mod library_catalog;
 mod library_registry;
@@ -58,6 +59,7 @@ pub fn run() {
         .manage(webview_health::WebviewHealth::default())
         .manage(window_sessions::WindowSessions::default())
         .setup(|app| {
+            language::follow_system();
             diagnostics::initialize_for_app(app.handle());
             if let Err(error) = window_sessions::initialize(app.handle()) {
                 eprintln!("{error}");
@@ -90,6 +92,7 @@ pub fn run() {
             manual_acceptance::restore_manual_acceptance,
             #[cfg(feature = "manual-acceptance")]
             manual_acceptance::manual_acceptance_author_preferences,
+            language::set_interface_language,
             privacy::unlock_private_panel,
             privacy::lock_private_panel,
             privacy::private_shortcuts,

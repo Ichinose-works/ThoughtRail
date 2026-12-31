@@ -1008,8 +1008,8 @@ pub async fn save_diagnostic_report(
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = rfd::FileDialog::new()
             .set_parent(&window)
-            .set_title("保存诊断详情")
-            .set_file_name(format!("ThoughtRail-诊断-{date}.json"))
+            .set_title(crate::language::pick("保存诊断详情", "Save diagnostic details"))
+            .set_file_name(format!("ThoughtRail-{}-{date}.json", crate::language::pick("诊断", "diagnostics")))
             .add_filter("JSON", &["json"])
             .save_file()
         else {

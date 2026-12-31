@@ -178,7 +178,7 @@ function App() {
         <MarkdownEditor documentId={ownerId} value={owner.body} ariaLabel="正文" onChange={body=>{
           dirty.current=true; latest.current=body; setOwner(old=>({...old,body}));
         }}/></main></div></div><output>{message}</output></section>
-        <PanelToggle side="right" name="侧稿" open={open} onToggle={()=>setOpen(old=>!old)}/>
+        <PanelToggle side="right" labels={{open:"打开侧稿",close:"收起侧稿"}} open={open} onToggle={()=>setOpen(old=>!old)}/>
         {open && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH} width={layout.width}
           minWidth={layout.minWidth} maxWidth={layout.maxWidth} onChange={layout.setWidth} onCommit={layout.setWidth}/>}
         <SideDraftPanel owner={owner} ownerTitle={owner.title} libraryId="fixture" open={open} leaving={layout.leaving} setOpen={setOpen}

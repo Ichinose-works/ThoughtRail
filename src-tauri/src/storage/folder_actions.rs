@@ -129,7 +129,7 @@ fn perform(root: &Path, input: &FolderActionInput) -> Result<FolderActionReceipt
             .transpose()?
             .flatten()
         {
-            if current.name == "已解决" {
+            if crate::language::RESOLVED_FOLDER.contains(&current.name.as_str()) {
                 return Ok(FolderActionReceipt {
                     folder_id: current.id,
                     undo: None,
@@ -143,7 +143,22 @@ fn perform(root: &Path, input: &FolderActionInput) -> Result<FolderActionReceipt
         input.parent_id.clone().filter(|id| id != "inbox")
     };
     let name = validate_folder_name(if input.action == "complete" {
-        "已解决"
+        // Keep using a folder that is already there, whichever language named it.
+        let [chinese, english] = crate::language::RESOLVED_FOLDER;
+        let [shown, other] = crate::language::pick([chinese, english], [english, chinese]);
+        let exists = |name: &str| {
+            tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM folders WHERE parent_id IS ?1 AND name=?2)",
+                params![parent, name],
+                |r| r.get::<_, bool>(0),
+            )
+            .map_err(|e| e.to_string())
+        };
+        if !exists(shown)? && exists(other)? {
+            other
+        } else {
+            shown
+        }
     } else {
         input.name.as_deref().unwrap_or("")
     })?;

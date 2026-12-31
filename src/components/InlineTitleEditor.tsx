@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isUntitled } from "../utils/documentDisplayTitle";
 
 export interface InlineTitleEditorProps {
   currentTitle: string;
@@ -20,15 +21,16 @@ export interface InlineTitleEditorProps {
 
 export type TitleEditorSessionProps = Omit<InlineTitleEditorProps, "currentTitle" | "onStart" | "headingLevel">;
 
+/** Chinese, Japanese and Korean take two places, so a title holds 40 of their characters or 80 Latin letters. */
+const WIDE = /[\u1100-\u{10ffff}]/u;
+
 export function validateInlineTitle(title: string): string | null {
   const normalized = title.trim();
   if (!normalized) return "标题不能为空。";
-  if ([...normalized].length > 40) return "标题不能超过 40 个字符。";
+  if ([...normalized].reduce((length, character) => length + (WIDE.test(character) ? 2 : 1), 0) > 80) return "标题不能超过 40 个字符。";
   if (/\r|\n/.test(normalized)) return "标题必须是单行文字。";
   return null;
 }
-
-const UNNAMED = /^无标题( \d+)?$/u;
 
 export function InlineTitleEditor({
   currentTitle,
@@ -45,7 +47,7 @@ export function InlineTitleEditor({
   focusRequested = true,
   onFocusHandled,
   inputLabel = "文档标题",
-  maxLength = 40
+  maxLength
 }: InlineTitleEditorProps) {
   const [draft, setDraft] = useState(currentTitle);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -107,7 +109,7 @@ export function InlineTitleEditor({
         const selection = window.getSelection(), heading = event.currentTarget;
         const dragged = selection && !selection.isCollapsed && Math.abs(event.clientX - pressedAt.current) > 3 && heading.contains(selection.anchorNode) && heading.contains(selection.focusNode);
         const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
-        rangeRef.current = UNNAMED.test(currentTitle) ? null : dragged ? [selection.anchorOffset, selection.focusOffset].sort((a, b) => a - b) as [number, number]
+        rangeRef.current = isUntitled(currentTitle) ? null : dragged ? [selection.anchorOffset, selection.focusOffset].sort((a, b) => a - b) as [number, number]
           : at && heading.contains(at.offsetNode) ? [at.offset, at.offset] : null;
         onStart();
       }}>
@@ -121,7 +123,7 @@ export function InlineTitleEditor({
       <input
         ref={inputRef}
         value={draftValue ?? draft}
-        maxLength={maxLength}
+        maxLength={maxLength ?? (WIDE.test(draftValue ?? draft) ? 40 : 80)}
         aria-label={inputLabel}
         aria-invalid={Boolean(validationError || error)}
         disabled={saving}
@@ -130,7 +132,7 @@ export function InlineTitleEditor({
           setValidationError(null);
           onDraftChange?.(event.target.value);
         }}
-        onDoubleClick={event => { if (UNNAMED.test(event.currentTarget.value)) event.currentTarget.select(); }}
+        onDoubleClick={event => { if (isUntitled(event.currentTarget.value)) event.currentTarget.select(); }}
         onBlur={() => commit(true)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.key === "Process" || event.keyCode === 229) return;

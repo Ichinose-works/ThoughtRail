@@ -1,4 +1,8 @@
+import { untranslated } from "../i18n/runtime";
 import type { ThoughtDocument, ThoughtFolder } from "../types";
+
+/** The folder for finished drafts is an ordinary one, named in the language in use when it was made. */
+const RESOLVED_FOLDERS = new Set([untranslated("已解决"), "Resolved"]);
 
 export function resolveCreationFolder(
   folders: readonly ThoughtFolder[], documents: ReadonlyMap<string, ThoughtDocument>,
@@ -6,7 +10,7 @@ export function resolveCreationFolder(
 ): string {
   const doc = documentId ? documents.get(documentId) : undefined;
   const folder = doc && doc.status !== "trashed" ? folders.find(item => item.id === doc.folderId) : undefined;
-  if (outsideResolved && folder?.name === "已解决") return folder.parentId ?? "inbox";
+  if (outsideResolved && folder && RESOLVED_FOLDERS.has(folder.name)) return folder.parentId ?? "inbox";
   return folder?.id ?? "inbox";
 }
 

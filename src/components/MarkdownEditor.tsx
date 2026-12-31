@@ -682,7 +682,7 @@ export function MarkdownEditor({
         disabled={!selectionScope.enabled && !selectionScope.range}
         onChange={event => viewRef.current?.dispatch({ effects: enableSelectionSearch.of(event.target.checked) })} /><Icon name="selection" /><span>仅选区</span></label>
       <span className="search-break" />
-      <p className={`search-feedback${/^\d|^没有|^$/u.test(searchFeedback) ? " is-count" : ""}`} role="status">{searchFeedback}</p>
+      <p className={`search-feedback${/^\d|^$/u.test(searchFeedback) || searchFeedback === "没有匹配" ? " is-count" : ""}`} role="status">{searchFeedback}</p>
       <p className="search-feedback" role="status">{replacementFeedback}</p>
     </FloatingSearchPanel>}
     </>

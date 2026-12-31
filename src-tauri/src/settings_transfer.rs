@@ -267,8 +267,8 @@ pub(crate) async fn choose_library_settings_file(
     crate::diagnostics::blocking(window.clone(), "choose_library_settings_file", move |_| {
         let path = rfd::FileDialog::new()
             .set_parent(&window)
-            .set_title("导入库设置")
-            .add_filter("库设置 JSON", &["json"])
+            .set_title(crate::language::pick("导入库设置", "Import library settings"))
+            .add_filter(crate::language::pick("库设置 JSON", "Library settings JSON"), &["json"])
             .pick_file();
         path.as_deref().map(read_file).transpose()
     })
@@ -288,9 +288,9 @@ pub(crate) async fn save_library_settings_file(
         validate_file(&contents)?;
         let Some(path) = rfd::FileDialog::new()
             .set_parent(&window)
-            .set_title("导出库设置")
-            .set_file_name("ThoughtRail 库设置.json")
-            .add_filter("库设置 JSON", &["json"])
+            .set_title(crate::language::pick("导出库设置", "Export library settings"))
+            .set_file_name(crate::language::pick("ThoughtRail 库设置.json", "ThoughtRail library settings.json"))
+            .add_filter(crate::language::pick("库设置 JSON", "Library settings JSON"), &["json"])
             .save_file()
         else {
             return Ok(false);

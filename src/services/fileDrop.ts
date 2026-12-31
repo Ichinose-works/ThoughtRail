@@ -1,4 +1,5 @@
-import { Channel, invoke } from "@tauri-apps/api/core";
+import { Channel } from "@tauri-apps/api/core";
+import { invoke } from "./ipc";
 import type { FileSnapshot } from "./fileSnapshots";
 
 export interface FileDropResult { snapshots: FileSnapshot[]; indices: number[]; errors: string[] }

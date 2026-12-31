@@ -287,7 +287,7 @@ pub(crate) async fn workspace_overview(
             }
             entry.library_name = library
                 .map(|db| db.name.clone())
-                .unwrap_or_else(|| "想法库不可用".into());
+                .unwrap_or_else(|| crate::language::pick("想法库不可用", "Library unavailable").into());
             windows.push(entry);
         }
         Ok(Overview {

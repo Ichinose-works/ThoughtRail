@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./ipc";
 
 let families: Promise<string[]> | undefined;
 export function loadLocalFontFamilies(): Promise<string[]> {

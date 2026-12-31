@@ -33,6 +33,7 @@ import { modelDisplayName } from "../utils/aiModelCatalog";
 import { ask } from "./AskDialog";
 import { Icon } from "./Icon";
 import { SettingsGroup, ToggleRow } from "./SettingsRows";
+import { dateLocale } from "../i18n/language";
 
 interface AiSettingsDialogProps {
   /** Opens the full list of models beside `anchor`; `everyTask` sets them all. The choice arrives through `settings`. */
@@ -91,7 +92,7 @@ const TASK_LABELS: Record<AiJobKind, string> = {
 
 function indexedTimeLabel(timestamp: number | null): string {
   if (!timestamp) return "尚未建立";
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(dateLocale, {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -263,7 +264,7 @@ export function AiSettingsDialog({
           <div>
             <h2 id="ai-settings-title">AI</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭 AI 设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
+          <button type="button" className={`dialog-close${embedded ? " is-back" : ""}`} aria-label={embedded ? "返回设置首页" : "关闭 AI 设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
         <div className="vault-dialog__body ai-settings-body">
           {notice}
@@ -439,7 +440,7 @@ export function AiSettingsDialog({
                 </div>
               )}
             {embeddingIndexStatus?.maintenanceState === "failed" && <div className="ai-setting-help">
-              {embeddingIndexStatus.nextAttemptAt ? `下次自动尝试：${new Date(embeddingIndexStatus.nextAttemptAt).toLocaleString("zh-CN")}`
+              {embeddingIndexStatus.nextAttemptAt ? `下次自动尝试：${new Date(embeddingIndexStatus.nextAttemptAt).toLocaleString(dateLocale)}`
                 : "自动更新已暂停，修正后手动重建一次即可恢复。"}
             </div>}
             <div className="semantic-index-actions">

@@ -1,7 +1,7 @@
 <p align="center"><img src="src-tauri/icons/128x128.png" width="80" height="80" alt=""></p>
 <h1 align="center">ThoughtRail</h1>
 <p align="center">先记下来，稍后再整理。面向 Windows 的本地写作与想法库。</p>
-<p align="center"><a href="#下载与安装">下载与安装</a> · <a href="CHANGELOG.md">版本变化</a> · <a href="docs/REUSABLE_TESTS.md">运行测试</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="README.en.md">English</a> · <a href="#下载与安装">下载与安装</a> · <a href="CHANGELOG.md">版本变化</a> · <a href="docs/REUSABLE_TESTS.md">运行测试</a> · <a href="LICENSE">MIT</a></p>
 
 写到一半突然有了别的想法，可以先写一篇没有标题的短稿。回看时用目录、标签和搜索找回它，再把几篇笔记放到一起，摘出片段组成侧稿。
 

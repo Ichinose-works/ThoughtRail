@@ -2730,7 +2730,7 @@ kbd {
   .settings-detail-pane > * > :is(.vault-dialog__header, .settings-detail-header) { padding-inline-end: 60px; }
 
   /* The section list stays on screen here, so there is nothing to go back to. */
-  .settings-detail-pane .dialog-close[aria-label="返回设置首页"] { display: none; }
+  .settings-detail-pane .dialog-close.is-back { display: none; }
 }
 
 .settings-other-body {
@@ -5499,7 +5499,7 @@ kbd {
   font-size: 12px;
 }
 
-:is(.document-meta, .flow-card__meta) > * + :not([aria-label="单独打开"], [aria-label="添加标签"], .document-tags__edit)::before {
+:is(.document-meta, .flow-card__meta) > * + :not(.document-open-alone, .document-tags__add, .document-tags__edit)::before {
   margin-inline: 8px;
   color: var(--text-faint);
   content: "·";
@@ -5542,7 +5542,7 @@ kbd {
 .document-tag-editor__problem { color: var(--danger); }
 .document-tag-editor__more { flex: none; }
 .document-relation > span { color: var(--text-primary); }
-:is(.document-meta, .flow-card__meta) button[aria-label="单独打开"] { margin-left: 6px; }
+:is(.document-meta, .flow-card__meta) button.document-open-alone { margin-left: 6px; }
 :is(.document-meta, .flow-card__meta) button > .tr-icon { display: inline-block; vertical-align: -2px; }
 
 :is(.document-meta, .flow-card__meta) button:hover {
@@ -5783,6 +5783,7 @@ kbd {
 .floating-search-panel .cm-search label:has(input[name="case"])::before { content: "Aa" / ""; }
 .floating-search-panel .cm-search label:has(input[name="re"])::before { content: ".*" / ""; }
 .floating-search-panel .cm-search label:has(input[name="word"])::before { content: "词" / ""; text-decoration: underline; text-underline-offset: 3px; }
+:lang(en) .floating-search-panel .cm-search label:has(input[name="word"])::before { content: "W" / ""; }
 :is(.search-toggle, .floating-search-panel .cm-search label):hover { color: var(--text-primary); background: var(--hover-background); }
 :is(.search-toggle, .floating-search-panel .cm-search label):has(input:checked) { color: var(--accent-strong); background: var(--control-active-background); }
 :is(.search-toggle, .floating-search-panel .cm-search label):has(input:focus-visible) { outline: 2px solid var(--keyboard-focus); outline-offset: -2px; }
@@ -7032,7 +7033,7 @@ body.is-document-reordering * {
 .excerpt-handle button:hover { background: var(--hover-background); }
 .excerpt-handle button + button { color: var(--text-secondary); }
 .document-place { display: inline-flex; min-width: 0; align-items: center; gap: 6px; }
-:is(.document-meta, .flow-card__meta) > [aria-label="添加标签"] { margin-inline-start: 6px; }
+:is(.document-meta, .flow-card__meta) > .document-tags__add { margin-inline-start: 6px; }
 .document-meta, .document-meta button { font-size: 13px; }
 .document-meta button { min-height: 26px; }
 .document-tags > button { min-height: 0; }

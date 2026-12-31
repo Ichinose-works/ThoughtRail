@@ -1,5 +1,6 @@
 import type { EditorRevealRequest, SemanticSearchHit, ThoughtDocument, ThoughtFolder } from "../types";
-import { displayedProposal } from "./documentDisplayTitle";
+import { displayedProposal, shownTitle } from "./documentDisplayTitle";
+import { documentTypeLabel } from "./documentTypes";
 
 export const RECENT_FOLDER_ID = "recent";
 export const RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -87,13 +88,13 @@ function matchingFields(
   if (scope !== "body") {
     const proposal = document.proposedTitle !== document.title && displayedProposal(document, showDraftTitles);
     if (proposal) fields.push({ field: "title", label: "拟题", value: proposal });
-    fields.push({ field: "title", label: proposal ? "正式标题" : "标题", value: document.title });
+    fields.push({ field: "title", label: proposal ? "正式标题" : "标题", value: shownTitle(document.title) });
   }
   if (scope !== "title") fields.push({ field: "body", label: "正文", value: document.body });
   if (scope === "all") fields.push(
     { field: "series", label: "系列", value: document.seriesName ?? "" },
     ...document.tags.map(value => ({ field: "tag" as const, label: "标签", value })),
-    { field: "type", label: "类型", value: document.kind },
+    { field: "type", label: "类型", value: documentTypeLabel(document.kind) },
     { field: "folder", label: "文件夹", value: folderDisplayName(document.folderId, folders) }
   );
   return patterns.every(pattern => fields.some(({ value }) => {

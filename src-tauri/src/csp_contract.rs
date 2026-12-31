@@ -135,6 +135,6 @@ fn authorized_release_overlay_only_enables_the_current_user_windows_installer() 
     );
     assert_eq!(
         release["bundle"]["windows"]["nsis"]["languages"],
-        serde_json::json!(["SimpChinese"])
+        serde_json::json!(["English", "SimpChinese"])
     );
 }

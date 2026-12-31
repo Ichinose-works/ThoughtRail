@@ -41,6 +41,7 @@ import {
   persistThemePreferences,
   themeCssVariables
 } from "./utils/themePreferences";
+import { untranslated } from "./i18n/runtime";
 
 const datasetOptions: DatasetSize[] = [400, 1000, 10000];
 
@@ -426,7 +427,7 @@ export default function App() {
             const useLaunchOptions = isInitialBinding && session?.workspaceRestore !== true;
             const documentId = useLaunchOptions ? parseWorkspaceWindowRequest(window.location.search) : null;
             const batchLaunch = manual && session?.workspaceRestore !== true && (manual.reopen || (isInitialBinding && !documentId &&
-              !startupOptions.newDocument && startupOptions.folderPath === `开发批次/${manual.batch}`));
+              !startupOptions.newDocument && startupOptions.folderPath === untranslated("开发批次/") + manual.batch));
             // A folder-only launch intentionally opens no document. The handoff
             // targets the stable document ID, even if its folder has been renamed.
             return <FolderStartupGate path={useLaunchOptions && !batchLaunch ? startupOptions.folderPath : null}>

@@ -12,6 +12,7 @@ import {
 } from "../utils/textStatistics";
 import { hiddenRanges, passagesOf, visibleBody, visiblePosition } from "../services/passages";
 import { Icon } from "./Icon";
+import { dateLocale } from "../i18n/language";
 
 type StatisticsDocument = Pick<ThoughtDocument, "id" | "title" | "proposedTitle" | "titleLocked" | "titleOrigin" |
   "body" | "viewState" | "createdAt" | "updatedAt">;
@@ -33,7 +34,7 @@ function useStatistics(document: StatisticsDocument) {
   const text = useMemo(() => {
     const hidden = hiddenRanges({ id, body }), shown = visibleBody({ id, body });
     return { hidden, shown, full: calculateTextStatistics(shown),
-      setAside: hidden.length ? calculateTextStatistics(body).nonWhitespaceGraphemes - calculateTextStatistics(shown).nonWhitespaceGraphemes : 0 };
+      setAside: hidden.length ? calculateTextStatistics(body).length - calculateTextStatistics(shown).length : 0 };
   }, [id, body, passages]);
   const selection = useMemo(() => calculateSelectionStatistics(text.shown,
     visiblePosition(text.hidden, anchor), visiblePosition(text.hidden, head)), [text, anchor, head]);
@@ -42,7 +43,7 @@ function useStatistics(document: StatisticsDocument) {
 
 function formatTimestamp(value: number | undefined): string {
   if (!value) return "尚无记录";
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(dateLocale, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -55,7 +56,7 @@ function formatTimestamp(value: number | undefined): string {
 function StatisticsGrid({ statistics }: { statistics: TextStatistics }) {
   return (
     <dl className="document-statistics-grid">
-      <div title="包含标点，不含空格和换行"><dt>字数</dt><dd>{statistics.nonWhitespaceGraphemes.toLocaleString()}</dd></div>
+      <div title="包含标点，不含空格和换行"><dt>字数</dt><dd>{statistics.length.toLocaleString()}</dd></div>
       <div title="包含空格和换行"><dt>含空白</dt><dd>{statistics.graphemes.toLocaleString()}</dd></div>
       <div><dt>行</dt><dd>{statistics.lineCount.toLocaleString()}</dd></div>
       <div title="相连的非空行算一段"><dt>段</dt><dd>{statistics.paragraphCount.toLocaleString()}</dd></div>
@@ -133,8 +134,8 @@ export function DocumentStatistics({ document, className = "" }: DocumentStatist
   const panelId = useId();
   const { fullStatistics, setAside, selection } = useStatistics(document);
   const triggerText = documentStatisticsTriggerText(
-    fullStatistics.nonWhitespaceGraphemes,
-    selection.hasSelection ? selection.statistics.nonWhitespaceGraphemes : null
+    fullStatistics.length,
+    selection.hasSelection ? selection.statistics.length : null
   ) + (setAside ? `，另有 ${setAside.toLocaleString()} 字在侧稿` : "");
 
   useEffect(() => {

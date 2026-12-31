@@ -19,6 +19,8 @@ import {
   type AiQueueScrollPosition
 } from "../utils/aiQueueScroll";
 import { Icon } from "./Icon";
+import { dateLocale } from "../i18n/language";
+import { shownTitle } from "../utils/documentDisplayTitle";
 
 interface AiQueueDialogProps {
   modelMenu?: TaskModelMenu;
@@ -81,7 +83,7 @@ const ACTIVE_STATUSES = new Set<AiJob["status"]>([
 
 function formatTime(timestamp: number | null): string {
   if (!timestamp) return "";
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(dateLocale, {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -156,7 +158,7 @@ export function AiQueueDialog({
       const group = grouped.get(key) ?? {
         batchId: job.batchId,
         batchExecutionMode: job.batchExecutionMode,
-        title: job.documentTitle,
+        title: shownTitle(job.documentTitle),
         jobs: []
       };
       group.jobs.push(job);
@@ -441,7 +443,7 @@ export function AiQueueDialog({
                             type="button"
                             className="ai-queue-job__delete"
                             title="删除任务并丢弃未应用候选"
-                            aria-label={`删除${AI_JOB_KIND_LABELS[job.kind]}任务：${job.documentTitle}`}
+                            aria-label={`删除${AI_JOB_KIND_LABELS[job.kind]}任务：${shownTitle(job.documentTitle)}`}
                             disabled={busy || bulkApplying}
                             onClick={() => onDeleteHistory([job.id])}
                           >

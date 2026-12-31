@@ -481,7 +481,7 @@ fn suggested_library_name(path: &Path) -> String {
         .take(MAX_LIBRARY_NAME_CHARACTERS)
         .collect::<String>();
     if suggested.is_empty() {
-        "新想法库".to_string()
+        crate::language::pick("新想法库", "New library").to_string()
     } else {
         suggested
     }
@@ -492,7 +492,7 @@ fn inspect_library_creation_target(path: &Path) -> LibraryCreationTargetView {
     if !path.is_dir() {
         return LibraryCreationTargetView {
             path: path_text,
-            suggested_name: "新想法库".to_string(),
+            suggested_name: crate::language::pick("新想法库", "New library").to_string(),
             status: "missing".to_string(),
             existing_library: None,
             error: Some("新想法库目标必须是已经存在的空文件夹".to_string()),
@@ -503,7 +503,7 @@ fn inspect_library_creation_target(path: &Path) -> LibraryCreationTargetView {
         Err(error) => {
             return LibraryCreationTargetView {
                 path: path_text,
-                suggested_name: "新想法库".to_string(),
+                suggested_name: crate::language::pick("新想法库", "New library").to_string(),
                 status: "invalid".to_string(),
                 existing_library: None,
                 error: Some(format!("无法解析新想法库目标的规范路径：{error}")),
@@ -1106,7 +1106,7 @@ fn resolve_startup_state(
             "defaultCompatibility",
             KnownLibraryView {
                 library_id: None,
-                name: Some("默认想法库".to_string()),
+                name: Some(crate::language::name(crate::language::DEFAULT_LIBRARY).to_string()),
                 path: default_path.to_string_lossy().into_owned(),
                 last_opened_at: None,
                 status: "defaultCompatibility".to_string(),
@@ -1508,8 +1508,8 @@ fn resume_bound_library_in_window_blocking(
 #[tauri::command]
 pub fn pick_library_directory(input: PickLibraryDirectoryInput) -> Result<Option<String>, String> {
     let title = match input.purpose.as_str() {
-        "open" => "选择已有 ThoughtRail 想法库",
-        "create" => "选择用于新想法库的空文件夹",
+        "open" => crate::language::pick("选择已有 ThoughtRail 想法库", "Choose an existing ThoughtRail library"),
+        "create" => crate::language::pick("选择用于新想法库的空文件夹", "Choose an empty folder for the new library"),
         _ => return Err("想法库文件夹选择用途无效".to_string()),
     };
     Ok(rfd::FileDialog::new()

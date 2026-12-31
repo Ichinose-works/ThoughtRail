@@ -230,7 +230,7 @@ export function AppSettingsDialog({
                   <div>
                     <h3 id="library-settings-title">想法库与备份</h3>
                   </div>
-                  <button type="button" className="dialog-close" aria-label="返回设置首页" onClick={() => onSectionChange(null)}><Icon name="chevronLeft" size={18} /></button>
+                  <button type="button" className="dialog-close is-back" aria-label="返回设置首页" onClick={() => onSectionChange(null)}><Icon name="chevronLeft" size={18} /></button>
                 </header>
                 <div className="settings-other-body">
                   <SettingsGroup title="当前库">
@@ -331,7 +331,7 @@ export function AppSettingsDialog({
                   <div>
                     <h3 id="other-settings-title">写作与目录</h3>
                   </div>
-                  <button type="button" className="dialog-close" aria-label="返回设置首页" onClick={() => onSectionChange(null)}><Icon name="chevronLeft" size={18} /></button>
+                  <button type="button" className="dialog-close is-back" aria-label="返回设置首页" onClick={() => onSectionChange(null)}><Icon name="chevronLeft" size={18} /></button>
                 </header>
                 <div className="settings-other-body">
                   <SettingsGroup title="打开与新建">

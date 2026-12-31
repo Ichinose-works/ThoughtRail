@@ -494,7 +494,7 @@ fn decode_text(bytes: &[u8]) -> Result<(String, String), String> {
 fn file_name(path: &Path) -> String {
     path.file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or("未知文件")
+        .unwrap_or(crate::language::pick("未知文件", "Unknown file"))
         .to_string()
 }
 
@@ -502,11 +502,11 @@ fn file_title(path: &Path) -> String {
     let title = path
         .file_stem()
         .and_then(|name| name.to_str())
-        .unwrap_or("未命名想法")
+        .unwrap_or(crate::language::pick("未命名想法", "Untitled idea"))
         .trim();
     let mut shortened: String = title.chars().take(120).collect();
     if shortened.trim().is_empty() {
-        shortened = "未命名想法".to_string();
+        shortened = crate::language::pick("未命名想法", "Untitled idea").to_string();
     }
     shortened
 }
@@ -1212,7 +1212,7 @@ fn create_import_folder_tree_at(
         let desired_name = directory
             .file_name()
             .and_then(|name| name.to_str())
-            .unwrap_or("导入文件夹");
+            .unwrap_or(crate::language::pick("导入文件夹", "Imported folder"));
         let (folder_id, name) = create_import_folder_in_transaction(
             &transaction,
             desired_name,
@@ -1391,8 +1391,8 @@ pub async fn import_text_files(
 ) -> Result<ImportReport, String> {
     crate::diagnostics::blocking_request(window, "import_text_files", diagnostic, move |root| {
         let Some(paths) = rfd::FileDialog::new()
-            .set_title("导入 TXT / Markdown")
-            .add_filter("文本与 Markdown", &["txt", "md"])
+            .set_title(crate::language::pick("导入 TXT / Markdown", "Import TXT / Markdown"))
+            .add_filter(crate::language::pick("文本与 Markdown", "Text and Markdown"), &["txt", "md"])
             .pick_files()
         else {
             return Ok(cancelled_import_report());
@@ -1410,7 +1410,7 @@ pub async fn import_text_folder(
 ) -> Result<ImportReport, String> {
     crate::diagnostics::blocking_request(window, "import_text_folder", diagnostic, move |root| {
         let Some(directory) = rfd::FileDialog::new()
-            .set_title("选择要递归导入的文件夹")
+            .set_title(crate::language::pick("选择要递归导入的文件夹", "Choose a folder to import with its subfolders"))
             .pick_folder()
         else {
             return Ok(cancelled_import_report());
@@ -1428,8 +1428,8 @@ pub async fn import_docx_files(
 ) -> Result<DocxImportReport, String> {
     crate::diagnostics::blocking_request(window, "import_docx_files", diagnostic, move |root| {
         let Some(paths) = rfd::FileDialog::new()
-            .set_title("迁移 Word DOCX")
-            .add_filter("Word 文档", &["docx"])
+            .set_title(crate::language::pick("迁移 Word DOCX", "Import Word DOCX"))
+            .add_filter(crate::language::pick("Word 文档", "Word documents"), &["docx"])
             .pick_files()
         else {
             return Ok(cancelled_docx_import_report());
@@ -1454,14 +1454,15 @@ fn is_windows_reserved_file_stem(value: &str) -> bool {
 }
 
 fn safe_export_file_name(title: &str) -> String {
-    let sanitized: String = title
+    let filler = crate::language::pick('＿', '_');
+    let sanitized: String = crate::language::shown_title(title)
         .chars()
         .map(|character| {
             if character.is_control() {
-                '＿'
+                filler
             } else {
                 match character {
-                    '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '＿',
+                    '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => filler,
                     _ => character,
                 }
             }
@@ -1470,9 +1471,9 @@ fn safe_export_file_name(title: &str) -> String {
         .collect();
     let trimmed = sanitized.trim().trim_end_matches(['.', ' ']);
     if trimmed.is_empty() {
-        "未命名想法.md".to_string()
+        crate::language::pick("未命名想法.md", "Untitled idea.md").to_string()
     } else if is_windows_reserved_file_stem(trimmed) {
-        format!("＿{trimmed}.md")
+        format!("{filler}{trimmed}.md")
     } else {
         format!("{trimmed}.md")
     }
@@ -1747,15 +1748,16 @@ fn unique_batch_export_target(
 }
 
 fn safe_export_directory_name(name: &str) -> String {
+    let filler = crate::language::pick('＿', '_');
     let sanitized: String = name
         .trim()
         .chars()
         .map(|character| {
             if character.is_control() {
-                '＿'
+                filler
             } else {
                 match character {
-                    '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '＿',
+                    '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => filler,
                     _ => character,
                 }
             }
@@ -1764,9 +1766,9 @@ fn safe_export_directory_name(name: &str) -> String {
         .collect();
     let trimmed = sanitized.trim().trim_end_matches(['.', ' ']);
     if trimmed.is_empty() {
-        "未命名文件夹".to_string()
+        crate::language::pick("未命名文件夹", "Untitled folder").to_string()
     } else if is_windows_reserved_file_stem(trimmed) {
-        format!("＿{trimmed}")
+        format!("{filler}{trimmed}")
     } else {
         trimmed.to_string()
     }
@@ -1818,7 +1820,7 @@ fn folder_export_node(
     visiting.remove(folder_id);
     Ok(ExportScopeNode {
         name: if folder.id == "inbox" {
-            "未整理".to_string()
+            crate::language::name(crate::language::UNSORTED).to_string()
         } else {
             folder.name.clone()
         },
@@ -1917,7 +1919,7 @@ fn load_ordinary_export_tree(
         )?);
     }
     let root = ExportScopeNode {
-        name: "ThoughtRail 想法库".to_string(),
+        name: crate::language::pick("ThoughtRail 想法库", "ThoughtRail library").to_string(),
         document_ids: Vec::new(),
         children,
     };
@@ -1925,7 +1927,7 @@ fn load_ordinary_export_tree(
     if scope_document_count(&root) != expected_count {
         return Err("普通文件夹层级不完整，已停止整库导出以免遗漏文档".to_string());
     }
-    Ok(("ThoughtRail 想法库".to_string(), root))
+    Ok((crate::language::pick("ThoughtRail 想法库", "ThoughtRail library").to_string(), root))
 }
 
 fn load_aggregate_export_tree(
@@ -2007,7 +2009,7 @@ fn load_aggregate_export_tree(
         )?);
     }
     let root = ExportScopeNode {
-        name: "总集".to_string(),
+        name: crate::language::pick("总集", "Anthologies").to_string(),
         document_ids: Vec::new(),
         children,
     };
@@ -2015,7 +2017,7 @@ fn load_aggregate_export_tree(
     if scope_document_count(&root) != expected_count {
         return Err("总集目录层级不完整，已停止导出以免遗漏文档".to_string());
     }
-    Ok(("总集".to_string(), root))
+    Ok((crate::language::pick("总集", "Anthologies").to_string(), root))
 }
 
 fn load_tag_export_tree(
@@ -2049,7 +2051,7 @@ fn load_tag_export_tree(
         .map_err(|error| format!("无法读取标签文档导出清单：{error}"))?
         .collect::<Result<Vec<String>, _>>()
         .map_err(|error| format!("无法解析标签文档导出清单：{error}"))?;
-    let label = format!("标签 #{stored_name}");
+    let label = format!("{} #{stored_name}", crate::language::pick("标签", "Tag"));
     Ok((
         label.clone(),
         ExportScopeNode {
@@ -2086,7 +2088,7 @@ fn collect_failed_scope_documents(
     for document_id in &node.document_ids {
         let title = document_for_export(vault_path, document_id)
             .map(|document| document.0)
-            .unwrap_or_else(|_| "无法读取的文档".to_string());
+            .unwrap_or_else(|_| crate::language::pick("无法读取的文档", "Unreadable document").to_string());
         items.push(ExportMarkdownScopeItem {
             document_id: document_id.clone(),
             title,
@@ -2127,7 +2129,7 @@ fn export_scope_node_contents(
             Err(error) => {
                 items.push(ExportMarkdownScopeItem {
                     document_id: document_id.clone(),
-                    title: "无法读取的文档".to_string(),
+                    title: crate::language::pick("无法读取的文档", "Unreadable document").to_string(),
                     status: "failed".to_string(),
                     path: None,
                     relative_path: None,
@@ -2325,7 +2327,7 @@ fn export_documents_with_options_at(
             Err(error) => {
                 items.push(ExportMarkdownBatchItem {
                     document_id: document_id.clone(),
-                    title: "无法读取的文档".to_string(),
+                    title: crate::language::pick("无法读取的文档", "Unreadable document").to_string(),
                     status: "failed".to_string(),
                     path: None,
                     message: Some(error),
@@ -2414,7 +2416,7 @@ fn markdown_save_dialog(
     let (title, _, _, _) = export_source(vault_path, &input.document_id, access)?;
     let Some(target) = rfd::FileDialog::new()
         .set_parent(window)
-        .set_title("导出为 UTF-8 Markdown")
+        .set_title(crate::language::pick("导出为 UTF-8 Markdown", "Export as UTF-8 Markdown"))
         .set_file_name(safe_export_file_name(&title))
         .add_filter("Markdown", &["md"])
         .save_file()
@@ -2472,7 +2474,7 @@ pub async fn export_documents_markdown(
 ) -> Result<ExportMarkdownBatchReport, String> {
     crate::diagnostics::blocking(window, "export_documents_markdown", move |vault_path| {
         let Some(directory) = rfd::FileDialog::new()
-            .set_title("选择批量 Markdown 导出目录")
+            .set_title(crate::language::pick("选择批量 Markdown 导出目录", "Choose a folder for the Markdown files"))
             .pick_folder()
         else {
             return Ok(ExportMarkdownBatchReport {
@@ -2504,7 +2506,7 @@ pub async fn export_markdown_scope(
 ) -> Result<ExportMarkdownScopeReport, String> {
     crate::diagnostics::blocking(window, "export_markdown_scope", move |vault_path| {
         let Some(directory) = rfd::FileDialog::new()
-            .set_title("选择可读 Markdown 导出位置")
+            .set_title(crate::language::pick("选择可读 Markdown 导出位置", "Choose where to export readable Markdown"))
             .pick_folder()
         else {
             return Ok(ExportMarkdownScopeReport {

@@ -14,6 +14,15 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --features manual-accep
 
 新环境若未安装 Rust 的 MSVC 工具链，请先按 [Windows 依赖说明](https://v2.tauri.app/start/prerequisites/#windows)准备。Rust 测试中有明确标为忽略的实验和夹具生成器。不要批量运行所有被忽略的用例。
 
+## 界面文字与英文
+
+界面文字直接在源码里写中文。`scripts/i18n/transform.mjs` 在构建时把它们接到 `src/i18n/en.json` 的英文上，后端返回的中文对应 `src/i18n/en.native.json`。新增、修改或删除中文后跑 `npx vitest run scripts/i18n`，它会列出缺少的和多余的词条。
+
+- 一个 JSX 元素里的整句是一条，里面的变量和子元素依次写成 `{0}`、`{1}`，英文里可以换顺序。`{0|document|documents}` 按数量选单复数。
+- 存进库、用来比较的中文用 `untranslated("…")` 标出，不会翻译。不要拿中文当对象的键再显示出来，那种写法接不上英文。
+- 后端自己写进库、文件名或系统窗口的名字用 `language::pick("中文", "English")`。
+- 测试和开发构建固定从中文开始。要看英文，在「设置 › 外观 › 语言」切换后重新打开窗口。
+
 ## 按改动选择验证
 
 `npm ci` 会安装锁定版本的 Playwright。浏览器脚本使用本机 Edge。下面只有选区脚本和 Rust 资源测试会随 PR 自动运行。

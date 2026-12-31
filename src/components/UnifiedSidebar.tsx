@@ -75,6 +75,7 @@ import {
   type ShortcutPreferences
 } from "../utils/shortcutPreferences";
 import { Icon } from "./Icon";
+import { shownTitle } from "../utils/documentDisplayTitle";
 
 
 export interface SidebarRevealRequest {
@@ -1084,7 +1085,7 @@ export function Sidebar({
     return <div className="sidebar-name-editor" onPointerDown={event => event.stopPropagation()}
       onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
       <InlineTitleEditor currentTitle={name} onStart={() => {}} {...nameEditing!.editorProps(key)}
-        inputLabel={key.startsWith("document:") ? "侧栏文档标题" : "文件夹名称"} maxLength={key.startsWith("document:") ? 40 : 80} />
+        inputLabel={key.startsWith("document:") ? "侧栏文档标题" : "文件夹名称"} maxLength={key.startsWith("document:") ? undefined : 80} />
     </div>;
   }
 
@@ -1506,7 +1507,7 @@ export function Sidebar({
       documentStart: semantic.startOffset, documentEnd: semantic.endOffset, sourceBody: document.body
     } : null);
     const proposal = displayedProposal(document, showDraftTitles);
-    const displayedTitle = proposal ?? document.title;
+    const displayedTitle = proposal ?? shownTitle(document.title);
     // A hit in the title is marked on the title itself instead of being repeated below it.
     const titleHit = searchMatch?.field === "title" && searchMatch.snippet === displayedTitle ? searchMatch : null;
     const contextContainer = sidebarDocumentContainer(
@@ -1667,9 +1668,9 @@ export function Sidebar({
             singleClickOpens
           )}
         >
-          <span className="document-row__title"><span className="document-row__title-text" title={proposal ? document.title : undefined}>{
+          <span className="document-row__title"><span className="document-row__title-text" title={proposal ? shownTitle(document.title) : undefined}>{
             titleHit ? <HighlightedSnippet match={titleHit} /> : displayedTitle}</span>
-            {proposal && <span className="document-ai-origin" title={`拟定标题 · 正式标题：${document.title}`}>拟</span>}
+            {proposal && <span className="document-ai-origin" title={`拟定标题 · 正式标题：${shownTitle(document.title)}`}>拟</span>}
             {showAiTitleOrigin && document.titleOrigin === "ai" && <span className="document-ai-origin" title="当前标题由 AI 生成并已应用" aria-label="AI 标题来源">AI</span>}
           </span>
           {preservedViewId === PINNED_LIST_ID ? <Icon name="pin" size={13} /> : <DocumentModifiedTime className="document-row__date" document={document} compact />}
@@ -2293,7 +2294,7 @@ export function Sidebar({
                   onClick={() => browse(AGGREGATE_ROOT_VIEW_ID, () => setAggregateRootExpanded(current => !current))}
                 >
                   <span className="folder-row__rail" />
-                  <span>{aggregateSnapshot.rootName}</span>
+                  <span>总集</span>
                   <span className="folder-row__count">
                     {aggregateSnapshot.memberships.filter(({ documentId }) => documentById.has(documentId)).length}
                   </span>

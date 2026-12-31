@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./ipc";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { currentWindowSizeSession } from "./windowPresentation";
 import { parseSidebarExpansion, type SidebarExpansionSnapshot } from "../utils/sidebarExpansionPreferences";

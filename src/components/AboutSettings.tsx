@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import metadata from "../../package.json";
+import englishChangelog from "../../CHANGELOG.en.md?raw";
 import changelog from "../../CHANGELOG.md?raw";
+import { language } from "../i18n/language";
 import type { ShortcutPreferences } from "../utils/shortcutPreferences";
 import { BrandMark } from "./BrandMark";
 import { DiagnosticMarkDialog } from "./DiagnosticMarkDialog";
@@ -16,7 +18,7 @@ export function AboutSettings({ shortcuts, onBack }: { shortcuts: ShortcutPrefer
   const [marking, setMarking] = useState(false);
   useEffect(() => { let active = true; if ("__TAURI_INTERNALS__" in window) void getVersion().then(value => { if (active) setVersion(value); }).catch(error => { if (active) setError(String(error)); }); return () => { active = false; }; }, []);
   return <section className="settings-other-pane" aria-labelledby="about-title">
-    <header className="settings-detail-header"><div><h3 id="about-title">关于</h3></div><button type="button" className="dialog-close" aria-label="返回设置首页" onClick={onBack}><Icon name="chevronLeft" size={16} /></button></header>
+    <header className="settings-detail-header"><div><h3 id="about-title">关于</h3></div><button type="button" className="dialog-close is-back" aria-label="返回设置首页" onClick={onBack}><Icon name="chevronLeft" size={16} /></button></header>
     <div className="settings-other-body about-settings">
       <div className="about-identity"><BrandMark /><strong>ThoughtRail</strong><span>版本 {version}</span></div>
       {error && <p role="alert">{error}</p>}
@@ -34,7 +36,7 @@ export function AboutSettings({ shortcuts, onBack }: { shortcuts: ShortcutPrefer
         <li>Ctrl+F 查找，Ctrl+H 替换。「仅选区」只处理选中的文字。</li>
         <li>启动参数 <code>--folder-path</code> 指定库内路径，配合 <code>--new-document</code> 在其中新建。</li>
       </ul></details>
-      <details className="ai-task-details"><summary>版本迭代</summary><pre className="about-changelog">{changelog}</pre></details>
+      <details className="ai-task-details"><summary>版本迭代</summary><pre className="about-changelog">{language === "en" ? englishChangelog : changelog}</pre></details>
       </SettingsGroup>
       <SettingsGroup title="反馈问题">
         <section className="settings-inline-section">

@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./ipc";
 export interface AppIconInfo { preview: string | null }
 export interface ShortcutIconPreview { token: string; paths: string[]; warnings: string[] }
 export interface ShortcutIconResult { updated: number; failures: string[] }

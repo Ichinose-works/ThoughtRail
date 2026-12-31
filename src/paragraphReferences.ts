@@ -1,7 +1,8 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./services/ipc";
 import { signalSettingChange } from "./services/settingsSync";
 import { sideScopeKey, trackSideOperation } from "./services/sideDrafts";
 import { Decoration, EditorView, MatchDecorator, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { shownTitle } from "./utils/documentDisplayTitle";
 
 const markerPattern = /\[\[tr-ref:([a-fA-F\d]{8}-[a-fA-F\d]{4}-[a-fA-F\d]{4}-[a-fA-F\d]{4}-[a-fA-F\d]{12})\]\]/g;
 const clipboardPattern = new RegExp(`^${markerPattern.source}$`);
@@ -197,7 +198,7 @@ class ReferenceWidget extends WidgetType {
       const revision = ++version;
       void preview(this.id).then(ref => {
         if (version !== revision || !button.isConnected) return;
-        if (ref?.state === "available") show(`“${ref.excerpt}”`, `${ref.title} · 跳到原段`, true);
+        if (ref?.state === "available") show(`“${ref.excerpt}”`, `${shownTitle(ref.title ?? "")} · 跳到原段`, true);
         else if (ref?.state === "missing") show(`“${ref.excerpt}”〔原段失联〕`, "引用保留了当时的摘录", false);
         else if (ref?.state === "private") show("〔私密引用〕", "", false);
         else show("〔引用来源不可用〕", "", false);

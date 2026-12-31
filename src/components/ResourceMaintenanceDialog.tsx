@@ -5,6 +5,7 @@ import { listVaultImageAssets, loadVaultImagePresentation } from "../services/va
 import { onDocumentHidden } from "../services/privatePanel";
 import { cleanResources, openFileSnapshot, scanResources, type ResourceCleanupInput, type ResourceCleanupReport, type ResourceInventory, type ResourceItem } from "../services/fileSnapshots";
 import { Icon } from "./Icon";
+import { shownTitle } from "../utils/documentDisplayTitle";
 
 const size = (bytes: number) => bytes >= 1073741824 ? `${(bytes / 1073741824).toFixed(2)} GiB` : `${(bytes / 1048576).toFixed(2)} MiB`;
 const categories = { current: "当前正文", history: "历史", trash: "回收站", candidates: "候选" };
@@ -13,7 +14,7 @@ const referenced = (item: ResourceItem) => Object.values(item.references).some(c
 function References({ item, collapsible = true }: { item: ResourceItem; collapsible?: boolean }) {
   if (!referenced(item) && !item.documents?.length) return null;
   const list = <ul className="resource-references">{(item.documents ?? []).map(ref => <li key={`${ref.documentId}:${ref.source}`}>
-    {ref.title} · {referenceSources[ref.source]}{ref.count > 1 ? ` ${ref.count} 条` : ""}
+    {shownTitle(ref.title)} · {referenceSources[ref.source]}{ref.count > 1 ? ` ${ref.count} 条` : ""}
   </li>)}{referenced(item) && !item.documents?.length && <li>引用明细尚未取得，请重新扫描。</li>}</ul>;
   if (!collapsible) return list;
   const documentCount = new Set(item.documents?.map(ref => ref.documentId)).size;

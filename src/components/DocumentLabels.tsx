@@ -5,6 +5,7 @@ import { DocumentModifiedTime } from "./DocumentModifiedTime";
 import { Icon } from "./Icon";
 import { holdLabelEdit, leftLabels } from "../services/labelEdits";
 import { addTags, TagField, tagProblem } from "./TagField";
+import { documentTypeLabel, UNCATEGORIZED } from "../utils/documentTypes";
 
 const EDIT_TAGS = "thoughtrail:edit-tags";
 /** Opens the tag editor on the line above a title. False when that document has no such line on screen. */
@@ -44,7 +45,7 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
     window.addEventListener(EDIT_TAGS, edit);
     return () => window.removeEventListener(EDIT_TAGS, edit);
   }, [editable, document.id]);
-  const type = !labelsHidden && document.kind !== "未分类" && document.kind, series = !labelsHidden && document.seriesName;
+  const type = !labelsHidden && document.kind !== UNCATEGORIZED && documentTypeLabel(document.kind), series = !labelsHidden && document.seriesName;
   const kind = !!type || !!series, kindText = <>{type}{series && <>{type && " "}系列 <span>{series}</span></>}</>;
   const tags = labelsHidden ? [] : document.tags;
   // Pressing one of these is not opening the card it is on: that would swallow the click.
@@ -58,14 +59,14 @@ export function DocumentLabels({ document, className = "document-meta", folderTr
       : <DocumentModifiedTime document={document} />}
     {kind && (onOrganize ? <button type="button" className="document-labels" title="系列、类型与关系" onClick={onOrganize}>{kindText}</button> : <span>{kindText}</span>)}
     {editing && onSaveTags ? <TagEditor documentId={document.id} tags={tags} known={knownTags} onSave={onSaveTags} onClose={() => setEditing(false)} onMore={onOrganize} />
-      : editable && !tags.length ? <button type="button" aria-label="添加标签" title="添加标签" onClick={() => setEditing(true)}><Icon name="tag" size={15} /></button>
+      : editable && !tags.length ? <button type="button" className="document-tags__add" aria-label="添加标签" title="添加标签" onClick={() => setEditing(true)}><Icon name="tag" size={15} /></button>
       : editable ? <span className="document-tags">{tags.map(tag => <button type="button" key={tag} title={`看「${tag}」的文档`} onClick={() => onOpenTag?.(tag)}>#{tag}</button>)}
       </span>
       : tags.length > 0 && <span className="document-tags">{tags.map(tag => <span key={tag}>#{tag}</span>)}</span>}
     {!editing && related?.slice(0, 2).map(item => <button type="button" key={item.id} className="document-relation" title={`打开《${item.title}》`} onClick={item.open}>
       {item.label} <span>{item.title}</span></button>)}
     {editable && !editing && tags.length > 0 && <button type="button" className="document-tags__edit" aria-label="编辑标签" title="编辑标签" onClick={() => setEditing(true)}><Icon name="plus" size={13} /></button>}
-    {onOpenAlone && <button type="button" aria-label="单独打开" title="单独打开" onClick={onOpenAlone}><Icon name="page" size={13} /></button>}
+    {onOpenAlone && <button type="button" className="document-open-alone" aria-label="单独打开" title="单独打开" onClick={onOpenAlone}><Icon name="page" size={13} /></button>}
   </div>;
 }
 
