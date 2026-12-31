@@ -3,6 +3,7 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DEFAULT_OLLAMA_SETTINGS } from "../utils/aiSettings";
+import { DEFAULT_BACKDROP_CHOICES } from "../utils/backdrop";
 import { DEFAULT_EDITOR_DISPLAY_PREFERENCES } from "../utils/editorDisplayPreferences";
 import { SETTINGS_ROWS } from "../utils/settingsSearch";
 import { DEFAULT_SHORTCUT_PREFERENCES } from "../utils/shortcutPreferences";
@@ -22,8 +23,9 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke: async () => null }));
 const noop = () => {}, no = async () => false;
 const onClose = vi.fn();
 const withModel: OllamaSettings = { ...DEFAULT_OLLAMA_SETTINGS, titleProvider: "openai", titleModel: "gpt-5" };
+const picture = { ...DEFAULT_BACKDROP_CHOICES, image: "a".repeat(64), ratio: 1.5, tones: ["#101010", "#f0f0f0"] as [string, string], palettes: [DEFAULT_THEME_PREFERENCES] };
 
-function Settings({ ai }: { ai: OllamaSettings }) {
+function Settings({ ai, withPicture }: { ai: OllamaSettings; withPicture: boolean }) {
   const [section, setSection] = useState<AppSettingsSection | null>("other");
   const display = DEFAULT_EDITOR_DISPLAY_PREFERENCES;
   return <AppSettingsDialog activeSection={section} onSectionChange={setSection} onClose={onClose}
@@ -34,7 +36,7 @@ function Settings({ ai }: { ai: OllamaSettings }) {
     backup={<BackupDialog embedded backups={[]} loading={false} creating={false} verifyingId={null} warning={null} error={null} lastDrill={null}
       libraryExportBusy={false} libraryExportReport={null} libraryExportError={null} onClose={noop} onCreate={noop} onVerify={noop} onOpenDirectory={noop} onExportLibrary={noop} />}>
     {section === "editor" && <EditorDisplayDialog embedded preferences={display} themePreferences={DEFAULT_THEME_PREFERENCES}
-      onChange={noop} onThemeChange={noop} onReassignFolderColors={noop} onClose={noop} />}
+      onChange={noop} onThemeChange={noop} backdrop={{ preferences: withPicture ? picture : null, url: null, error: null, change: noop }} onReassignFolderColors={noop} onClose={noop} />}
     {section === "shortcuts" && <ShortcutSettingsDialog embedded preferences={DEFAULT_SHORTCUT_PREFERENCES} libraryId="library"
       onSaveFolderMoveBindings={noop} onClose={noop} onSave={noop} />}
     {section === "ai" && <AiSettingsDialog embedded settings={ai} models={[]} cloudModels={{ openai: [], gemini: [], claude: [] }}
@@ -51,7 +53,7 @@ let root: Root, host: HTMLDivElement;
 beforeEach(() => { vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); onClose.mockClear(); });
 
-const render = (ai = withModel) => act(async () => root.render(<Settings ai={ai} />));
+const render = (ai = withModel, withPicture = true) => act(async () => root.render(<Settings ai={ai} withPicture={withPicture} />));
 const field = (label = "搜索设置") => host.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
 const type = (value: string, input = field()) => act(async () => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -78,6 +80,14 @@ it("leads to the choice of a model while the row itself waits for one", async ()
   await render(DEFAULT_OLLAMA_SETTINGS);
   await type("润色程度"); await key("Enter");
   expect(found()!.querySelector("h4")!.textContent).toBe("默认模型");
+});
+
+it("leads to the choice of a picture while there is none", async () => {
+  await render(withModel, false);
+  for (const label of ["正文垫纸", "背景图片"]) {
+    await type(label); await key("Enter");
+    expect(found()!.textContent, label).toContain("图片…");
+  }
 });
 
 it("finds a shortcut by its keys even behind the filter of its own page", async () => {

@@ -126,6 +126,10 @@ const proseTheme = EditorView.theme({
     padding: "2px 0 36px",
     caretColor: "var(--accent)"
   },
+  // CodeMirror draws the caret itself, in black unless told otherwise.
+  ".cm-cursor, .cm-dropCursor": {
+    borderLeftColor: "var(--caret, #000000)"
+  },
   ".cm-line": {
     padding: "0"
   },
@@ -158,7 +162,7 @@ const proseTheme = EditorView.theme({
     textDecorationLine: "underline line-through"
   },
   ".tr-comment": {
-    color: "#2f8a55"
+    color: "var(--comment, #2f8a55)"
   },
   ".tr-footnote-reference": {
     color: "var(--accent)",

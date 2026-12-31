@@ -51,7 +51,7 @@ interface PreferenceStorage {
   setItem(key: string, value: string): void;
 }
 
-interface RgbColor {
+export interface RgbColor {
   red: number;
   green: number;
   blue: number;
@@ -229,12 +229,12 @@ function parseHexColor(value: string): RgbColor | null {
   };
 }
 
-function toHex(color: RgbColor): string {
+export function toHex(color: RgbColor): string {
   const channel = (value: number) => Math.round(value).toString(16).padStart(2, "0");
   return `#${channel(color.red)}${channel(color.green)}${channel(color.blue)}`;
 }
 
-function mixColors(first: string, second: string, secondWeight: number): string {
+export function mixColors(first: string, second: string, secondWeight: number): string {
   const left = parseHexColor(first);
   const right = parseHexColor(second);
   if (!left || !right) return first;
@@ -246,7 +246,7 @@ function mixColors(first: string, second: string, secondWeight: number): string 
   });
 }
 
-function relativeLuminance(color: string): number {
+export function relativeLuminance(color: string): number {
   const rgb = parseHexColor(color);
   if (!rgb) return 0;
   const convert = (channel: number) => {
@@ -311,7 +311,7 @@ export function validateThemePreferences(preferences: ThemePreferences): string[
   return issues;
 }
 
-function validThemePreferences(value: unknown): value is ThemePreferences {
+export function validThemePreferences(value: unknown): value is ThemePreferences {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<ThemePreferences>;
   return typeof candidate.accentColor === "string" &&
@@ -389,12 +389,28 @@ export function matchingThemePreset(preferences: ThemePreferences): ThemePresetI
   return THEME_PRESETS.find((preset) => themePreferencesEqual(preset.colors, preferences))?.id ?? null;
 }
 
+/** Light text on a dark page, where raised surfaces are lighter than what they lie on. */
+export function isDarkTheme({ bodyColor, editorBackground }: ThemePreferences): boolean {
+  return relativeLuminance(bodyColor) > relativeLuminance(editorBackground);
+}
+
 function deriveCustomThemeRoles(preferences: ThemePreferences): ThemeSemanticRoles {
   const background = preferences.editorBackground;
   const body = preferences.bodyColor;
   const sidebar = preferences.sidebarBackground;
+  const dark = isDarkTheme(preferences);
+  const raised = mixColors(background, "#ffffff", dark ? 0.1 : 0.025);
+  // Quiet text also stands on raised surfaces, which in a dark theme leave it less contrast than the page.
+  const quietGround = dark ? raised : background;
+  const status = (color: string, softBackground: string) => {
+    const ground = dark ? mixColors(background, color, 0.24) : softBackground;
+    return [dark ? readableAccent(color, ground) : color, ground] as const;
+  };
+  const [success, successBackground] = status("#347365", "#eaf4ef");
+  const [warning, warningBackground] = status("#9a6119", "#fff7e8");
+  const [danger, dangerBackground] = status("#b33b35", "#fff1ef");
   return {
-    accentStrong: readableAccent(preferences.accentColor, background),
+    accentStrong: readableAccent(preferences.accentColor, quietGround),
     accentContrast: contrastForeground(preferences.accentColor),
     accentBorder: mixColors(background, preferences.accentColor, 0.58),
     accentFill: preferences.accentColor,
@@ -405,10 +421,10 @@ function deriveCustomThemeRoles(preferences: ThemePreferences): ThemeSemanticRol
     surfacePrimary: background,
     surfaceSecondary: mixColors(background, body, 0.025),
     surfaceSunken: mixColors(background, body, 0.08),
-    surfaceRaised: mixColors(background, "#ffffff", 0.025),
+    surfaceRaised: raised,
     textPrimary: body,
-    textSecondary: readableMuted(body, background, 0.32),
-    textFaint: readableMuted(body, background, 0.48, 3),
+    textSecondary: readableMuted(body, quietGround, 0.32),
+    textFaint: readableMuted(body, quietGround, 0.48, 3),
     border: mixColors(background, body, 0.18),
     borderStrong: mixColors(background, body, 0.26),
     hoverBackground: mixColors(background, body, 0.065),
@@ -423,12 +439,12 @@ function deriveCustomThemeRoles(preferences: ThemePreferences): ThemeSemanticRol
     activeDocumentBackground: mixColors(sidebar, SIDEBAR_TEXT_COLOR, 0.065),
     multiSelectBackground: mixColors(sidebar, preferences.selectionBackground, 0.18),
     keyboardFocus: readableAccent(preferences.accentColor, sidebar),
-    success: "#347365",
-    successBackground: "#eaf4ef",
-    warning: "#9a6119",
-    warningBackground: "#fff7e8",
-    danger: "#b33b35",
-    dangerBackground: "#fff1ef"
+    success,
+    successBackground,
+    warning,
+    warningBackground,
+    danger,
+    dangerBackground
   };
 }
 
@@ -436,6 +452,9 @@ export function themeCssVariables(preferences: ThemePreferences): Record<string,
   const preset = THEME_PRESETS.find((candidate) => themePreferencesEqual(candidate.colors, preferences));
   const roles = preset?.roles ?? deriveCustomThemeRoles(preferences);
   return {
+    "--theme-scheme": isDarkTheme(preferences) ? "dark" : "light",
+    "--caret": isDarkTheme(preferences) ? preferences.bodyColor : "#000000",
+    "--comment": isDarkTheme(preferences) ? readableAccent("#2f8a55", preferences.editorBackground) : "#2f8a55",
     "--accent": preferences.accentColor,
     "--accent-strong": roles.accentStrong,
     "--accent-contrast": roles.accentContrast,
@@ -449,6 +468,8 @@ export function themeCssVariables(preferences: ThemePreferences): Record<string,
     "--sidebar-panel": roles.sidebarPanel,
     "--folder-marker-lightness": themeContrastRatio("#ffffff", preferences.sidebarBackground) >= 7 ? "66%" : "42%",
     "--sidebar-border": roles.sidebarBorder,
+    // Two dark columns side by side need a light edge; a dark one would vanish.
+    "--sidebar-edge": isDarkTheme(preferences) ? roles.sidebarBorder : mixColors(preferences.sidebarBackground, "#000000", 0.18),
     "--sidebar-muted": roles.sidebarMuted,
     "--sidebar-text": roles.sidebarText,
     "--sidebar-accent": roles.sidebarAccent,

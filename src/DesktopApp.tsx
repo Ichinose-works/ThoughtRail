@@ -318,6 +318,8 @@ import {
   persistSidebarWidth
 } from "./utils/sidebarWidthPreferences";
 import { useEmbeddingMaintenance } from "./hooks/useEmbeddingMaintenance";
+import { useBackdrop } from "./hooks/useBackdrop";
+import { backdropCssVariables } from "./utils/backdrop";
 import { useEditorSearchShortcuts } from "./hooks/useEditorSearchShortcuts";
 import type { FlowReplacePlanItem, FlowSearchMatch } from "./utils/flowSearchReplace";
 
@@ -386,6 +388,10 @@ export function DesktopApp({
     () => initialPresentation.display
   );
   const [themePreferences, setThemePreferences] = useState(loadThemePreferences);
+  const backdrop = useBackdrop();
+  const backdropStyle = useMemo(() => backdrop.preferences?.on && backdrop.url
+    ? backdropCssVariables(backdrop.preferences, themePreferences, backdrop.url) : null,
+  [backdrop.preferences, backdrop.url, themePreferences]);
   const [settingsOpen, setSettingsOpen] = useState(initialSession?.dialogs.settings ?? false);
   const [settingsSection, setSettingsSection] = useState<AppSettingsSection | null>(initialSession?.panels?.settingsSection ?? null);
   const openSemanticSettingsRef = useRef(false);
@@ -5652,6 +5658,7 @@ export function DesktopApp({
       data-view={viewMode}
       data-page={trashOpen ? "trash" : undefined}
       data-window-id={windowId ?? "main"}
+      data-backdrop={backdropStyle ? backdrop.preferences?.surfaces ? "through" : "" : undefined}
       onFocusCapture={event => {
         const editor = event.target.closest<HTMLElement>(".cm-editor[data-editor-document-id]");
         if (!editor) return;
@@ -5663,6 +5670,7 @@ export function DesktopApp({
       style={{
         ...editorDisplayCssVariables(editorDisplayPreferences),
         ...themeCssVariables(themePreferences),
+        ...backdropStyle,
         "--sidebar-width": `${sideLayout.leftWidth}px`,
         "--side-draft-width": `${sideLayout.width}px`
       } as CSSProperties}
@@ -6340,6 +6348,7 @@ export function DesktopApp({
               themePreferences={themePreferences}
               onChange={setEditorDisplayPreferences}
               onThemeChange={setThemePreferences}
+              backdrop={backdrop}
               onReassignFolderColors={() => {
                 if (!windowLibraryContext) return;
                 const colors = new FolderAccentSession(windowLibraryContext.libraryId);

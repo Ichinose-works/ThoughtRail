@@ -4,6 +4,7 @@ mod ai;
 mod ai_queue;
 mod app_icon;
 mod asset;
+mod backdrop;
 mod backup;
 #[cfg(test)]
 mod capability_contract;
@@ -148,6 +149,9 @@ pub fn run() {
             file_snapshot::reveal_file_snapshot,
             app_icon::get_app_icon,
             app_icon::save_app_icon,
+            backdrop::save_backdrop,
+            backdrop::read_backdrop,
+            backdrop::prune_backdrops,
             shortcut_icons::preview_shortcut_icons,
             shortcut_icons::sync_shortcut_icons,
             backup::run_scheduled_backup,

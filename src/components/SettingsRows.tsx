@@ -1,7 +1,11 @@
-import { createContext, type ReactNode } from "react";
+import { createContext, type CSSProperties, type ReactNode } from "react";
 
 /** Changes each time a row is looked up from the settings search. */
 export const SettingLookup = createContext<object | null>(null);
+
+/** Lets the stylesheet colour the part of the track up to the thumb. */
+export const rangeFill = (value: number, min: number, max: number) =>
+  ({ "--range-fill": `${(value - min) / (max - min) * 100}%` }) as CSSProperties;
 
 /** A titled block of settings; its rows share one surface and hairline dividers. */
 export function SettingsGroup({ title, children }: { title?: string; children: ReactNode }) {
