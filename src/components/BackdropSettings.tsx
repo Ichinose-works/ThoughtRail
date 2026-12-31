@@ -1,46 +1,48 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { Backdrop } from "../hooks/useBackdrop";
 import { importBackdrop, pruneBackdrops } from "../services/backdrop";
-import { DEFAULT_BACKDROP_CHOICES, MAX_BACKDROP_ZOOM, backdropCssVariables, backdropSize, type BackdropPreferences } from "../utils/backdrop";
+import { BACKDROP_FITS, DEFAULT_BACKDROP_CHOICES, MAX_BACKDROP_ZOOM, backdropCssVariables, backdropPlacement, type BackdropFit, type BackdropPreferences } from "../utils/backdrop";
 import { isDarkTheme, themePreferencesEqual, type ThemePreferences } from "../utils/themePreferences";
 import { Icon } from "./Icon";
 import { ToggleRow, rangeFill } from "./SettingsRows";
 import { ThemeSettings } from "./ThemeSettings";
 
 const limit = (value: number) => Math.min(100, Math.max(0, value));
+const ALIGNMENTS = ["靠左上", "靠上", "靠右上", "靠左", "居中", "靠右", "靠左下", "靠下", "靠右下"];
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] };
 
 /** The window in small. Dragging it moves the picture behind the page. */
 function BackdropFrame({ preferences, colors, url, onMove }: {
   preferences: BackdropPreferences; colors: ThemePreferences; url: string; onMove: (x: number, y: number) => void;
 }) {
   const { innerWidth, innerHeight } = window;
-  const width = 300, height = Math.round(width * innerHeight / innerWidth);
-  const imageWidth = Math.max(width, height * preferences.ratio) * preferences.zoom;
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
-  // The percentage shares out the overhang, so a drag of one pixel depends on how much there is.
-  const shift = (from: number, moved: number, overhang: number) => overhang < 1 ? from : limit(from - moved / overhang * 100);
-  const move = (event: PointerEvent) => {
-    if (!drag.current) return;
-    onMove(shift(drag.current.left, event.clientX - drag.current.x, imageWidth - width),
-      shift(drag.current.top, event.clientY - drag.current.y, imageWidth / preferences.ratio - height));
+  const width = 300, scale = width / innerWidth, height = Math.round(innerHeight * scale);
+  const drag = useRef<{ x: number; y: number; from: { x: number; y: number } } | null>(null);
+  // The percentage shares out the room between picture and window, so what a pixel is worth depends on how much there is.
+  const move = (frame: HTMLElement, from: { x: number; y: number }, right: number, down: number) => {
+    const { fit, ratio, zoom, sidebar } = preferences;
+    const room = width - (sidebar ? 0 : frame.firstElementChild!.getBoundingClientRect().width);
+    const across = (fit === "fill" ? Math.max : Math.min)(room, height * ratio) * zoom;
+    const shift = (at: number, moved: number, free: number) => Math.abs(free) < 1 ? at : limit(at + moved / free * 100);
+    onMove(shift(from.x, right, room - across), shift(from.y, down, height - across / ratio));
   };
-  const step = (event: KeyboardEvent) => {
-    const [x, y] = { ArrowLeft: [5, 0], ArrowRight: [-5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[event.key] ?? [];
-    if (x === undefined) return;
+  const step = (event: KeyboardEvent<HTMLElement>) => {
+    const arrow = ARROWS[event.key];
+    if (!arrow) return;
     event.preventDefault();
-    onMove(limit(preferences.x + x), limit(preferences.y + y));
+    move(event.currentTarget, preferences, ...arrow);
   };
-  const share = (pixels: number) => `${pixels / innerWidth * 100}%`;
   return <div className="backdrop-frame" role="group" tabIndex={0} aria-label="图片位置" aria-description="拖动或按方向键移动" title="拖动调整位置"
-    style={{ ...backdropCssVariables(preferences, colors, url), "--backdrop-size": backdropSize(preferences, `${width}px`, `${height}px`),
-      width, height, color: colors.bodyColor } as CSSProperties}
-    onKeyDown={step} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
+    style={{ ...backdropCssVariables(preferences, colors, url), "--frame-directory": `calc(var(--directory) * ${scale})`,
+      ...backdropPlacement(preferences, `${width}px`, `${height}px`, "var(--frame-directory)"), width, height, color: colors.bodyColor } as CSSProperties}
+    onKeyDown={step} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
+    onPointerMove={event => { if (drag.current) move(event.currentTarget, drag.current.from, event.clientX - drag.current.x, event.clientY - drag.current.y); }}
     onPointerDown={event => {
       event.currentTarget.setPointerCapture(event.pointerId);
-      drag.current = { x: event.clientX, y: event.clientY, left: preferences.x, top: preferences.y };
+      drag.current = { x: event.clientX, y: event.clientY, from: { x: preferences.x, y: preferences.y } };
     }}>
-    <i style={{ width: share(276) }} />
-    <div><b style={{ width: `${Math.min(100, 848 / Math.max(1, innerWidth - 276) * 100)}%` }}>文</b></div>
+    <i />
+    <div><b style={{ width: `min(100%, ${848 * scale}px)` }}>文</b></div>
   </div>;
 }
 
@@ -66,7 +68,9 @@ export function BackdropSettings({ backdrop, colors, onColorsChange }: {
       const picture = await importBackdrop(file);
       files.stale = true; image.current = picture.image;
       setUndo(preferences && { picture: preferences, colors, notice: "已更换图片" });
-      change({ ...(preferences ?? DEFAULT_BACKDROP_CHOICES), ...picture, on: true, x: 50, y: 50, zoom: 1 });
+      // A chosen alignment suits any picture; a place found by dragging was for the last one.
+      const { x, y, ...choices } = preferences ?? DEFAULT_BACKDROP_CHOICES, aligned = x % 50 === 0 && y % 50 === 0;
+      change({ ...choices, ...picture, on: true, ...(aligned ? { x, y } : { x: 50, y: 50 }), zoom: BACKDROP_FITS[choices.fit].zoom });
       // Whoever writes on a dark page keeps one.
       onColorsChange(picture.palettes.find(palette => isDarkTheme(palette) === isDarkTheme(colors)) ?? picture.palettes[0]);
     } catch (reason) {
@@ -107,6 +111,12 @@ export function BackdropSettings({ backdrop, colors, onColorsChange }: {
       <section className="backdrop-picture">
         {url ? <BackdropFrame preferences={preferences} colors={colors} url={url} onMove={(x, y) => update({ x, y })} />
           : <div role={backdrop.error ? "alert" : undefined}>{backdrop.error && "图片读不出来，请更换"}</div>}
+        <div className="backdrop-align" role="group" aria-label="图片对齐">
+          {ALIGNMENTS.map((name, index) => {
+            const x = index % 3 * 50, y = Math.floor(index / 3) * 50;
+            return <button type="button" key={index} aria-label={name} title={name} aria-pressed={preferences.x === x && preferences.y === y} onClick={() => update({ x, y })} />;
+          })}
+        </div>
         <div className="backdrop-picture__actions">
           <button type="button" disabled={busy} onClick={() => input.current?.click()}>更换…</button>
           <button type="button" disabled={busy} onClick={remove}>移除</button>
@@ -120,10 +130,22 @@ export function BackdropSettings({ backdrop, colors, onColorsChange }: {
           <output>{preferences.strength}%</output>
         </label>
       </section>
+      <section className="editor-display-setting" title="填满会裁掉超出的部分，完整显示可能留边">
+        <div><strong>图片摆放</strong></div>
+        <label className="editor-font-family-picker">
+          <select aria-label="图片摆放" value={preferences.fit} onChange={event => {
+            const fit = event.target.value as BackdropFit; update({ fit, zoom: BACKDROP_FITS[fit].zoom });
+          }}>
+            <option value="fill">填满</option>
+            <option value="whole">完整显示</option>
+            <option value="tile">平铺</option>
+          </select>
+        </label>
+      </section>
       <section className="editor-display-setting">
         <div><strong>图片大小</strong></div>
         <label className="editor-spacing-control">
-          <input type="range" aria-label="图片大小" min="1" max={MAX_BACKDROP_ZOOM} step="0.05" style={rangeFill(preferences.zoom, 1, MAX_BACKDROP_ZOOM)}
+          <input type="range" aria-label="图片大小" min={BACKDROP_FITS[preferences.fit].least} max={MAX_BACKDROP_ZOOM} step="0.05" style={rangeFill(preferences.zoom, BACKDROP_FITS[preferences.fit].least, MAX_BACKDROP_ZOOM)}
             value={preferences.zoom} onChange={event => update({ zoom: Number(event.target.value) })} />
           <output>{Math.round(preferences.zoom * 100)}%</output>
         </label>

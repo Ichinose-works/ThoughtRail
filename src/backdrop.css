@@ -1,8 +1,10 @@
 /* A picture behind the page. Without `data-backdrop` nothing here applies and every surface stays opaque. */
 .app-shell[data-backdrop] {
-  --picture: var(--backdrop-image) var(--backdrop-position) / var(--backdrop-size) no-repeat;
+  --picture: var(--backdrop-image) var(--backdrop-position) / var(--backdrop-size) var(--backdrop-repeat);
+  --picture-slide: 210ms;
   --plain-sidebar-panel: var(--sidebar-panel);
-  background: var(--picture) var(--canvas);
+  /* What the picture leaves free is plain directory on the left and plain page elsewhere. */
+  background: var(--picture), linear-gradient(var(--sidebar), var(--sidebar)) 0 0 / var(--directory) 100% no-repeat var(--editor-background);
 }
 .app-shell[data-backdrop] > .workspace { background: var(--backdrop-page); }
 .app-shell[data-backdrop] :is(.workspace-toolbar, .title-draft-notice, .workspace-empty-state) { background: var(--backdrop-paper); }
@@ -39,11 +41,11 @@
    in the same place, so the picture carries on through it and the text does not. Menus stay plain. */
 .app-shell[data-backdrop="through"] .single-view > .statusbar {
   background: linear-gradient(var(--backdrop-cover), var(--backdrop-cover)), linear-gradient(var(--backdrop-paper), var(--backdrop-paper)),
-    linear-gradient(var(--backdrop-page), var(--backdrop-page)), var(--picture) fixed var(--canvas);
+    linear-gradient(var(--backdrop-page), var(--backdrop-page)), var(--picture) fixed var(--editor-background);
 }
 .app-shell[data-backdrop="through"] .flow-statusbar { background: linear-gradient(var(--backdrop-cover), var(--backdrop-cover)) var(--backdrop-paper); }
 .app-shell[data-backdrop="through"] :is(.history-view, .vault-dialog:not(.settings-embedded-dialog)) {
-  background: linear-gradient(var(--backdrop-sheet), var(--backdrop-sheet)), var(--picture) fixed var(--canvas);
+  background: linear-gradient(var(--backdrop-sheet), var(--backdrop-sheet)), var(--picture) fixed var(--editor-background);
 }
 .app-shell[data-backdrop="through"] .vault-dialog :is(.vault-dialog__header, .vault-dialog__body, .vault-dialog__footer, .settings-detail-header, .settings-detail-pane, .settings-embedded-dialog, .editor-display-preview) { background: transparent; }
 .app-shell[data-backdrop="through"] .settings-master-pane { background: color-mix(in srgb, var(--surface-secondary) var(--backdrop-raised), transparent); }
@@ -76,7 +78,8 @@
   overflow: hidden;
   max-width: 100%;
   border-radius: 9px;
-  background: var(--backdrop-image) var(--backdrop-position) / var(--backdrop-size) no-repeat;
+  background: var(--backdrop-image) var(--backdrop-position) / var(--backdrop-size) var(--backdrop-repeat),
+    linear-gradient(var(--sidebar), var(--sidebar)) 0 0 / var(--frame-directory) 100% no-repeat var(--editor-background);
   box-shadow: 0 0 0 1px var(--border-strong);
   cursor: grab;
   touch-action: none;
@@ -84,11 +87,16 @@
 }
 .backdrop-frame:active { cursor: grabbing; }
 .backdrop-frame:focus-visible { outline: 2px solid var(--keyboard-focus); outline-offset: 2px; }
-.backdrop-frame > i { flex: none; background: var(--backdrop-sidebar); }
+.backdrop-frame > i { flex: none; width: var(--frame-directory); background: var(--backdrop-sidebar); }
 .backdrop-frame > div { flex: 1; background: var(--backdrop-page); }
 .backdrop-frame b { display: grid; height: 100%; margin-inline: auto; place-items: center; background: var(--backdrop-paper); font: 600 20px var(--manuscript-title-default); }
 .backdrop-picture { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; padding: 14px 16px; font-size: 13px; }
 .backdrop-picture__actions { display: flex; gap: 8px; margin-inline-start: auto; }
+.backdrop-align { display: grid; grid-template-columns: repeat(3, 26px); align-self: start; padding: 3px; border-radius: 9px; background: var(--surface-sunken); }
+.backdrop-align button { display: grid; width: 26px; height: 26px; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+.backdrop-align button::before { width: 6px; height: 6px; border-radius: 50%; background: color-mix(in srgb, var(--text-secondary) 60%, transparent); content: ""; }
+.backdrop-align button:hover { background: var(--hover-background); }
+.backdrop-align button[aria-pressed="true"]::before { width: 12px; height: 12px; border-radius: 4px; background: var(--accent-fill); }
 .backdrop-palettes { display: flex; gap: 14px; justify-self: end; }
 .backdrop-palettes button { display: flex; overflow: hidden; width: 66px; height: 28px; padding: 0; border: 0; border-radius: 7px; box-shadow: 0 0 0 1px var(--border-strong); cursor: pointer; }
 .backdrop-palettes button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--accent); }

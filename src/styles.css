@@ -460,10 +460,15 @@ input[type="range"]::-webkit-slider-thumb {
   color-scheme: var(--theme-scheme, light);
   background: var(--canvas);
   overflow: clip;
-  transition: grid-template-columns 210ms cubic-bezier(.2, 0, 0, 1);
+  --directory: var(--sidebar-width, 276px);
+  transition: grid-template-columns 210ms cubic-bezier(.2, 0, 0, 1), --directory var(--picture-slide, 0s) cubic-bezier(.2, 0, 0, 1);
 }
 
+/* The width the directory takes now. A length of its own, so a picture that ends there can slide along. */
+@property --directory { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
 .app-shell--sidebar-hidden {
+  --directory: 0px;
   grid-template-columns: 0px minmax(0, 1fr) 0px;
 }
 
