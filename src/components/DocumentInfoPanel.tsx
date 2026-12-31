@@ -6,10 +6,10 @@ import { useEscapeKey } from "../hooks/useEscapeKey";
 import { Icon } from "./Icon";
 import { holdLabelEdit, leftLabels, mergeTagEdit } from "../services/labelEdits";
 import { addTags, TagField, tagProblem, useKnownTags } from "./TagField";
+import { DOCUMENT_TYPES, documentTypeLabel, UNCATEGORIZED } from "../utils/documentTypes";
 
-export const DOCUMENT_TYPES: DocumentType[] = ["未分类", "独立原创故事", "二次创作", "续作", "灵感碎片", "资料"];
 export const organizationOf = (document: ThoughtDocument): ManualOrganizationInput => ({
-  documentId: document.id, documentType: DOCUMENT_TYPES.find(type => type === document.kind) ?? "未分类", typeLocked: document.typeLocked ?? false,
+  documentId: document.id, documentType: DOCUMENT_TYPES.find(type => type === document.kind) ?? UNCATEGORIZED, typeLocked: document.typeLocked ?? false,
   seriesName: document.seriesName ?? "", seriesLocked: document.seriesLocked ?? false, tags: document.tags
 });
 export interface DocumentInfoPanelProps {
@@ -130,7 +130,7 @@ export function DocumentInfoPanel({ document: doc, documents, anchor, folderName
       <div className="info-row">
         <label htmlFor="info-type">类型</label>
         <select id="info-type" value={type} disabled={saving} onChange={event => change({ type: event.target.value as DocumentType })}>
-          {DOCUMENT_TYPES.map(option => <option key={option}>{option}</option>)}
+          {DOCUMENT_TYPES.map(option => <option key={option} value={option}>{documentTypeLabel(option)}</option>)}
         </select>
         {lock(typeLocked, "类型", locked => change({ typeLocked: locked }))}
       </div>

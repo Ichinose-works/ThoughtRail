@@ -144,6 +144,7 @@ import {
   mergeVaultDocumentSnapshots
 } from "../utils/windowSync";
 import { WINDOW_CONCEALED_EVENT, watchWindowConcealment, windowConcealed } from "../services/windowVisibility";
+import { sourceMessage } from "../services/ipc";
 
 const SAVE_DELAY_MS = 350;
 /**
@@ -558,7 +559,7 @@ export function useVaultDocuments({
       } catch (error) {
         // Missing/deleted documents require a scope refresh. Storage failures do not:
         // preserve local text and stop this request from amplifying into six new reads.
-        if (/文档不存在|文档不在当前列表/.test(String(error))) await syncFromVault();
+        if (/文档不存在|文档不在当前列表/.test(sourceMessage(error))) await syncFromVault();
         else {
           for (const id of documentIds) pendingDocumentSyncIdsRef.current.add(id);
           blockSync(error);

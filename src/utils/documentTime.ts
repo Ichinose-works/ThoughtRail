@@ -1,8 +1,10 @@
+import { dateLocale } from "../i18n/language";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 // Labels are rendered for many sidebar rows on cursor changes. Reuse ICU's
 // formatter instead of constructing one for every row on every keystroke.
-const preciseFormatter = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: false });
+const preciseFormatter = new Intl.DateTimeFormat(dateLocale, { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: false });
 
 /** The same buckets are used by typing, receipts, reloads and visible time labels. */
 export function documentModifiedTime(timestamp: number, now = Date.now()): {

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, translatePayload } from "../services/ipc";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { WindowLibraryContext } from "../services/windowing";
 import type { DailyEmbeddingMaintenanceReport } from "../types";
@@ -24,7 +24,7 @@ export function useEmbeddingMaintenance({ enabled, context, baseUrl, model, onRe
     let disposed = false, registered = false, lastActivity = -Infinity;
     let stop: UnlistenFn | undefined;
     void listen<MaintenanceEvent>("thoughtrail-embedding-maintenance", event => {
-      const value = event.payload;
+      const value = translatePayload(event.payload);
       if (disposed || value.libraryId !== libraryId || value.bindingGeneration !== bindingGeneration || value.registrationId !== input.registrationId) return;
       if (value.error) callbacks.current.onError(value.error);
       if (value.report) callbacks.current.onReport(value.report);

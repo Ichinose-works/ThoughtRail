@@ -376,7 +376,7 @@ pub(crate) async fn restore_window_session(
             &label,
             WebviewUrl::App("index.html?window=workspace".into()),
         )
-        .title("ThoughtRail — 恢复窗口")
+        .title(crate::language::pick("ThoughtRail — 恢复窗口", "ThoughtRail — Restoring window"))
         .inner_size(1400.0, 900.0)
         .min_inner_size(960.0, 640.0)
         .visible(false)

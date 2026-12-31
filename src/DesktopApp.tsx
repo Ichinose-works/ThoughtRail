@@ -1,4 +1,6 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, sourceMessage } from "./services/ipc";
+import { untranslated } from "./i18n/runtime";
+import { shownTitle, storedTitle } from "./utils/documentDisplayTitle";
 import { PrivateVaultPanel } from "./components/PrivateVaultPanel";
 import { settlePrivateEditor } from "./services/privatePanel";
 import { settleSideDrafts as settlePrivateOwnerDrafts } from "./services/sideDrafts";
@@ -87,7 +89,7 @@ import { SaveFailureAlert } from "./components/SaveFailureAlert";
 import { ShortcutSettingsDialog } from "./components/ShortcutSettingsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { SidebarExpansionSession, publishSidebarWindowSeed, receiveSidebarWindowSeed } from "./utils/sidebarExpansionPreferences";
-import { documentFolderPath, resolveCreationFolder, documentFolderNames } from "./utils/documentCreation";
+import { documentFolderPath, resolveCreationFolder, documentFolderNames, shortcutMoveTargets } from "./utils/documentCreation";
 import { SidebarResizeHandle } from "./components/SidebarResizeHandle";
 import { SingleDocumentView } from "./components/SingleDocumentView";
 import { documentDisplayTitle } from "./utils/documentDisplayTitle";
@@ -237,7 +239,6 @@ import {
   folderMoveStorageKey,
   persistFolderMoveShortcutBindings,
   findFolderMoveShortcutBinding,
-  type FolderMoveShortcutTarget,
   persistShortcutPreferences,
   previewShortcutReleasedByKeyboardEvent,
   shortcutMatchesEvent,
@@ -848,13 +849,13 @@ export function DesktopApp({
   const saveManualDocumentTitle = useCallback(async (documentId: string, title: string) => {
     const before = documents.find((document) => document.id === documentId);
     if (!before) throw new Error("文档已不在当前想法库中；标题输入仍保留，可取消编辑。");
-    const updated = await applyManualTitle(documentId, title);
+    const updated = await applyManualTitle(documentId, storedTitle(title));
     if (!updated) throw new Error("标题没有保存：正文仍有未保存内容。");
     if (updated.updatedAt !== undefined && (before.title !== updated.title ||
       before.titleOrigin !== updated.titleOrigin || before.titleLocked !== updated.titleLocked)) {
       pushSidebarUndo({
         id: crypto.randomUUID(), kind: "documentTitle",
-        label: `修改《${updated.title}》的标题`,
+        label: `修改《${shownTitle(updated.title)}》的标题`,
         input: {
           documentId: updated.id,
           expectedTitle: updated.title,
@@ -1858,7 +1859,7 @@ export function DesktopApp({
   const placeName = (viewId: string): string | null => {
     if (viewId === ROOT_FOLDER_ID) return ROOT_FOLDER_LABEL;
     if (viewId === RECENT_FOLDER_ID) return "最近修改";
-    if (viewId === AGGREGATE_ROOT_VIEW_ID) return aggregateSnapshot?.rootName ?? "总集";
+    if (viewId === AGGREGATE_ROOT_VIEW_ID) return "总集";
     const tag = tagNameFromViewId(viewId);
     if (tag) return knownTags.some(name => name.toLocaleLowerCase() === tag.toLocaleLowerCase()) ? `#${tag}` : null;
     const aggregateId = aggregateFolderIdFromViewId(viewId);
@@ -3326,29 +3327,7 @@ export function DesktopApp({
   );
 
   const documentMoveBusyRef = useRef(false);
-  const folderMoveTargets = useMemo<FolderMoveShortcutTarget[]>(() => {
-    const pathFor = (id: string, items: readonly { id: string; name: string; parentId: string | null }[]) => {
-      const segments: string[] = [];
-      const visited = new Set<string>();
-      let current = items.find(item => item.id === id);
-      while (current && !visited.has(current.id)) {
-        segments.unshift(current.id === ROOT_FOLDER_ID ? ROOT_FOLDER_LABEL : current.name);
-        visited.add(current.id);
-        current = items.find(item => item.id === current?.parentId);
-      }
-      return segments;
-    };
-    return [
-      ...folders.map(folder => {
-        const path = pathFor(folder.id, folders);
-        return { folderId: folder.id, operation: "library" as const, path, label: `想法库 / ${path.join(" / ")}` };
-      }),
-      ...(aggregateSnapshot?.folders ?? []).map(folder => {
-        const path = pathFor(folder.id, aggregateSnapshot!.folders);
-        return { folderId: folder.id, operation: "aggregate" as const, path, label: `总集归属 / ${path.join(" / ")}` };
-      })
-    ];
-  }, [folders, aggregateSnapshot]);
+  const folderMoveTargets = useMemo(() => shortcutMoveTargets(folders, aggregateSnapshot?.folders ?? []), [folders, aggregateSnapshot]);
   const commitDocumentMove = useCallback(async (input: MoveDocumentsInput, destinationNotice?: string) => {
     if (documentMoveBusyRef.current || !input.documents.length) return;
     documentMoveBusyRef.current = true;
@@ -3456,7 +3435,7 @@ export function DesktopApp({
         const targetFolder = plan.targetParentId
           ? aggregateSnapshot.folders.find(({ id }) => id === plan.targetParentId)
           : null;
-        if (!await askManualOrder(targetFolder?.name ?? aggregateSnapshot.rootName, plan.targetSortMode)) return;
+        if (!await askManualOrder(targetFolder?.name ?? "总集", plan.targetSortMode)) return;
       }
 
       setSortError(null);
@@ -3986,7 +3965,7 @@ export function DesktopApp({
           }
           appliedCount += 1;
         } catch (error) {
-          failures.push(`《${job.documentTitle}》${job.kind === "title" ? "标题" : "标签"}：${String(error)}`);
+          failures.push(`《${shownTitle(job.documentTitle)}》${job.kind === "title" ? "标题" : "标签"}：${String(error)}`);
         }
       }
       await aiQueue.refresh();
@@ -4564,7 +4543,7 @@ export function DesktopApp({
         type Candidate = {id:string; title:string; updatedAt:number};
         const candidates = await invoke<Candidate[]>("folder_empty_documents",{folderId,selected:null});
         if (!candidates.length) { setFolderActionNotice("没有可以清理的完全空白文档"); return; }
-        if (!await ask({ title: `回收 ${candidates.length} 篇空白文档？`, detail: candidates.map(item => item.title).join("\n"), confirm: "回收" })) return;
+        if (!await ask({ title: `回收 ${candidates.length} 篇空白文档？`, detail: candidates.map(item => shownTitle(item.title)).join("\n"), confirm: "回收" })) return;
         const selected = candidates.map(item => ({documentId:item.id, expectedUpdatedAt:item.updatedAt}));
         const moved = await invoke<Candidate[]>("folder_empty_documents", {folderId,selected});
         pushSidebarUndo({id:crypto.randomUUID(),kind:"trash",label:`回收 ${moved.length} 篇空白文档`, direction:"restore",
@@ -4773,7 +4752,7 @@ export function DesktopApp({
     } catch (error) {
       const message = String(error);
       setTitleActionError(message);
-      if (queueReviewJobId && message.includes("已经变化")) {
+      if (queueReviewJobId && sourceMessage(error).includes(untranslated("已经变化"))) {
         setTitleForceApplyAvailable(true);
       }
     } finally {
@@ -4900,7 +4879,7 @@ export function DesktopApp({
     } catch (error) {
       const message = String(error);
       setOrganizationActionError(message);
-      if (queueReviewJobId && (message.includes("已经变化") || message.includes("已被修改"))) {
+      if (queueReviewJobId && (sourceMessage(error).includes(untranslated("已经变化")) || sourceMessage(error).includes(untranslated("已被修改")))) {
         setOrganizationForceApplyAvailable(true);
       }
     } finally {
@@ -5525,7 +5504,7 @@ export function DesktopApp({
       message: [...new Set([configurationProblems, localProblem].filter(Boolean))].join("\n"), section: "ai" as const }] : []),
     ...(ai.error ? [{id:"ai-action",title:"AI 操作",message:ai.error,section:"ai" as const}] : []),
     ...aiQueue.jobs.filter(job => job.status === "failed" && unreadJobIds.includes(job.id)).map(job => ({
-      id: `ai-job:${warningScope}:${job.id}:${job.attemptCount}`, title: `${AI_JOB_KIND_LABELS[job.kind]}失败 · ${job.documentTitle}`,
+      id: `ai-job:${warningScope}:${job.id}:${job.attemptCount}`, title: `${AI_JOB_KIND_LABELS[job.kind]}失败 · ${shownTitle(job.documentTitle)}`,
       message: job.error || "任务未成功完成，可在 AI 处理队列中查看和重试。", section: "ai" as const
     })),
     ...(backup.warning ? [{ id: `backup:${warningScope}`, title: "数据库备份提醒", message: backup.warning, section: "backup" as const }] : []),
@@ -5635,7 +5614,7 @@ export function DesktopApp({
     { label: "合并标签", icon: "tag", words: "融合 别名", run: () => void openTagManager() },
     { label: "切换想法库…", icon: "library", shortcut: shortcutPreferences.switchLibrary, run: openLibrarySwitcher },
     closeWindowsCommand,
-    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示"], ["other", "写作与目录", "标签 页签 一图流页签 草稿 导出 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
+    ...([["editor", "外观", "主题 字体 字号 图标 颜色 编辑与显示 语言 language"], ["other", "写作与目录", "标签 页签 一图流页签 草稿 导出 其他偏好"], ["shortcuts", "快捷键", "按键"], ["ai", "AI", "模型 提示词 ollama 密钥"],
       ["library", "想法库", "路径 改名"], ["backup", "备份", "数据库 恢复"], ["about", "关于", "帮助 版本 诊断"]] as const).map(([section, label, words]) =>
       ({ label: `设置：${label}`, icon: "settings" as const, words, run: () => openSettingsAt(section) })),
     { label: "记下刚才的问题", icon: "info", words: "诊断 反馈", shortcut: shortcutPreferences.markDiagnosticMoment, run: () => setDiagnosticMarkOpen(true) }
@@ -5737,7 +5716,7 @@ export function DesktopApp({
         onQuickCapture={() => quickCapture()} excerptShortcut={shortcutPreferences.collectSideExcerpt}
         onPolish={id => requestToolbarTask("polish", id)}
         sidebarHidden={sidebarHidden} onToggleSidebar={toggleDirectory} onLocate={locateInSidebar} />
-      {leftToggle && <PanelToggle side="left" name="目录" open={!sidebarHidden} shortcut={shortcutPreferences.toggleSidebar} onToggle={toggleDirectory} />}
+      {leftToggle && <PanelToggle side="left" labels={{ open: "打开目录", close: "收起目录" }} open={!sidebarHidden} shortcut={shortcutPreferences.toggleSidebar} onToggle={toggleDirectory} />}
       <Sidebar
           pinnedDocumentIds={workspaceWindows.pins}
           onTogglePinnedDocument={id => void workspaceWindows.act({
@@ -6220,7 +6199,7 @@ export function DesktopApp({
         </div>
         </div>
       </section>
-      {(rightToggle || sideShown) && <PanelToggle side="right" name="侧稿" open={sideShown} shortcut={shortcutPreferences.toggleSideDraft}
+      {(rightToggle || sideShown) && <PanelToggle side="right" labels={{ open: "打开侧稿", close: "收起侧稿" }} open={sideShown} shortcut={shortcutPreferences.toggleSideDraft}
         // A history or the trash covers the manuscript the column belongs to.
         hidden={textCovered && !sideShown} disabled={textCovered || !sideColumn} onToggle={toggleSideDrafts} />}
       {sideVisible && <SidebarResizeHandle side="right" defaultWidth={DEFAULT_SIDE_DRAFT_WIDTH}

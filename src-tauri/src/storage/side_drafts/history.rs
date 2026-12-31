@@ -76,7 +76,7 @@ pub(super) fn move_to_main(tx: &Transaction<'_>, owner: &str, side_id: &str) -> 
         insert_revision_snapshot(
             tx,
             owner,
-            &format!("侧稿《{name}》转回前"),
+            &crate::language::pick(format!("侧稿《{name}》转回前"), format!("Before moving back the side draft “{name}”")),
             row.get(0).map_err(sql)?,
             (&title, &body, &kind, &folder),
         )?;

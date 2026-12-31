@@ -245,8 +245,8 @@ Function PageReinstall
     !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
   ; Upgrading
   ${ElseIf} $R0 = 1
-    StrCpy $R1 "检测到旧版本。建议直接覆盖更新；如需先卸载旧程序，可选择第二项。"
-    StrCpy $R2 "保留现有安装并覆盖更新"
+    StrCpy $R1 "$(updateOverExistingLong)"
+    StrCpy $R2 "$(updateOverExisting)"
     StrCpy $R3 "$(uninstallBeforeInstalling)"
     !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(choowHowToInstall)"
   ; Downgrading
@@ -265,7 +265,7 @@ Function PageReinstall
 
   Goto reinst_options
   reinst_migration:
-    StrCpy $R1 "检测到旧版 Windows Installer 安装。继续后将先移除旧版程序，再安装新版本。"
+    StrCpy $R1 "$(replaceWindowsInstaller)"
     StrCpy $R2 "$(uninstallBeforeInstalling)"
     StrCpy $R3 ""
     !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
@@ -493,6 +493,12 @@ FunctionEnd
 {{#each language_files}}
   !include "{{this}}"
 {{/each}}
+LangString updateOverExistingLong ${LANG_ENGLISH} "An older version is installed. Installing over it is recommended. To uninstall it first, choose the second option."
+LangString updateOverExistingLong ${LANG_SIMPCHINESE} "检测到旧版本。建议直接覆盖更新；如需先卸载旧程序，可选择第二项。"
+LangString updateOverExisting ${LANG_ENGLISH} "Keep the existing installation and update it"
+LangString updateOverExisting ${LANG_SIMPCHINESE} "保留现有安装并覆盖更新"
+LangString replaceWindowsInstaller ${LANG_ENGLISH} "An older version from Windows Installer is installed. It will be removed before the new version is installed."
+LangString replaceWindowsInstaller ${LANG_SIMPCHINESE} "检测到旧版 Windows Installer 安装。继续后将先移除旧版程序，再安装新版本。"
 
 Function .onInit
   ${GetOptions} $CMDLINE "/P" $PassiveMode

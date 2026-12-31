@@ -12,7 +12,7 @@
       "nsis": {
         "template": "installer.nsi",
         "installMode": "currentUser",
-        "languages": ["SimpChinese"],
+        "languages": ["English", "SimpChinese"],
         "displayLanguageSelector": false
       }
     }

@@ -10,6 +10,8 @@ $exe = Join-Path $target 'debug/thoughtrail.exe'
 $mutexName = if ($Privacy) { 'Local\ThoughtRailPrivateAcceptance' } else { 'Local\ThoughtRailReusableAcceptance' }
 $mutex = [Threading.Mutex]::new($false, $mutexName)
 $previousConfig = $env:TAURI_CONFIG
+$previousLanguage = $env:VITE_LANGUAGE
+$env:VITE_LANGUAGE = 'zh-Hans'
 $previousBuildDir = $env:CARGO_BUILD_BUILD_DIR
 $ownsMutex = $false
 
@@ -67,6 +69,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Native regression failed. See $run." }
 } finally {
     $env:TAURI_CONFIG = $previousConfig
+    $env:VITE_LANGUAGE = $previousLanguage
     $env:CARGO_BUILD_BUILD_DIR = $previousBuildDir
     if ($ownsMutex) { $mutex.ReleaseMutex() }
     $mutex.Dispose()

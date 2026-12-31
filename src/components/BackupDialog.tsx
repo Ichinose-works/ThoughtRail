@@ -8,6 +8,7 @@ import { DialogPresentation } from "./DialogPresentation";
 import { SettingsGroup } from "./SettingsRows";
 import { ResourceMaintenanceSettings } from "./ResourceMaintenanceSettings";
 import { Icon } from "./Icon";
+import { dateLocale } from "../i18n/language";
 
 interface BackupDialogProps {
   backups: BackupRecord[];
@@ -45,7 +46,7 @@ function kindLabel(kind: BackupRecord["kind"]): string {
 }
 
 function backupTime(timestamp: number): string {
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(dateLocale, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

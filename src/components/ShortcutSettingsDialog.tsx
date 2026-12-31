@@ -148,7 +148,7 @@ export function ShortcutSettingsDialog({
           <div>
             <h2 id="shortcut-dialog-title">快捷键</h2>
           </div>
-          <button type="button" className="dialog-close" aria-label={embedded ? "返回设置首页" : "关闭快捷键设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
+          <button type="button" className={`dialog-close${embedded ? " is-back" : ""}`} aria-label={embedded ? "返回设置首页" : "关闭快捷键设置"} onClick={onClose}><Icon name={embedded ? "chevronLeft" : "close"} size={18} /></button>
         </header>
         <div className="vault-dialog__body shortcut-dialog__body">
           <input type="search" className="shortcut-filter" aria-label="查找快捷键" placeholder="查找" value={filter} onChange={event => setFilter(event.target.value)} />

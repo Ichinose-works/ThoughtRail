@@ -67,8 +67,9 @@ pub(crate) fn recover(
             let title = item
                 .get("title")
                 .and_then(serde_json::Value::as_str)
-                .unwrap_or("未命名文档");
-            let title = format!("恢复副本 · {}", title.chars().take(60).collect::<String>());
+                .map(crate::language::shown_title)
+                .unwrap_or_else(|| crate::language::pick("未命名文档", "Untitled document").to_string());
+            let title = format!("{} · {}", crate::language::pick("恢复副本", "Recovered copy"), title.chars().take(60).collect::<String>());
             let now = now_millis()?;
             tx.execute("INSERT INTO documents(id,title,title_origin,title_locked,body,status,document_type,folder_id,created_at,updated_at,content_hash,sequence) VALUES(?1,?2,'manual',1,?3,'inbox','未分类','inbox',?4,?4,?5,(SELECT COALESCE(MAX(sequence),-1)+1 FROM documents WHERE folder_id='inbox'))",
                 params![copy_id,title,body,now,content_hash(body)]).map_err(|e|e.to_string())?;

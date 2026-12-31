@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./ipc";
 import { MIN_BACKDROP_RATIO, type BackdropPicture } from "../utils/backdrop";
 import { pictureColors } from "../utils/pictureColors";
 import { fileAsBase64 } from "./vault";

@@ -43,7 +43,7 @@ pub(crate) mod organization;
 pub(crate) mod recovery_bodies;
 pub(crate) mod side_drafts;
 pub(crate) const MANIFEST_VERSION: i64 = 2;
-const VAULT_DIRECTORY_NAME: &str = "默认想法库.idea-vault";
+const VAULT_DIRECTORY_EXTENSION: &str = "idea-vault";
 const MAX_VAULT_NAME_CHARACTERS: usize = 80;
 const PERIODIC_REVISION_INTERVAL_MS: i64 = 5 * 60 * 1000;
 pub(crate) const IMPORT_BATCH_REUSE_WINDOW_MS: i64 = 10 * 60 * 1000;
@@ -1656,11 +1656,15 @@ pub(crate) fn content_hash(body: &str) -> String {
 
 pub(crate) fn validate_ai_title(value: &str) -> Result<String, String> {
     let title = value.trim();
-    let length = title.chars().count();
+    // Chinese, Japanese and Korean take two places, so a title holds 40 of their characters or 80 Latin letters.
+    let length: usize = title
+        .chars()
+        .map(|character| if character < '\u{1100}' { 1 } else { 2 })
+        .sum();
     if length == 0 {
         return Err("标题不能为空".to_string());
     }
-    if length > 40 {
+    if length > 80 {
         return Err("标题不能超过 40 个字符".to_string());
     }
     if title.chars().any(char::is_control) || title.contains(['\n', '\r']) {
@@ -1674,7 +1678,16 @@ pub(crate) fn default_vault_path(app: &AppHandle) -> Result<PathBuf, String> {
         .path()
         .document_dir()
         .map_err(|error| format!("无法定位文档目录：{error}"))?;
-    Ok(documents.join("ThoughtRail").join(VAULT_DIRECTORY_NAME))
+    let [chinese, english] = crate::language::DEFAULT_LIBRARY.map(|name| {
+        documents
+            .join("ThoughtRail")
+            .join(format!("{name}.{VAULT_DIRECTORY_EXTENSION}"))
+    });
+    Ok(match (chinese.exists(), english.exists()) {
+        (true, false) => chinese,
+        (false, true) => english,
+        _ => crate::language::pick(chinese, english),
+    })
 }
 
 pub(crate) fn bound_vault_path(window: &WebviewWindow) -> Result<PathBuf, String> {
@@ -1701,7 +1714,7 @@ fn default_vault_name(vault_path: &Path) -> String {
         .and_then(|value| value.to_str())
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .unwrap_or("默认想法库")
+        .unwrap_or(crate::language::name(crate::language::DEFAULT_LIBRARY))
         .chars()
         .take(MAX_VAULT_NAME_CHARACTERS)
         .collect()
@@ -2955,7 +2968,7 @@ pub(crate) fn create_import_folder_in_transaction(
         .take(80)
         .collect();
     let base_name = if normalized.trim().is_empty() {
-        "导入文件夹".to_string()
+        crate::language::pick("导入文件夹", "Imported folder").to_string()
     } else {
         normalized
     };
@@ -4961,7 +4974,10 @@ fn default_aggregate_folder_name(
         )
         .map_err(|error| format!("无法生成总集默认日期：{error}"))?;
     for sequence in 1..=999_999 {
-        let candidate = format!("{date} 集合 {sequence:02}");
+        let candidate = format!(
+            "{date} {} {sequence:02}",
+            crate::language::pick("集合", "Set")
+        );
         let exists: bool = transaction
             .query_row(
                 "SELECT EXISTS(SELECT 1 FROM aggregate_folders WHERE name = ?1)",
@@ -8931,13 +8947,13 @@ fn list_tag_merge_revisions_at(vault_path: &Path) -> Result<Vec<TagMergeRevision
     let connection = open_database(vault_path)?;
     let mut statement = connection
         .prepare(
-            "SELECT r.id, r.created_at, r.source_name, COALESCE(t.name, '已移除标签'), \
+            "SELECT r.id, r.created_at, r.source_name, COALESCE(t.name, ?1), \
                 r.affected_document_count, r.status, r.undone_at FROM public_tag_merge_revisions r \
              LEFT JOIN tags t ON t.id = r.target_tag_id ORDER BY r.created_at DESC LIMIT 30",
         )
         .map_err(|error| format!("无法准备标签融合历史：{error}"))?;
     let revisions = statement
-        .query_map([], |row| {
+        .query_map([crate::language::pick("已移除标签", "Removed tag")], |row| {
             Ok(TagMergeRevisionEntry {
                 id: row.get(0)?,
                 created_at: row.get(1)?,

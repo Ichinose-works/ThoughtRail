@@ -417,7 +417,7 @@ async fn restore_one(
             &label,
             WebviewUrl::App("index.html?window=workspace".into()),
         )
-        .title("ThoughtRail — 恢复窗口")
+        .title(crate::language::pick("ThoughtRail — 恢复窗口", "ThoughtRail — Restoring window"))
         .inner_size(1400., 900.)
         .min_inner_size(960., 640.)
         .visible(false)

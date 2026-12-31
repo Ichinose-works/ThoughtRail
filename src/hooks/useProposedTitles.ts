@@ -1,6 +1,6 @@
 import { visibleBody } from "../services/passages";
 import { useCallback, useEffect, useRef } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../services/ipc";
 import { generateAiTitle } from "../services/ai";
 import { getVaultDocument } from "../services/vault";
 import { broadcastVaultChange } from "../services/windowing";

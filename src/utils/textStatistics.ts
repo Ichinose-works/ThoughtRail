@@ -1,4 +1,8 @@
+import { language } from "../i18n/language";
+
 export interface TextStatistics {
+  /** What the interface calls the length of a text: characters without spaces in Chinese, words in English. */
+  length: number;
   nonWhitespaceGraphemes: number;
   graphemes: number;
   lineCount: number;
@@ -12,6 +16,10 @@ export interface TextSelectionStatistics {
   text: string;
   statistics: TextStatistics;
 }
+
+// Chinese and Japanese have no spaces between words, so each of their characters counts as one.
+const WORDS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}\p{M}]|['’._-](?=[\p{L}\p{N}]))+/gu;
+export const countWords = (text: string): number => text.match(WORDS)?.length ?? 0;
 
 let graphemeSegmenter: Intl.Segmenter | null | undefined;
 
@@ -88,8 +96,10 @@ export function calculateTextStatistics(text: string): TextStatistics {
       inParagraph = false;
     }
   }
+  const nonWhitespaceGraphemes = clusters.filter((cluster) => !/^\s+$/u.test(cluster)).length;
   return {
-    nonWhitespaceGraphemes: clusters.filter((cluster) => !/^\s+$/u.test(cluster)).length,
+    length: language === "en" ? countWords(text) : nonWhitespaceGraphemes,
+    nonWhitespaceGraphemes,
     graphemes: clusters.length,
     lineCount: lines.length,
     paragraphCount,

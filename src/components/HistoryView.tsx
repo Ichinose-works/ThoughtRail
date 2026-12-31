@@ -3,6 +3,9 @@ import type { OrganizationRevisionEntry, RevisionEntry, TitleRevisionEntry } fro
 import { buildHistoryRestoreDiff, type HistoryRestoreDiff } from "../utils/historyRestore";
 import { useEscapeKey } from "../hooks/useEscapeKey";
 import { Icon } from "./Icon";
+import { documentTypeLabel, UNCATEGORIZED } from "../utils/documentTypes";
+import { dateLocale } from "../i18n/language";
+import { shownTitle } from "../utils/documentDisplayTitle";
 
 export interface HistoryItem {
   id: string;
@@ -13,14 +16,14 @@ export interface HistoryItem {
   title?: string;
 }
 
-const day = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric" });
-const clock = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+const day = new Intl.DateTimeFormat(dateLocale, { month: "long", day: "numeric" });
+const clock = new Intl.DateTimeFormat(dateLocale, { hour: "2-digit", minute: "2-digit", hour12: false });
 
 function dayName(at: number, now = Date.now()): string {
   const start = (time: number) => new Date(time).setHours(0, 0, 0, 0);
   const days = Math.round((start(now) - start(at)) / 86_400_000);
-  const year = new Date(at).getFullYear();
-  return days === 0 ? "今天" : days === 1 ? "昨天" : `${year === new Date(now).getFullYear() ? "" : `${year} 年 `}${day.format(at)}`;
+  const year = new Date(at).getFullYear(), date = day.format(at);
+  return days === 0 ? "今天" : days === 1 ? "昨天" : year === new Date(now).getFullYear() ? date : `${year} 年 ${date}`;
 }
 
 export function versionTime(at: number): string { return `${dayName(at)} ${clock.format(at)}`; }
@@ -173,7 +176,7 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
         title: revision.occurrences.length > 1 ? `相同正文记录了 ${revision.occurrences.length} 次：\n${revision.occurrences.map(item =>
           versionTime(item.createdAt)).join("\n")}` : undefined };
     }),
-    ...titleRevisions.map(revision => ({ id: revision.id, at: revision.createdAt, label: `《${revision.title}》`, reason: reasonText(revision.reason) })),
+    ...titleRevisions.map(revision => ({ id: revision.id, at: revision.createdAt, label: `《${shownTitle(revision.title)}》`, reason: reasonText(revision.reason) })),
     ...organizationRevisions.map(revision => ({ id: revision.id, at: revision.createdAt, reason: reasonText(revision.reason),
       label: revision.tags.map(tag => `#${tag.name}`).join(" ") || revision.seriesName || "无标签" }))
   ].sort((a, b) => b.at - a.at), [revisions, titleRevisions, organizationRevisions]);
@@ -184,10 +187,10 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
   const historicalBody = revision?.body ?? body;
   const diff = useMemo(() => buildHistoryRestoreDiff(body, historicalBody), [body, historicalBody]);
   const describe = (type: string, series: string | null | undefined, names: readonly string[]) =>
-    [type !== "未分类" && type, series, ...names.map(name => `#${name}`)].filter(Boolean).join("  ") || "无标签";
+    [type !== UNCATEGORIZED && documentTypeLabel(type), series, ...names.map(name => `#${name}`)].filter(Boolean).join("  ") || "无标签";
   const now = describe(kind, seriesName, tags), then = labels && describe(labels.documentType, labels.seriesName, labels.tags.map(tag => tag.name));
   const changes = [
-    revision && kind !== revision.kind && `类型恢复为「${revision.kind}」`,
+    revision && kind !== revision.kind && `类型恢复为「${documentTypeLabel(revision.kind)}」`,
     revision && folderId !== revision.folderId && "文件夹恢复到当时的位置"
   ].filter((change): change is string => !!change);
   // Labels that read the same may still differ in what is locked, so theirs can always be restored.
@@ -201,7 +204,7 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
     // By now the writer may be looking at another document's history, which this must not close.
     if (!here.current) return;
     setBusy(false);
-    if (restored) { onRestored?.(`已恢复${revision ? "" : oldTitle ? "标题" : "标签"}到 ${versionTime(item.at)}`); onClose(); }
+    if (restored) { onRestored?.(revision ? `已恢复到 ${versionTime(item.at)}` : oldTitle ? `已恢复标题到 ${versionTime(item.at)}` : `已恢复标签到 ${versionTime(item.at)}`); onClose(); }
   };
   return <HistoryView modal items={items} selectedId={selectedId} onSelect={setPicked} onClose={onClose} onRestore={() => void restore()}
     loading={loading} busy={busy} error={error} diff={diff} unchanged={unchanged} name={title}
@@ -209,6 +212,6 @@ export function DocumentHistory({ title, formalTitle = title, body, kind, series
     {labels ? <article className="history-page"><h1>{title}</h1>
       <p className="history-page__labels">{now === then ? then : <><del>{now}</del><ins>{then}</ins></>}</p>
       <div className="history-page__text">{body}</div></article>
-      : <HistoryPage title={revision?.title ?? oldTitle?.title ?? title} currentTitle={revision || oldTitle ? formalTitle : title} changes={changes} diff={diff} />}
+      : <HistoryPage title={shownTitle(revision?.title ?? oldTitle?.title ?? title)} currentTitle={shownTitle(revision || oldTitle ? formalTitle : title)} changes={changes} diff={diff} />}
   </HistoryView>;
 }

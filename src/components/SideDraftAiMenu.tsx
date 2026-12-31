@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../services/ipc";
 import { useAiModelMenus } from "../hooks/useAiModelMenus";
 import type { useAiJobQueue } from "../hooks/useAiJobQueue";
 import type { useLocalAi } from "../hooks/useLocalAi";

@@ -8,6 +8,7 @@ import {
 describe("text statistics", () => {
   it("counts Chinese, Japanese, combining text and emoji as visible graphemes", () => {
     expect(calculateTextStatistics("中文 日本語 e\u0301 😀\r\n第二段")).toEqual({
+      length: 10,
       nonWhitespaceGraphemes: 10,
       graphemes: 14,
       lineCount: 2,

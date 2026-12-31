@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../services/ipc";
 import { WindowLoading } from "./WindowLoading";
 
 /** Mounted after library binding; never restores another scope on resolution failure. */

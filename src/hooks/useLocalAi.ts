@@ -39,6 +39,8 @@ import { aiPromptSnapshot } from "../utils/aiPrompts";
 
 import { probeKey, probeModels, readProbe } from "../services/localModelProbe";
 import { observeSettingChange, signalSettingChange } from "../services/settingsSync";
+import { sourceMessage } from "../services/ipc";
+import { untranslated } from "../i18n/runtime";
 
 const CREDENTIAL_CHANGE = "thoughtrail.ai.credential-change";
 const PREVIOUS_SETTINGS_KEY = "thoughtrail.ai.settings.v7";
@@ -486,7 +488,7 @@ export function useLocalAi() {
       } catch (caught) {
         const message = String(caught);
         if (propagateError) throw new Error(message);
-        setError(message.includes("已取消") ? "AI 任务已取消，可以重新生成。" : message);
+        setError(sourceMessage(caught).includes(untranslated("已取消")) ? "AI 任务已取消，可以重新生成。" : message);
         return null;
       } finally {
         setGenerating(false);
@@ -582,7 +584,7 @@ export function useLocalAi() {
       } catch (caught) {
         const message = String(caught);
         if (propagateError) throw new Error(message);
-        setError(message.includes("已取消") ? "AI 任务已取消，可以重新生成。" : message);
+        setError(sourceMessage(caught).includes(untranslated("已取消")) ? "AI 任务已取消，可以重新生成。" : message);
         return null;
       } finally {
         setPolishing(false);
@@ -668,7 +670,7 @@ export function useLocalAi() {
       } catch (caught) {
         const message = String(caught);
         if (propagateError) throw new Error(message);
-        setError(message.includes("已取消") ? "AI 任务已取消，可以重新生成。" : message);
+        setError(sourceMessage(caught).includes(untranslated("已取消")) ? "AI 任务已取消，可以重新生成。" : message);
         return null;
       } finally {
         setOrganizing(false);

@@ -254,7 +254,7 @@ fn export_local_syntax(source: &str) -> String {
             if let Some(start) = starts.pop() {
                 let title = lines[start].trim().trim_start_matches(":::fold").trim();
                 let title = if title.is_empty() {
-                    "折叠块".into()
+                    crate::language::pick("折叠块", "Details").into()
                 } else {
                     title
                         .replace('&', "&amp;")

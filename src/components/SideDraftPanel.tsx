@@ -33,6 +33,7 @@ import { shortcutMatchesEvent, type ShortcutPreferences } from "../utils/shortcu
 import type { DocumentViewState, EditorRevealRequest, ImageAsset, ThoughtDocument } from "../types";
 import "./sideDrafts.css";
 import { Icon } from "./Icon";
+import { shownTitle } from "../utils/documentDisplayTitle";
 
 interface Props {
   open: boolean;
@@ -393,7 +394,7 @@ export function SideDraftPanel(props: Props) {
           if (!snapshot.main || !draft || snapshot.main.updatedAt === undefined) throw new Error("找不到这次整稿转移");
           current.current.applyDocument(snapshot.main);
           setLoaded({key:targetKey,state:snapshot.state});
-          setPreview({key:targetKey, mainTitle:current.current.ownerTitle ?? snapshot.main.title,
+          setPreview({key:targetKey, mainTitle:current.current.ownerTitle ?? shownTitle(snapshot.main.title),
             sideTitle:draft.name, sideBody:draft.body, action:{kind:"restoreKeepingMain",sideId:draft.id,
               token:action.token, expectedRevision:draft.revision, expectedBody:snapshot.main.body, expectedMainVersion:snapshot.main.updatedAt}});
           setError(action.kind === "restoreKeepingMain" ? "这两份稿件刚有变化，请核对更新后的预览" : "");

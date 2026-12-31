@@ -300,7 +300,12 @@ fn into_ai_job(row: AiJobRow) -> Result<AiJob, String> {
         batch_id: row.batch_id,
         document_id: row.document_id,
         document_title: match side::target(&options)? {
-            Some(side) => format!("{} › {}（侧稿）", row.document_title, side.name),
+            Some(side) => format!(
+                "{} › {}{}",
+                crate::language::shown_title(&row.document_title),
+                side.name,
+                crate::language::pick("（侧稿）", " (side draft)")
+            ),
             None => row.document_title,
         },
         document_rank: row.document_rank,

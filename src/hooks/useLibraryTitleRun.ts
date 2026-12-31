@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, sourceMessage } from "../services/ipc";
 import { cancelAiTask, listOllamaModels } from "../services/ai";
 import { getVaultDocument } from "../services/vault";
 import { broadcastVaultChange } from "../services/windowing";
@@ -7,6 +7,7 @@ import type { OllamaModel, OllamaSettings, ThoughtDocument } from "../types";
 import { canProposeTitle } from "../utils/proposedTitleEligibility";
 import { libraryTitleRunActive, libraryTitleRunLockName, markLocalLibraryTitleRun } from "../utils/libraryTitleRunLock";
 import { localTitle, localTitleEndpoint, localTitleModel, PROPOSED_TITLE_LOCK } from "./useProposedTitles";
+import { untranslated } from "../i18n/runtime";
 
 /** Written titles are announced and reloaded at most this often, or once this many are waiting. */
 export const LIBRARY_TITLE_FLUSH_MS = 2000;
@@ -235,7 +236,7 @@ export function useLibraryTitleRun(options: Options) {
       } catch (error) {
         if (step.signal.aborted) continue; // Paused or stopped: the document is redone on continue.
         const message = errorText(error);
-        if (message.includes("已有正式 AI 任务")) {
+        if (sourceMessage(error).includes(untranslated("已有正式 AI 任务"))) {
           // A queued AI task started after the busy check; wait for it like any other.
           await sleep(BUSY_POLL_MS, step.signal).catch(() => undefined);
           continue;

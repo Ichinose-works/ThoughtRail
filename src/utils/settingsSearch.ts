@@ -21,10 +21,11 @@ const needsPicture = (label: string) => [label, "图片…", "图片"];
 
 /** Every row of the settings by the name it has on its page. `SettingsSearch.test.tsx` opens each of them. */
 export const SETTINGS_ROWS: readonly SettingsEntry[] = [
+  { section: "editor", group: "语言（Language）", label: "语言（Language）", words: "界面语言 中文 英文 英语 english chinese" },
   { section: "editor", group: "主题", label: "主题", words: "深色 浅色 暗色 夜间 配色 皮肤" },
   { section: "editor", group: "主题", label: "背景图片", words: "壁纸 自定义 插画 更换 移除 位置", find: ["更换…", "图片…", "图片"] },
-  ...Object.entries({ 图片浓淡: "背景 透明度 清楚", 图片大小: "背景 缩放 放大", 正文垫纸: "背景 看不清 底色 透明度", 延伸到目录: "背景 侧栏 左侧栏",
-    信息栏与设置: "背景 透明度 状态栏 历史 回收站", 取自图片的配色: "提取 颜色 深色" }).map(([label, words]) =>
+  ...[["图片浓淡", "背景 透明度 清楚"], ["图片大小", "背景 缩放 放大"], ["正文垫纸", "背景 看不清 底色 透明度"], ["延伸到目录", "背景 侧栏 左侧栏"],
+    ["信息栏与设置", "背景 透明度 状态栏 历史 回收站"], ["取自图片的配色", "提取 颜色 深色"]].map(([label, words]) =>
     ({ section: "editor" as const, group: "主题", label, words, find: needsPicture(label) })),
   { section: "editor", group: "主题", label: "自定义颜色", words: "强调色 目录 背景 文字 选中 配色" },
   { section: "editor", group: "主题", label: "文件夹颜色", words: "重新分配" },

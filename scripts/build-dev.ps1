@@ -4,6 +4,8 @@ $configuration = Get-Content -LiteralPath (Join-Path $workspace 'src-tauri/tauri
 $frontend = Join-Path $workspace 'src-tauri/target/dev-frontend'
 $configuration.build | Add-Member -NotePropertyName frontendDist -NotePropertyValue 'target/dev-frontend' -Force
 $previousConfiguration = $env:TAURI_CONFIG
+$previousLanguage = $env:VITE_LANGUAGE
+$env:VITE_LANGUAGE = 'zh-Hans'
 Push-Location $workspace
 try {
     & npm.cmd run build -- --mode manual-acceptance --outDir $frontend
@@ -23,5 +25,6 @@ try {
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $workspace 'src-tauri/target/dev-build.json') -Encoding UTF8
 } finally {
     $env:TAURI_CONFIG = $previousConfiguration
+    $env:VITE_LANGUAGE = $previousLanguage
     Pop-Location
 }

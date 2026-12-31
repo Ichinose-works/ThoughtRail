@@ -50,7 +50,7 @@ try {
   for (const mode of ["production", "development"]) {
     const origin = mode === "production" ? "http://127.0.0.1:4173" : "http://127.0.0.1:1420";
     const policy = config.app.security[mode === "production" ? "csp" : "devCsp"];
-    const context = await browser.newContext({ viewport: { width: 1410, height: 896 } });
+    const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1410, height: 896 } });
     const unexpectedRequests = [], errors = [], ipcCommands = [], diagnostics = [];
     await context.addInitScript(() => {
       window.cspViolations = [];

@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../services/ipc";
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { DocumentTitleDisplayPreference } from "../hooks/useDocumentTitleDisplay";

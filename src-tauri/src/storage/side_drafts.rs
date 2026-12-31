@@ -265,7 +265,7 @@ fn create(
             |r| r.get(0),
         )
         .map_err(sql)?;
-    let automatic = format!("草稿 {ordinal}");
+    let automatic = format!("{} {ordinal}", crate::language::pick("草稿", "Draft"));
     let id = Uuid::now_v7().to_string();
     tx.execute("INSERT INTO side_drafts(id,document_id,name,body,ordinal,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?6)",
         params![id,owner,checked_name(name.unwrap_or(&automatic))?,body,ordinal,now]).map_err(sql)?;
@@ -335,7 +335,7 @@ pub(crate) fn append_annotation(
             [owner],
         )
         .map_err(sql)?;
-        let id = create(tx, owner, Some("段落备注"), "", now)?;
+        let id = create(tx, owner, Some(crate::language::pick("段落备注", "Annotations")), "", now)?;
         tx.execute("UPDATE side_drafts SET annotation=1 WHERE id=?1", [&id])
             .map_err(sql)?;
         id
@@ -570,8 +570,8 @@ fn mutate_at(path: &Path, owner: &str, action: SideAction) -> Result<SideReceipt
             check_no_passages(&tx, owner)?;
             let id = create(&tx, owner, None, &main.body, now)?;
             tx.execute(
-                "UPDATE side_drafts SET name='恢复前正文 ' || ordinal WHERE id=?1",
-                [&id],
+                "UPDATE side_drafts SET name=?2 || ' ' || ordinal WHERE id=?1",
+                params![id, crate::language::pick("恢复前正文", "Text before restoring")],
             )
             .map_err(sql)?;
             crate::paragraph_refs::relocate_body(&tx, owner, None, Some(&id))?;

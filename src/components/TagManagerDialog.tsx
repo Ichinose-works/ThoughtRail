@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { StoredTag, TagMergeRevisionEntry } from "../types";
 import { ask } from "./AskDialog";
 import { Icon } from "./Icon";
+import { dateLocale } from "../i18n/language";
 
 interface TagManagerDialogProps {
   tags: StoredTag[];
@@ -18,7 +19,7 @@ interface TagManagerDialogProps {
 }
 
 function timeLabel(timestamp: number): string {
-  return new Intl.DateTimeFormat("zh-CN", {
+  return new Intl.DateTimeFormat(dateLocale, {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",

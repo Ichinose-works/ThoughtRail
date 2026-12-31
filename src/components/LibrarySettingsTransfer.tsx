@@ -8,6 +8,7 @@ import {
 } from "../utils/librarySettingsTransfer";
 import type { FolderMoveShortcutTarget } from "../utils/shortcutPreferences";
 import "./librarySettingsTransfer.css";
+import { shownFolderPath } from "../utils/documentCreation";
 
 interface Props { libraryId: string; targets: FolderMoveShortcutTarget[]; onLibraryChange: () => Promise<void> }
 type Preview = Awaited<ReturnType<typeof previewLocalSettings>> & { sections: PortableSections };
@@ -104,7 +105,7 @@ export function LibrarySettingsTransfer({ libraryId, targets, onLibraryChange }:
         {selected.includes("folderMoves") && !!preview.sections.folderMoves?.length && <fieldset disabled={busy}>
           <legend>匹配到当前库的文件夹</legend>
           {preview.sections.folderMoves.map((move, index) => {
-            const source = (move.operation === "library" ? "想法库" : "总集归属") + " / " + (move.path?.join(" / ") ?? "源文件夹已不可用");
+            const source = (move.operation === "library" ? "想法库" : "总集归属") + " / " + (move.path ? shownFolderPath(move.path) : "源文件夹已不可用");
             return <label className="library-settings-transfer__folder" key={index}>
               <span>{move.shortcut} · {source}</span>
               <select value={mapped[index] ?? ""} aria-label={"目标文件夹 " + move.shortcut} onChange={event => {

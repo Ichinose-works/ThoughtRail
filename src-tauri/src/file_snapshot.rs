@@ -445,7 +445,7 @@ pub(crate) fn prepare_temporary_copy(
         return Err("快照文件名无效".to_string());
     }
     let directory = tempfile::Builder::new()
-        .prefix("ThoughtRail-文件快照-")
+        .prefix(crate::language::pick("ThoughtRail-文件快照-", "ThoughtRail-snapshot-"))
         .tempdir()
         .map_err(|error| format!("无法创建快照临时目录：{error}"))?;
     let copy = directory.path().join(name);
@@ -589,7 +589,7 @@ pub async fn create_text_attachment(
         let temporary = tempfile::tempdir().map_err(|e| e.to_string())?;
         let path = temporary
             .path()
-            .join(format!("粘贴文本-{}.{}", now_millis()?, extension));
+            .join(format!("{}-{}.{}", crate::language::pick("粘贴文本", "Pasted text"), now_millis()?, extension));
         fs::write(&path, text.as_bytes()).map_err(|e| e.to_string())?;
         import_source_at(&vault, &path, true)
     })
@@ -602,7 +602,7 @@ pub async fn import_file_snapshot(window: WebviewWindow) -> Result<Option<FileSn
     let vault = bound_vault_path(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("插入文件引用与完整快照")
+            .set_title(crate::language::pick("插入文件引用与完整快照", "Insert a file reference with a full snapshot"))
             .set_parent(&window)
             .pick_file()
         else {

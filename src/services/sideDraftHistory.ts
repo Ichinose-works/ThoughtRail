@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "./ipc";
 import { signalSettingChange } from "./settingsSync";
 import { flushSideDraftWrite, sideScopeKey, trackSideOperation, type SideDraft, type SideScope } from "./sideDrafts";
 

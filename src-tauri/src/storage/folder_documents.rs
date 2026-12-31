@@ -138,8 +138,8 @@ fn name_folder_documents_at(
         .map_err(|e| e.to_string())?;
     let folder: String = tx
         .query_row(
-            "SELECT CASE WHEN id='inbox' THEN '未整理' ELSE name END FROM folders WHERE id=?1",
-            [&folder_id],
+            "SELECT CASE WHEN id='inbox' THEN ?2 ELSE name END FROM folders WHERE id=?1",
+            params![folder_id, crate::language::name(crate::language::UNSORTED)],
             |r| r.get(0),
         )
         .map_err(|_| "命名文件夹不存在")?;

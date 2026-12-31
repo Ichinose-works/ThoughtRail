@@ -326,7 +326,7 @@ export function FlowView({
       const cached = wordCountCacheRef.current.get(document.id), body = visibleBody(document);
       const count = cached?.body === body
         ? cached.count
-        : calculateTextStatistics(body).nonWhitespaceGraphemes;
+        : calculateTextStatistics(body).length;
       nextCache.set(document.id, { body, count });
       counts.set(document.id, count);
     }
