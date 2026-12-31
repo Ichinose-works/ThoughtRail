@@ -8,6 +8,9 @@ export interface BackdropPicture extends PictureColors {
   ratio: number;
 }
 
+/** Filling crops what hangs over; the others show all of the picture and leave plain page around it or repeat it. */
+export type BackdropFit = "fill" | "whole" | "tile";
+
 export interface BackdropPreferences extends BackdropPicture {
   on: boolean;
   /** How much of the picture shows beside the text, in percent. */
@@ -17,7 +20,8 @@ export interface BackdropPreferences extends BackdropPicture {
   sidebar: boolean;
   /** How far the information line, dialogs, history and the bin join in, in percent. Zero keeps them plain. */
   surfaces: number;
-  /** Framing: percent as in `background-position`, and a factor over the size that just covers the window. */
+  fit: BackdropFit;
+  /** Framing: percent as in `background-position`, and a factor over the size `fit` gives. */
   x: number;
   y: number;
   zoom: number;
@@ -28,16 +32,24 @@ export interface BackdropPreferences extends BackdropPicture {
 export const BACKDROP_KEY = "thoughtrail.backdrop.v1";
 export const MAX_BACKDROP_ZOOM = 3;
 export const MIN_BACKDROP_RATIO = 0.05;
-export const DEFAULT_BACKDROP_CHOICES = { on: true, strength: 55, paper: true, sidebar: true, surfaces: 0, x: 50, y: 50, zoom: 1 };
+/** The factor each choice starts with, and the smallest it allows. */
+export const BACKDROP_FITS: Record<BackdropFit, { zoom: number; least: number }> = {
+  fill: { zoom: 1, least: 1 },
+  whole: { zoom: 1, least: 0.2 },
+  tile: { zoom: 0.35, least: 0.1 }
+};
+export const DEFAULT_BACKDROP_CHOICES = { on: true, strength: 55, paper: true, sidebar: true, surfaces: 0, fit: "fill" as BackdropFit, x: 50, y: 50, zoom: 1 };
 
 const between = (value: unknown, low: number, high: number) => typeof value === "number" && value >= low && value <= high;
 
 export function parseBackdrop(raw: string | null): BackdropPreferences | null {
   if (!raw) return null;
   try {
-    const value = JSON.parse(raw) as BackdropPreferences;
+    // Pictures chosen before there was a choice filled the window.
+    const value = { fit: "fill", ...JSON.parse(raw) } as BackdropPreferences;
     const valid = /^[0-9a-f]{64}$/u.test(value.image) && between(value.ratio, MIN_BACKDROP_RATIO, 1 / MIN_BACKDROP_RATIO) &&
-      between(value.strength, 0, 100) && between(value.surfaces, 0, 100) && between(value.x, 0, 100) && between(value.y, 0, 100) && between(value.zoom, 1, MAX_BACKDROP_ZOOM) &&
+      between(value.strength, 0, 100) && between(value.surfaces, 0, 100) && between(value.x, 0, 100) && between(value.y, 0, 100) &&
+      Object.hasOwn(BACKDROP_FITS, value.fit) && between(value.zoom, BACKDROP_FITS[value.fit].least, MAX_BACKDROP_ZOOM) &&
       [value.on, value.paper, value.sidebar].every(item => typeof item === "boolean") &&
       value.tones.length === 2 && value.tones.every(tone => /^#[0-9a-f]{6}$/u.test(tone)) &&
       value.palettes.length > 0 && value.palettes.every(validThemePreferences) && (value.colors === undefined || validThemePreferences(value.colors));
@@ -71,9 +83,16 @@ export function readableShare(tones: readonly string[], tint: string, texts: rea
 
 const veil = (color: string, showing: number) => `color-mix(in srgb, ${color} ${Math.round((1 - showing) * 1000) / 10}%, transparent)`;
 
-/** `width` and `height` are CSS lengths of the box the picture has to cover. */
-export const backdropSize = ({ ratio, zoom }: Pick<BackdropPreferences, "ratio" | "zoom">, width: string, height: string) =>
-  `calc(max(${width}, ${height} * ${ratio}) * ${zoom})`;
+/** Places the picture in a window of these CSS lengths. A picture that ends at the directory has only the rest of it. */
+export function backdropPlacement({ fit, ratio, zoom, x, y, sidebar }: BackdropPreferences, width: string, height: string, directory: string): Record<string, string> {
+  const left = sidebar ? "0px" : directory, room = `(${width} - ${left})`;
+  const across = `${fit === "fill" ? "max" : "min"}(${room}, ${height} * ${ratio}) * ${zoom}`;
+  return {
+    "--backdrop-size": `calc(${across})`,
+    "--backdrop-position": `calc(${left} + (${room} - ${across}) * ${x / 100}) calc((${height} - ${across} / ${ratio}) * ${y / 100})`,
+    "--backdrop-repeat": fit === "tile" ? "repeat" : "no-repeat"
+  };
+}
 
 export function backdropCssVariables(preferences: BackdropPreferences, theme: ThemePreferences, url: string): Record<string, string> {
   const colors = themeCssVariables(theme);
@@ -84,8 +103,7 @@ export function backdropCssVariables(preferences: BackdropPreferences, theme: Th
   const throughPaper = !preferences.paper || showing <= underText ? 1 : underText / showing;
   return {
     "--backdrop-image": `url("${url}")`,
-    "--backdrop-position": `${preferences.x}% ${preferences.y}%`,
-    "--backdrop-size": backdropSize(preferences, "100vw", "100vh"),
+    ...backdropPlacement(preferences, "100vw", "100vh", "var(--directory)"),
     "--backdrop-page": veil(theme.editorBackground, showing),
     "--backdrop-paper": veil(theme.editorBackground, throughPaper),
     // Page and paper in one, for dialogs and pages whose text stays protected whatever the choice for the page.

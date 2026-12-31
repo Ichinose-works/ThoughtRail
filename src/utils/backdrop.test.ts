@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_BACKDROP_CHOICES, backdropCssVariables, parseBackdrop, type BackdropPreferences } from "./backdrop";
+import { DEFAULT_BACKDROP_CHOICES, backdropCssVariables, backdropPlacement, parseBackdrop, type BackdropPreferences } from "./backdrop";
 import { pictureColors } from "./pictureColors";
 import { DEFAULT_THEME_PREFERENCES, isDarkTheme, mixColors, themeContrastRatio, themeCssVariables, validateThemePreferences } from "./themePreferences";
 
@@ -55,6 +55,21 @@ describe("a picture behind the page", () => {
     expect(layers["--backdrop-sidebar"]).toBe(backdrop.palettes[0].sidebarBackground);
   });
 
+  it("places the picture in what the directory leaves of the window", () => {
+    // The stylesheet does this arithmetic; here plain numbers stand in for its lengths.
+    const placed = (changes: Partial<BackdropPreferences>) => {
+      const { "--backdrop-size": size, "--backdrop-position": position } =
+        backdropPlacement(preferences(PICTURES.print, { ratio: 0.5, ...changes }), "1600", "900", "300");
+      const number = (css: string) => Function("max", "min", `return ${css.replaceAll("calc", "").replaceAll("0px", "0")}`)(Math.max, Math.min) as number;
+      const [left, top] = position.split(/ (?=calc)/u).map(number), width = number(size);
+      return { left, top, right: left + width, bottom: top + width / 0.5 };
+    };
+    expect(placed({ fit: "fill", sidebar: false })).toEqual({ left: 300, top: -850, right: 1600, bottom: 1750 });
+    expect(placed({ fit: "fill", sidebar: true, y: 100 })).toEqual({ left: 0, top: -2300, right: 1600, bottom: 900 });
+    expect(placed({ fit: "whole", sidebar: false, x: 0 })).toEqual({ left: 300, top: 0, right: 750, bottom: 900 });
+    expect(placed({ fit: "whole", sidebar: true, x: 100 })).toEqual({ left: 1150, top: 0, right: 1600, bottom: 900 });
+  });
+
   it("finds a small striking colour, and invents none for a grey picture", () => {
     const night = PICTURES.night.slice();
     for (let index = 0; index < 12; index += 1) night.set([214, 120, 40], index * 4 * 100);
@@ -67,7 +82,9 @@ describe("a picture behind the page", () => {
   it("restores saved choices and ignores damaged ones", () => {
     const saved = preferences(PICTURES.print, { colors: DEFAULT_THEME_PREFERENCES, on: false });
     expect(parseBackdrop(JSON.stringify(saved))).toEqual(saved);
-    for (const damage of [{ image: "../x" }, { strength: 101 }, { zoom: 0 }, { paper: undefined }, { surfaces: -1 }, { palettes: [{}] }, { tones: ["red"] }]) {
+    // Saved by 0.2.2, before there was a choice.
+    expect(parseBackdrop(JSON.stringify({ ...saved, fit: undefined }))).toEqual({ ...saved, fit: "fill" });
+    for (const damage of [{ image: "../x" }, { strength: 101 }, { zoom: 0 }, { fit: "toString" }, { paper: undefined }, { surfaces: -1 }, { palettes: [{}] }, { tones: ["red"] }]) {
       expect(parseBackdrop(JSON.stringify({ ...saved, ...damage }))).toBeNull();
     }
     expect(parseBackdrop("{")).toBeNull();
