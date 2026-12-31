@@ -65,4 +65,10 @@ it("translates problems from the desktop side and leaves the writer's text alone
   const problem = await invoke("generate").catch(error => new Error(String(error)));
   expect(String(problem)).toBe("Error: AI task canceled. You can generate again");
   expect(sourceMessage(problem)).toContain("已取消");
+
+  // A problem raised here is kept in Chinese too, and read back in English.
+  const raised = "AI 任务已经结束，无需取消。";
+  expect(sourceMessage(new Error(t(raised)))).toBe(raised);
+  desktop.invoke.mockResolvedValueOnce({ error: raised });
+  expect(await invoke("list")).toEqual({ error: "The AI task has already ended." });
 });

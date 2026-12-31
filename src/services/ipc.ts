@@ -1,6 +1,7 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { language } from "../i18n/language";
 import { translateNative } from "../i18n/native";
+import { sourceOf, t } from "../i18n/runtime";
 
 /** Fields the desktop side fills with sentences for people. Everything else may be the writer's own text. */
 const SENTENCES = new Set(["error", "errors", "message", "warning", "warnings", "failures", "lastError", "originalStatus", "directoryIssues", "compatibilityNotes"]);
@@ -8,7 +9,8 @@ const sources = new Map<string, string>();
 
 /** A sentence from the desktop side, as the interface shows it. */
 export function translateMessage(text: string): string {
-  const shown = translateNative(text);
+  // The queue also keeps problems this side raised, in Chinese like the others.
+  const native = translateNative(text), shown = native === text ? t(text) : native;
   if (shown !== text) {
     sources.set(shown, text);
     if (sources.size > 100) sources.delete(sources.keys().next().value!);
@@ -35,8 +37,8 @@ export const invoke: typeof tauriInvoke = language === "zh-Hans" ? tauriInvoke :
   }
 };
 
-/** The original Chinese of a problem, for checks that must not depend on the interface language. */
+/** The original Chinese of a problem, for checks and records that must not depend on the interface language. */
 export function sourceMessage(error: unknown): string {
   const text = String(error).replace(/^(?:Error: )+/, "");
-  return sources.get(text) ?? text;
+  return sources.get(text) ?? sourceOf(text) ?? text;
 }

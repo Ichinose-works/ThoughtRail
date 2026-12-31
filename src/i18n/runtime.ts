@@ -37,6 +37,10 @@ export function t(message: string, ...values: unknown[]): string {
   return values.length ? fill(text, values).map(String).join("") : text;
 }
 
+/** The Chinese an English message without values came from. */
+export const sourceOf = (english: string): string | undefined =>
+  catalog ? Object.keys(catalog).find(message => catalog[message] === english) : undefined;
+
 /** Text of a JSX element whose sentence also holds expressions or nested elements. */
 export function tx(message: string, ...values: ReactNode[]): ReactNode {
   return createElement(Fragment, null, ...fill<ReactNode>(catalog?.[message] ?? message, values));
